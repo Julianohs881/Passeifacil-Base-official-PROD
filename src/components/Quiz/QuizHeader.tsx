@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowLeft, Plus, Download } from "lucide-react";
+import { ArrowLeft, Download, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
@@ -20,14 +20,14 @@ const QuizHeader: React.FC<QuizHeaderProps> = ({
   onAddQuestion, 
   onQuestionCreated,
   isCreator,
-  onImportQuestion
+  onImportQuestion,
 }) => {
   const navigate = useNavigate();
   const { isPro } = useAuth();
   const isPROUser = isPro();
 
   return (
-    <div className="bg-white border-b px-4 py-4">
+    <div className="border-b border-slate-200/70 bg-white/90 px-4 py-4 backdrop-blur-md">
       <div className="container mx-auto">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
@@ -35,13 +35,13 @@ const QuizHeader: React.FC<QuizHeaderProps> = ({
               variant="ghost"
               size="sm"
               onClick={() => navigate(-1)}
-              className="flex items-center gap-2 border-0"
+              className="flex items-center gap-2 rounded-full font-bold text-slate-600 hover:bg-green-50 hover:text-[#0B1F3A]"
             >
               <ArrowLeft className="h-4 w-4" />
               Voltar
             </Button>
             {title && (
-              <h1 className="text-xl font-semibold text-gray-900 truncate">
+              <h1 className="font-display text-xl font-extrabold text-[#0B1F3A] truncate">
                 {title}
               </h1>
             )}
@@ -53,7 +53,7 @@ const QuizHeader: React.FC<QuizHeaderProps> = ({
               <Button
                 onClick={onAddQuestion}
                 size="sm"
-                className="bg-blue-500 hover:bg-blue-600 text-white border-0"
+                className="rounded-full bg-green-600 px-5 font-bold text-white hover:bg-green-700"
               >
                 <Plus className="h-4 w-4 mr-2" />
                 Adicionar Questão
@@ -64,7 +64,7 @@ const QuizHeader: React.FC<QuizHeaderProps> = ({
                   onClick={onImportQuestion}
                   size="sm"
                   variant="outline"
-                  className="border-blue-500 text-blue-600 hover:bg-blue-50"
+                  className="rounded-full border-green-300 px-5 font-bold text-green-700 hover:bg-green-50"
                   type="button"
                 >
                   <Download className="h-4 w-4 mr-2" />

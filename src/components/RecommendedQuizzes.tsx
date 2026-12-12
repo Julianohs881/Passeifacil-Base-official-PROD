@@ -31,7 +31,7 @@ const RecommendedQuizzes: React.FC<RecommendedQuizzesProps> = ({ className = '' 
       <Card className={className}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-violet-600" />
+            <Sparkles className="h-5 w-5 text-green-600" />
             Quizzes Recomendados
           </CardTitle>
           <CardDescription>
@@ -40,7 +40,7 @@ const RecommendedQuizzes: React.FC<RecommendedQuizzesProps> = ({ className = '' 
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-center p-8">
-            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-violet-500"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-green-500"></div>
           </div>
         </CardContent>
       </Card>
@@ -52,7 +52,7 @@ const RecommendedQuizzes: React.FC<RecommendedQuizzesProps> = ({ className = '' 
       <Card className={className}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-violet-600" />
+            <Sparkles className="h-5 w-5 text-green-600" />
             Quizzes Recomendados
           </CardTitle>
           <CardDescription>
@@ -73,7 +73,7 @@ const RecommendedQuizzes: React.FC<RecommendedQuizzesProps> = ({ className = '' 
       <Card className={className}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-violet-600" />
+            <Sparkles className="h-5 w-5 text-green-600" />
             Quizzes Recomendados
           </CardTitle>
           <CardDescription>
@@ -93,7 +93,7 @@ const RecommendedQuizzes: React.FC<RecommendedQuizzesProps> = ({ className = '' 
     <Card className={className}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-violet-600" />
+          <Sparkles className="h-5 w-5 text-green-600" />
           Quizzes Recomendados
         </CardTitle>
         <CardDescription>
@@ -105,7 +105,7 @@ const RecommendedQuizzes: React.FC<RecommendedQuizzesProps> = ({ className = '' 
           {recommendedQuizzes.slice(0, 5).map((quiz) => (
             <div
               key={quiz.id}
-              className="p-4 border rounded-lg hover:bg-gray-50 cursor-pointer transition-colors"
+              className="p-4 border rounded-2xl hover:bg-gray-50 cursor-pointer transition-colors"
               onClick={() => navigate(`/quiz/${quiz.id}`)}
             >
               <div className="flex items-start justify-between">
@@ -144,7 +144,7 @@ const RecommendedQuizzes: React.FC<RecommendedQuizzesProps> = ({ className = '' 
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="ml-2 text-violet-600 hover:text-violet-700"
+                  className="ml-2 text-green-600 hover:text-green-700"
                 >
                   <TrendingUp className="h-4 w-4" />
                 </Button>
@@ -158,7 +158,7 @@ const RecommendedQuizzes: React.FC<RecommendedQuizzesProps> = ({ className = '' 
                 variant="outline"
                 size="sm"
                 onClick={() => navigate('/explore')}
-                className="text-violet-600 border-violet-200 hover:bg-violet-50"
+                className="text-green-600 border-green-200 hover:bg-green-50"
               >
                 Ver mais recomendações
               </Button>

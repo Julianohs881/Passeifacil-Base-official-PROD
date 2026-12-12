@@ -218,7 +218,7 @@ const ProfileInterestAreas: React.FC = () => {
         </CardHeader>
         <CardContent>
           <div className="flex items-center justify-center p-8">
-            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-violet-500"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-green-500"></div>
           </div>
         </CardContent>
       </Card>
@@ -331,7 +331,7 @@ const ProfileInterestAreas: React.FC = () => {
                 placeholder="Buscar áreas de interesse..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
+                className="w-full px-4 py-2 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-green-500 focus:border-transparent"
               />
             </div>
 
@@ -430,9 +430,9 @@ const ProfileInterestAreas: React.FC = () => {
 
               {/* Formulário para adicionar área personalizada */}
               {showAddCustom && (
-                <div className="p-4 border border-dashed border-violet-300 rounded-lg bg-violet-50">
+                <div className="p-4 border border-dashed border-green-300 rounded-2xl bg-green-50">
                   <div className="space-y-3">
-                    <div className="flex items-center gap-2 text-violet-700">
+                    <div className="flex items-center gap-2 text-green-700">
                       <Plus className="h-4 w-4" />
                       <span className="text-sm font-medium">Adicionar nova área de interesse</span>
                     </div>
@@ -472,7 +472,7 @@ const ProfileInterestAreas: React.FC = () => {
                         onClick={handleAddCustomArea}
                         disabled={creatingCustom || !customAreaName.trim()}
                         size="sm"
-                        className="bg-violet-600 hover:bg-violet-700"
+                        className="bg-green-600 hover:bg-green-700"
                       >
                         {creatingCustom ? (
                           <>
@@ -513,13 +513,13 @@ const ProfileInterestAreas: React.FC = () => {
                   const hasSelectedSubareas = areaSubareas.some(sub => selectedSubareas.includes(sub.id));
                   
                   return (
-                    <div key={area.id} className="border rounded-lg overflow-hidden">
+                    <div key={area.id} className="border rounded-2xl overflow-hidden">
                       <div
                         className={`p-3 cursor-pointer transition-all duration-200 ${
                           isSelected
-                            ? 'ring-2 ring-violet-500 bg-violet-50 border-violet-200'
+                            ? 'ring-2 ring-green-500 bg-green-50 border-green-200'
                             : canSelect
-                            ? 'hover:shadow-md hover:border-violet-300'
+                            ? 'hover:shadow-md hover:border-green-300'
                             : 'opacity-50 cursor-not-allowed'
                         }`}
                         onClick={() => canSelect && handleAreaToggle(area.id)}
@@ -557,7 +557,7 @@ const ProfileInterestAreas: React.FC = () => {
                           </div>
                           <div className="flex items-center gap-2">
                             {isSelected && (
-                              <Check className="h-4 w-4 text-violet-600" />
+                              <Check className="h-4 w-4 text-green-600" />
                             )}
                             {areaSubareas.length > 0 && (
                               <button
@@ -592,7 +592,7 @@ const ProfileInterestAreas: React.FC = () => {
                                     }}
                                     className={`p-2 rounded cursor-pointer transition-all ${
                                       isSubareaSelected
-                                        ? 'bg-violet-100 border border-violet-300'
+                                        ? 'bg-green-100 border border-green-300'
                                         : 'hover:bg-gray-100 border border-transparent'
                                     }`}
                                   >
@@ -604,7 +604,7 @@ const ProfileInterestAreas: React.FC = () => {
                                         )}
                                       </div>
                                       {isSubareaSelected && (
-                                        <Check className="h-3 w-3 text-violet-600" />
+                                        <Check className="h-3 w-3 text-green-600" />
                                       )}
                                     </div>
                                   </div>
@@ -641,7 +641,7 @@ const ProfileInterestAreas: React.FC = () => {
               <Button
                 onClick={handleSave}
                 disabled={saving}
-                className="flex-1 bg-violet-600 hover:bg-violet-700"
+                className="flex-1 bg-green-600 hover:bg-green-700"
               >
                 {saving ? (
                   <>

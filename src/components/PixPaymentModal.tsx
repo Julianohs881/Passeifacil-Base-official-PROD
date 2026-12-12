@@ -121,7 +121,7 @@ export const PixPaymentModal = ({ isOpen, onClose, onSuccess }: PixPaymentModalP
         <div className="space-y-4">
           {loading && (
             <div className="text-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-violet-500 mx-auto mb-4"></div>
+              <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-green-500 mx-auto mb-4"></div>
               <p>Criando pagamento PIX...</p>
             </div>
           )}
@@ -143,7 +143,7 @@ export const PixPaymentModal = ({ isOpen, onClose, onSuccess }: PixPaymentModalP
                   Escaneie o QR Code ou copie o código PIX para pagar R$ 19,90
                 </p>
                 
-                <div className="bg-white p-4 rounded-lg border inline-block mb-4">
+                <div className="bg-white p-4 rounded-2xl border inline-block mb-4">
                   <QRCode value={paymentData.qr_code} size={200} />
                 </div>
 
@@ -199,14 +199,14 @@ export const PixPaymentModal = ({ isOpen, onClose, onSuccess }: PixPaymentModalP
               </div>
 
               {paymentStatus === 'approved' && (
-                <div className="text-center py-4 bg-green-50 rounded-lg">
+                <div className="text-center py-4 bg-green-50 rounded-2xl">
                   <CheckCircle className="h-8 w-8 text-green-500 mx-auto mb-2" />
                   <p className="text-green-700 font-medium">Pagamento aprovado!</p>
                 </div>
               )}
 
               {paymentStatus === 'failed' && (
-                <div className="text-center py-4 bg-red-50 rounded-lg">
+                <div className="text-center py-4 bg-red-50 rounded-2xl">
                   <XCircle className="h-8 w-8 text-red-500 mx-auto mb-2" />
                   <p className="text-red-700 font-medium">Pagamento não aprovado</p>
                 </div>

@@ -19,9 +19,9 @@ export const VisibilitySelector: React.FC<VisibilitySelectorProps> = ({
       <Label className="text-right">Visibilidade</Label>
       <div className="col-span-3 flex space-x-4">
         <div 
-          className={`flex items-center p-3 border rounded-lg cursor-pointer ${
+          className={`flex items-center p-3 border rounded-2xl cursor-pointer ${
             visibility === 'private' 
-              ? 'border-blue-500 bg-blue-50' 
+              ? 'border-green-500 bg-green-50' 
               : 'border-gray-200 hover:bg-gray-50'
           }`}
           onClick={() => setVisibility('private')}
@@ -34,9 +34,9 @@ export const VisibilitySelector: React.FC<VisibilitySelectorProps> = ({
         </div>
         
         <div 
-          className={`flex items-center p-3 border rounded-lg ${
+          className={`flex items-center p-3 border rounded-2xl ${
             visibility === 'public' 
-              ? 'border-blue-500 bg-blue-50' 
+              ? 'border-green-500 bg-green-50' 
               : 'border-gray-200'
           } ${
             !isPro() ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-gray-50'

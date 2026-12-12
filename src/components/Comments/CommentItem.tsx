@@ -61,7 +61,7 @@ const CommentItem: React.FC<CommentItemProps> = ({ comment }) => {
         className={`ml-2 ${
           comment.user_answer === undefined
             ? "bg-gray-100"
-            : "bg-blue-50 text-blue-800 border-blue-200"
+            : "bg-green-50 text-green-800 border-green-200"
         }`}
       >
         Respondeu: {String.fromCharCode(65 + comment.user_answer)}
@@ -70,13 +70,13 @@ const CommentItem: React.FC<CommentItemProps> = ({ comment }) => {
   };
 
   return (
-    <div className="bg-gray-50 p-4 rounded-lg border border-gray-100">
+    <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100">
       <div className="flex items-start">
         <Avatar className="h-8 w-8 mr-3">
           {avatarUrl ? (
             <AvatarImage src={avatarUrl} alt={userName || "Usuário"} />
           ) : (
-            <AvatarFallback className="bg-blue-100 text-blue-600">
+            <AvatarFallback className="bg-green-100 text-green-700">
               <User className="h-4 w-4" />
             </AvatarFallback>
           )}

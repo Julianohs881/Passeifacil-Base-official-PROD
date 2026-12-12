@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Label } from "@/components/ui/label";
+import { Eye, EyeOff, Crown, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +23,10 @@ const Register = () => {
   const [selectedInterestSubareas, setSelectedInterestSubareas] = useState<string[]>([]);
   const [userData, setUserData] = useState<{ name: string; email: string; password: string } | null>(null);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const veioDoPremium = searchParams.get("plano") === "premium";
+  const [showPassword, setShowPassword] = useState(false);
+  const [aceitouTermos, setAceitouTermos] = useState(false);
   const { toast } = useToast();
 
   const handleGoogleSignUp = async () => {
@@ -28,11 +34,6 @@ const Register = () => {
       setLoading(true);
       setError("");
       await signInWithGoogle();
-      toast({
-        title: "Conta criada com sucesso!",
-        description: "Você foi cadastrado com sua conta Google.",
-      });
-      navigate('/quizzes');
     } catch (error: any) {
       console.error("Erro no cadastro com Google:", error);
       setError(error.message || "Falha no cadastro com Google");
@@ -48,14 +49,35 @@ const Register = () => {
 
   const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
     
     if (!name.trim()) {
       setError("Por favor, insira seu nome");
       return;
     }
     
+    if (!email.trim()) {
+      setError("Por favor, insira seu e-mail");
+      return;
+    }
+    
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setError("Por favor, insira um e-mail válido");
+      return;
+    }
+    
+    if (password.length < 8) {
+      setError("A senha deve ter pelo menos 8 caracteres");
+      return;
+    }
+    
     if (password !== confirmPassword) {
       setError("As senhas não coincidem");
+      return;
+    }
+    
+    if (!aceitouTermos) {
+      setError("Para continuar, aceite os Termos de Uso e a Política de Privacidade");
       return;
     }
     
@@ -196,7 +218,7 @@ const Register = () => {
       if (error.message?.includes("User already registered")) {
         errorMessage = "Este email já está cadastrado. Tente fazer login ou use outro email.";
       } else if (error.message?.includes("Password should be at least")) {
-        errorMessage = "A senha deve ter pelo menos 6 caracteres.";
+        errorMessage = "A senha deve ter pelo menos 8 caracteres.";
       } else if (error.message?.includes("Invalid email")) {
         errorMessage = "Por favor, insira um email válido.";
       } else if (error.message) {
@@ -222,22 +244,22 @@ const Register = () => {
   // Se estiver mostrando a seleção de temáticas
   if (showSubAreas) {
     return (
-      <div className="flex min-h-screen bg-white">
+      <div className="flex min-h-screen bg-[#F6F8FB]">
         {/* Lado esquerdo - Logo e frase */}
-        <div className="hidden lg:flex lg:w-1/2 items-center p-12">
+        <div className="brand-hero relative hidden overflow-hidden lg:flex lg:w-1/2 items-center p-12 xl:p-16">
           <div className="max-w-lg w-full">
             <div className="flex justify-start mb-4">
                <img 
                 src="/logo.png" 
                 alt="Passei Fácil Logo"
-                className="w-48"
+                className="w-56 rounded-3xl bg-white/95 px-4 py-3 shadow-[0_16px_40px_rgba(0,0,0,0.25)]"
               />
             </div>
-            <div className="text-center">
-              <h1 className="text-4xl font-bold text-gray-800 mb-4">
+            <div className="text-left">
+              <h1 className="font-display text-[44px] font-extrabold text-white mb-4 leading-[1.08]">
                 Especifique suas temáticas!
               </h1>
-              <p className="text-gray-600 text-lg">
+              <p className="text-slate-200 text-lg leading-relaxed">
                 Agora escolha as temáticas específicas que mais te interessam para receber recomendações ainda mais precisas.
               </p>
             </div>
@@ -245,7 +267,7 @@ const Register = () => {
         </div>
 
         {/* Lado direito - Seleção de temáticas */}
-        <div className="w-full lg:w-1/2 flex items-center justify-center p-8">
+        <div className="w-full lg:w-1/2 flex items-center justify-center p-5 sm:p-8">
           <div className="w-full max-w-2xl">
             <SubAreasRegistration
               selectedAreas={selectedInterestAreas}
@@ -256,37 +278,38 @@ const Register = () => {
             />
             
             {error && (
-              <div className="mt-4 p-3 bg-red-50 text-red-500 rounded-lg text-sm">
+              <div className="mt-4 p-3 bg-red-50 text-red-500 rounded-2xl text-sm">
                 <div className="mb-2">
                   {error}
                 </div>
-                {error.includes("já está cadastrado") && (
-                  <div className="flex gap-2 mt-3">
+                <div className="flex gap-2 mt-3">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setError("");
+                      setShowSubAreas(false);
+                      setShowInterestAreas(false);
+                      setUserData(null);
+
+                      setSelectedInterestAreas([]);
+                      setSelectedInterestSubareas([]);
+                    }}
+                    className="flex-1"
+                  >
+                    Voltar ao início
+                  </Button>
+                  {error.includes("já está cadastrado") && (
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => navigate('/login')}
                       className="flex-1"
                     >
-                      Ir para Login
+                      Entrar na minha conta
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setError("");
-                        setShowSubAreas(false);
-                        setShowInterestAreas(false);
-                        setUserData(null);
-                        setSelectedInterestAreas([]);
-                        setSelectedInterestSubareas([]);
-                      }}
-                      className="flex-1"
-                    >
-                      Tentar outro email
-                    </Button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -298,24 +321,24 @@ const Register = () => {
   // Se estiver mostrando a seleção de áreas de interesse
   if (showInterestAreas) {
     return (
-      <div className="flex min-h-screen bg-white">
+      <div className="flex min-h-screen bg-[#F6F8FB]">
         {/* Lado esquerdo - Logo e frase */}
-        <div className="hidden lg:flex lg:w-1/2 items-center p-12">
+        <div className="brand-hero relative hidden overflow-hidden lg:flex lg:w-1/2 items-center p-12 xl:p-16">
           <div className="max-w-lg w-full">
             {/* Logo alinhada à esquerda dentro do max-w-lg */}
             <div className="flex justify-start mb-4">
                <img 
                 src="/logo.png" 
                 alt="Passei Fácil Logo"
-                className="w-48"
+                className="w-56 rounded-3xl bg-white/95 px-4 py-3 shadow-[0_16px_40px_rgba(0,0,0,0.25)]"
               />
             </div>
             {/* Frase e parágrafo centralizados dentro do max-w-lg */}
-            <div className="text-center">
-              <h1 className="text-4xl font-bold text-gray-800 mb-4">
+            <div className="text-left">
+              <h1 className="font-display text-[44px] font-extrabold text-white mb-4 leading-[1.08]">
                 Personalize sua experiência!
               </h1>
-              <p className="text-gray-600 text-lg">
+              <p className="text-slate-200 text-lg leading-relaxed">
                 Selecione suas áreas de interesse para receber recomendações
                 personalizadas de quizzes na comunidade.
               </p>
@@ -324,7 +347,7 @@ const Register = () => {
         </div>
 
         {/* Lado direito - Seleção de áreas de interesse */}
-        <div className="w-full lg:w-1/2 flex items-center justify-center p-8">
+        <div className="w-full lg:w-1/2 flex items-center justify-center p-5 sm:p-8">
           <div className="w-full max-w-2xl">
             <InterestAreasRegistration
               selectedAreas={selectedInterestAreas}
@@ -333,39 +356,44 @@ const Register = () => {
               onSubareasChange={setSelectedInterestSubareas}
               onContinue={handleInterestAreasContinue}
               onSkip={handleInterestAreasSkip}
+              onBack={() => {
+                setShowInterestAreas(false);
+                setError("");
+              }}
             />
             
             {error && (
-              <div className="mt-4 p-3 bg-red-50 text-red-500 rounded-lg text-sm">
+              <div className="mt-4 p-3 bg-red-50 text-red-500 rounded-2xl text-sm">
                 <div className="mb-2">
                 {error}
                 </div>
-                {error.includes("já está cadastrado") && (
-                  <div className="flex gap-2 mt-3">
+                <div className="flex gap-2 mt-3">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setError("");
+                      setShowInterestAreas(false);
+                      setUserData(null);
+
+                      setSelectedInterestAreas([]);
+                      setSelectedInterestSubareas([]);
+                    }}
+                    className="flex-1"
+                  >
+                    Voltar ao início
+                  </Button>
+                  {error.includes("já está cadastrado") && (
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={() => navigate('/login')}
                       className="flex-1"
                     >
-                      Ir para Login
+                      Entrar na minha conta
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setError("");
-                        setShowInterestAreas(false);
-                        setUserData(null);
-                        setSelectedInterestAreas([]);
-                        setSelectedInterestSubareas([]);
-                      }}
-                      className="flex-1"
-                    >
-                      Tentar outro email
-                    </Button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -375,24 +403,24 @@ const Register = () => {
   }
 
   return (
-    <div className="flex min-h-screen bg-white">
+    <div className="flex min-h-screen bg-[#F6F8FB]">
       {/* Lado esquerdo - Logo e frase */}
-      <div className="hidden lg:flex lg:w-1/2 items-center p-12">
+      <div className="brand-hero relative hidden overflow-hidden lg:flex lg:w-1/2 items-center p-12 xl:p-16">
         <div className="max-w-lg w-full">
           {/* Logo alinhada à esquerda dentro do max-w-lg */}
           <div className="flex justify-start mb-4">
              <img 
               src="/logo.png" 
               alt="Passei Fácil Logo"
-              className="w-48"
+              className="w-56 rounded-3xl bg-white/95 px-4 py-3 shadow-[0_16px_40px_rgba(0,0,0,0.25)]"
             />
           </div>
           {/* Frase e parágrafo centralizados dentro do max-w-lg */}
           <div className="text-center">
-            <h1 className="text-4xl font-bold text-gray-800 mb-4">
+            <h1 className="font-display text-[44px] font-extrabold text-white mb-4 leading-[1.08]">
               O jeito mais fácil de estudar e criar questões!
             </h1>
-            <p className="text-gray-600 text-lg">
+            <p className="text-slate-200 text-lg leading-relaxed">
               Transforme textos e imagens em quizzes interativos em
               segundos. Prepare-se melhor para provas, concursos e OAB.
             </p>
@@ -401,22 +429,35 @@ const Register = () => {
       </div>
 
       {/* Lado direito - Formulário de cadastro */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-8">
-        <Card className="w-full max-w-md rounded-2xl shadow-lg">
+      <div className="w-full lg:w-1/2 flex items-center justify-center p-5 sm:p-8">
+        <Card className="w-full max-w-md rounded-[2rem] border-slate-200/70 shadow-[0_16px_48px_rgba(11,31,58,0.12)]">
           <CardHeader>
-            <CardTitle className="text-2xl text-center">Criar Conta</CardTitle>
+            <CardTitle className="font-display text-[28px] font-extrabold text-center text-[#0B1F3A]">Criar Conta</CardTitle>
             <CardDescription className="text-center">
               Preencha os dados para começar
             </CardDescription>
           </CardHeader>
           
           <CardContent>
+            {veioDoPremium && (
+              <div className="mb-6 rounded-3xl border-2 border-green-200 bg-green-50 p-5">
+                <div className="flex items-center gap-2 mb-1">
+                  <Crown className="h-5 w-5 text-green-700" />
+                  <p className="font-display font-bold text-[#0B1F3A]">Plano Premium: R$ 19,90/mês</p>
+                </div>
+                <ul className="text-sm text-green-800 space-y-1 mt-2">
+                  <li className="flex items-start gap-2"><Check className="h-4 w-4 mt-0.5 flex-shrink-0" /> 1. Crie sua conta aqui, sem pagar nada agora</li>
+                  <li className="flex items-start gap-2"><Check className="h-4 w-4 mt-0.5 flex-shrink-0" /> 2. Depois do cadastro, você confirma a assinatura e o pagamento</li>
+                  <li className="flex items-start gap-2"><Check className="h-4 w-4 mt-0.5 flex-shrink-0" /> Cancele quando quiser, sem multa</li>
+                </ul>
+              </div>
+            )}
             {/* Botão de cadastro com Google */}
             <div className="mb-6">
               <Button
                 type="button"
                 variant="outline"
-                className="w-full rounded-xl"
+                className="w-full rounded-full h-12 border-slate-300 bg-white text-[#0B1F3A] font-bold shadow-sm hover:bg-green-50 hover:border-green-300"
                 onClick={handleGoogleSignUp}
                 disabled={loading}
               >
@@ -453,49 +494,86 @@ const Register = () => {
 
             {/* Formulário de cadastro com email/senha */}
             <form onSubmit={handleEmailSignUp} className="space-y-4">
-              <div>
+              <div className="space-y-2">
+                <Label htmlFor="register-name">Nome completo</Label>
                 <Input
+                  id="register-name"
                   type="text"
-                  placeholder="Nome completo"
+                  placeholder="Seu nome"
+                  autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
-                  className="w-full rounded-xl"
+                  className="w-full rounded-2xl h-12"
                 />
               </div>
-              <div>
+              <div className="space-y-2">
+                <Label htmlFor="register-email">E-mail</Label>
                 <Input
+                  id="register-email"
                   type="email"
-                  placeholder="Email"
+                  placeholder="seu@email.com"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="w-full rounded-xl"
+                  className="w-full rounded-2xl h-12"
                 />
               </div>
-              <div>
-                <Input
-                  type="password"
-                  placeholder="Senha"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="w-full rounded-xl"
-                />
+              <div className="space-y-2">
+                <Label htmlFor="register-password">Senha</Label>
+                <div className="relative">
+                  <Input
+                    id="register-password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Crie uma senha"
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    className="w-full rounded-2xl h-12 pr-11"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-800"
+                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                  >
+                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
+                </div>
+                <p className="text-xs text-gray-500">Use pelo menos 8 caracteres.</p>
               </div>
-              <div>
+              <div className="space-y-2">
+                <Label htmlFor="register-confirm">Confirmar senha</Label>
                 <Input
-                  type="password"
-                  placeholder="Confirmar senha"
+                  id="register-confirm"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Repita a senha"
+                  autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
-                  className="w-full rounded-xl"
+                  className="w-full rounded-2xl h-12"
                 />
               </div>
+              <label className="flex items-start gap-2 text-sm text-gray-600 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={aceitouTermos}
+                  onChange={(e) => setAceitouTermos(e.target.checked)}
+                  className="mt-1 h-4 w-4 accent-blue-600"
+                />
+                <span>
+                  Li e aceito os{" "}
+                  <Link to="/termos" target="_blank" className="text-green-700 hover:underline">Termos de Uso</Link>{" "}
+                  e a{" "}
+                  <Link to="/privacidade" target="_blank" className="text-green-700 hover:underline">Política de Privacidade</Link>
+                </span>
+              </label>
               <Button
                 type="submit"
-                className="w-full rounded-xl"
+                className="w-full rounded-full h-12 bg-green-600 hover:bg-green-700 text-white font-bold shadow-[0_10px_24px_rgba(22,163,74,0.30)]"
                 disabled={loading}
               >
                 {loading ? "Criando conta..." : "Criar conta"}
@@ -503,7 +581,7 @@ const Register = () => {
             </form>
 
             {error && (
-              <div className="mt-4 p-3 bg-red-50 text-red-500 rounded-lg text-sm">
+              <div className="mt-4 p-3 bg-red-50 text-red-500 rounded-2xl text-sm">
                 {error}
               </div>
             )}
@@ -512,8 +590,8 @@ const Register = () => {
           <CardFooter className="flex justify-center">
             <div className="text-sm text-gray-500">
               Já tem uma conta?{" "}
-              <Link to="/login" className="text-violet-500 hover:underline">
-                Faça login
+              <Link to="/login" className="text-green-700 hover:underline font-medium">
+                Entrar
               </Link>
             </div>
           </CardFooter>

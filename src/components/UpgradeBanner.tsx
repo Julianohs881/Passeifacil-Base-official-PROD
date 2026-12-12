@@ -70,11 +70,11 @@ const UpgradeBanner: React.FC<UpgradeBannerProps> = ({ onUpgradeClick }) => {
   }
   
   return (
-    <div className="bg-gradient-to-r from-blue-50 to-amber-50 border border-amber-200 rounded-lg p-3 mb-6 flex flex-col sm:flex-row items-center justify-between">
+    <div className="mb-6 flex flex-col items-center justify-between gap-3 rounded-3xl border border-green-200 bg-gradient-to-r from-green-50 to-emerald-50 p-4 sm:flex-row sm:p-5">
       <div className="flex items-center mb-3 sm:mb-0">
-        <Crown className="h-5 w-5 text-amber-500 mr-2 flex-shrink-0" />
+        <span className="mr-3 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-green-600 text-white"><Crown className="h-5 w-5" /></span>
         <p className="text-sm text-gray-700">
-          No plano gratuito? Libere IA, explorar, importar/exportar e muito mais com o PRO!
+          No plano gratuito? Libere IA, explorar, importar/exportar e muito mais com o Premium!
         </p>
       </div>
       <div className="flex flex-col w-full sm:w-auto">
@@ -100,7 +100,7 @@ const UpgradeBanner: React.FC<UpgradeBannerProps> = ({ onUpgradeClick }) => {
                   onClick={isLoading ? undefined : () => setUpgradeDialogOpen(true)}
                   size="sm"
                   disabled={isLoading}
-                  className="bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-500 hover:to-yellow-600 whitespace-nowrap w-full sm:w-auto"
+                  className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 whitespace-nowrap w-full sm:w-auto"
                 >
                   {isLoading ? (
                     <>
@@ -108,12 +108,12 @@ const UpgradeBanner: React.FC<UpgradeBannerProps> = ({ onUpgradeClick }) => {
                       Aguarde...
                     </>
                   ) : (
-                    <>Assinar PRO</>
+                    <>Assinar Premium</>
                   )}
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>Inicia o processo de assinatura do plano PRO</p>
+                <p>Inicia o processo de assinatura do plano Premium</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>

@@ -19,6 +19,7 @@ import FreePlanLimits from "@/components/FreePlanLimits";
 import { HomePageHeader } from "./HomePageHeader";
 import { ImportCodeDialog } from "@/components/Share/ImportCodeDialog";
 import { QuizGrid } from "./QuizGrid";
+import OrientationBanner from "@/components/OrientationBanner";
 import { useToast } from "@/hooks/use-toast";
 import { useFreePlanLimits } from "@/hooks/useFreePlanLimits";
 
@@ -178,7 +179,9 @@ const Home = () => {
   };
 
   return (
-    <div className="container py-8">
+    <div className="container py-8 sm:py-12">
+      <OrientationBanner />
+
       <ProfileIncompleteAlert />
       
       {/* Mostrar botão de Upgrade para usuários gratuitos */}
@@ -187,9 +190,9 @@ const Home = () => {
         <div className="mb-6 flex justify-center">
           <Button 
             onClick={() => navigate("/subscription")}
-            className="bg-violet-600 hover:bg-violet-700 text-white"
+            className="bg-green-600 hover:bg-green-700 text-white"
           >
-            Upgrade para PRO
+            Upgrade para Premium
           </Button>
         </div>
       )} */}
@@ -200,13 +203,23 @@ const Home = () => {
       />
 
       {loading ? (
-        <div className="flex justify-center my-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500"></div>
+        <div className="mt-6 grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label="Carregando seus quizzes">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="animate-pulse overflow-hidden rounded-3xl border border-slate-200/70 bg-white">
+              <div className="h-2 bg-slate-200" />
+              <div className="space-y-3 p-5">
+                <div className="h-11 w-11 rounded-2xl bg-slate-200" />
+                <div className="h-5 w-4/5 rounded-full bg-slate-200" />
+                <div className="h-4 w-3/5 rounded-full bg-slate-100" />
+                <div className="h-11 w-full rounded-full bg-slate-100" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : quizzes.length === 0 ? (
-        <Card className="border-2 border-dashed border-gray-200 rounded-lg shadow-sm mt-6">
+        <Card className="mt-6 rounded-[2rem] border-2 border-dashed border-green-300 bg-white shadow-none">
           <CardHeader>
-            <CardTitle className="text-xl font-medium text-gray-800">
+            <CardTitle className="font-display text-2xl font-extrabold text-[#0B1F3A]">
               Nenhum Quiz Criado
             </CardTitle>
             <CardDescription>
@@ -220,7 +233,7 @@ const Home = () => {
             </p>
             <Button 
               onClick={handleCreateQuiz} 
-              className="bg-blue-500 hover:bg-blue-600 w-full sm:w-auto"
+              className="h-12 w-full rounded-full px-7 font-bold sm:w-auto"
               disabled={!canCreateQuiz()}
             >
               <PlusCircle className="mr-2 h-4 w-4" />

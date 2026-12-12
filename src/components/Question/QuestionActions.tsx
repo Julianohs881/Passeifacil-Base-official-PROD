@@ -41,7 +41,7 @@ const QuestionActions: React.FC<QuestionActionsProps> = ({
         <TooltipProvider>
           <Tooltip delayDuration={300}>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" className="text-blue-500 hover:text-blue-700">
+              <Button variant="ghost" size="icon" className="text-green-600 hover:text-green-700">
                 <Info className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
@@ -62,7 +62,7 @@ const QuestionActions: React.FC<QuestionActionsProps> = ({
       {/* Menu de três pontos */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="text-gray-600 hover:text-blue-600">
+          <Button variant="ghost" size="icon" className="text-gray-600 hover:text-green-700">
             <MoreVertical className="h-5 w-5" />
           </Button>
         </DropdownMenuTrigger>

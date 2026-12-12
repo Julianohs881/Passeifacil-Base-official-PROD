@@ -37,16 +37,16 @@ const QuestionOptions: React.FC<QuestionOptionsProps> = ({
         const isCorrectOption = question.correct_index === index;
 
         let optionClass =
-          "p-3 sm:p-4 border rounded-xl cursor-pointer transition-all w-full break-words";
+          "relative p-4 sm:p-5 border-2 rounded-3xl cursor-pointer transition-all w-full break-words bg-white border-slate-200 text-[#0B1F3A] font-medium";
 
         if (!isAnswered) {
-          optionClass += " hover:bg-gray-50";
+          optionClass += " hover:border-green-400 hover:bg-green-50/60 hover:-translate-y-px";
         } else if (isSelected) {
           optionClass += isCorrectOption
-            ? " bg-green-50 border-green-300"
-            : " bg-red-50 border-red-300";
+            ? " bg-green-50 border-green-500"
+            : " bg-red-50 border-red-400";
         } else if (isCorrectOption) {
-          optionClass += " bg-green-50 border-green-300";
+          optionClass += " bg-green-50 border-green-500";
         }
 
         return (
@@ -56,30 +56,30 @@ const QuestionOptions: React.FC<QuestionOptionsProps> = ({
             onClick={() => !isAnswered && handleAnswer(index)}
           >
             <div className="flex items-start">
-              <div className="mr-3 mt-0.5 flex-shrink-0">
+              <div className="mr-3.5 flex-shrink-0">
                 <span
-                  className={`flex items-center justify-center h-6 w-6 rounded-full text-sm font-medium ${
+                  className={`flex items-center justify-center h-9 w-9 rounded-full text-sm font-extrabold ${
                     isAnswered && isCorrectOption
-                      ? "bg-green-100 text-green-800"
+                      ? "bg-green-600 text-white"
                       : isAnswered && isSelected
-                      ? "bg-red-100 text-red-800"
-                      : "bg-gray-100 text-gray-800"
+                      ? "bg-red-500 text-white"
+                      : "bg-[#0B1F3A] text-white"
                   }`}
                 >
                   {String.fromCharCode(65 + index)}
                 </span>
               </div>
-              <div className="flex-1 pr-6">
+              <div className="flex-1 pr-8 pt-1.5 leading-relaxed">
                 {renderFormattedText(option)}
               </div>
               {isAnswered && isSelected && isCorrectOption && (
-                <CheckCircle className="h-5 w-5 text-green-600 ml-2 mt-0.5 flex-shrink-0 absolute right-6" />
+                <CheckCircle className="h-5 w-5 text-green-600 ml-2 mt-0.5 flex-shrink-0 absolute right-4 top-1/2 -translate-y-1/2" />
               )}
               {isAnswered && isSelected && !isCorrectOption && (
-                <XCircle className="h-5 w-5 text-red-600 ml-2 mt-0.5 flex-shrink-0 absolute right-6" />
+                <XCircle className="h-5 w-5 text-red-600 ml-2 mt-0.5 flex-shrink-0 absolute right-4 top-1/2 -translate-y-1/2" />
               )}
               {isAnswered && !isSelected && isCorrectOption && (
-                <CheckCircle className="h-5 w-5 text-green-600 ml-2 mt-0.5 flex-shrink-0 absolute right-6" />
+                <CheckCircle className="h-5 w-5 text-green-600 ml-2 mt-0.5 flex-shrink-0 absolute right-4 top-1/2 -translate-y-1/2" />
               )}
             </div>
           </div>

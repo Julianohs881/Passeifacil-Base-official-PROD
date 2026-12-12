@@ -39,11 +39,11 @@ export function ProfileIncompleteAlert() {
   }
   
   return (
-    <Alert className="mb-4 bg-blue-50 border-blue-200">
-      <AlertCircle className="h-4 w-4 text-blue-600" />
+    <Alert className="mb-4 bg-green-50 border-green-200">
+      <AlertCircle className="h-4 w-4 text-green-700" />
       <div className="flex-1">
-        <AlertTitle className="text-blue-800">Complete seu perfil!</AlertTitle>
-        <AlertDescription className="text-blue-700">
+        <AlertTitle className="text-green-800">Complete seu perfil!</AlertTitle>
+        <AlertDescription className="text-green-700">
           {!userProfile?.name && !userProfile?.avatar_url ? (
             "Adicione seu nome e foto de perfil para uma melhor experiência."
           ) : !userProfile?.name ? (
@@ -54,7 +54,7 @@ export function ProfileIncompleteAlert() {
         </AlertDescription>
       </div>
       <div className="flex gap-2">
-        <Button asChild variant="default" size="sm" className="bg-blue-600 hover:bg-blue-700">
+        <Button asChild variant="default" size="sm" className="bg-green-600 hover:bg-green-700">
           <Link to="/profile">
             Completar perfil
           </Link>

@@ -5,12 +5,15 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { signInWithGoogle, signInWithEmail, supabase } from "@/integrations/supabase/client";
+import { Label } from "@/components/ui/label";
+import { Eye, EyeOff } from "lucide-react";
 
 const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -23,16 +26,11 @@ const Login = () => {
       setLoading(true);
       setError("");
       await signInWithGoogle();
-      toast({
-        title: "Login realizado com sucesso!",
-        description: "Você foi logado com sua conta Google.",
-      });
-      navigate('/quizzes');
     } catch (error: any) {
       console.error("Erro no login com Google:", error);
       setError(error.message || "Falha no login com Google");
       toast({
-        title: "Erro no login com Google",
+        title: "Erro ao entrar com Google",
         description: error.message || "Erro inesperado",
         variant: "destructive",
       });
@@ -48,7 +46,7 @@ const Login = () => {
       setError("");
       await signInWithEmail(email, password);
       toast({
-        title: "Login realizado com sucesso!",
+        title: "Entrada realizada com sucesso!",
         description: "Bem-vindo de volta!",
       });
       navigate('/quizzes');
@@ -56,7 +54,7 @@ const Login = () => {
       console.error("Erro no login:", error);
       setError(error.message || "Falha no login");
       toast({
-        title: "Erro no login",
+        title: "Erro ao entrar",
         description: error.message || "Erro inesperado",
         variant: "destructive",
       });
@@ -66,24 +64,24 @@ const Login = () => {
   };
 
   return (
-    <div className="flex min-h-screen bg-white">
+    <div className="flex min-h-screen bg-[#F6F8FB]">
       {/* Lado esquerdo - Logo e frase */}
-      <div className="hidden lg:flex lg:w-1/2 items-center p-12">
+      <div className="brand-hero relative hidden overflow-hidden lg:flex lg:w-1/2 items-center p-12 xl:p-16">
         <div className="max-w-lg w-full">
           {/* Logo alinhada à esquerda dentro do max-w-lg */}
           <div className="flex justify-start mb-8">
             <img 
               src="/logo.png" 
               alt="Passei Fácil Logo"
-              className="w-64"
+              className="w-64 rounded-3xl bg-white/95 px-4 py-3 shadow-[0_16px_40px_rgba(0,0,0,0.25)]"
             />
           </div>
           {/* Frase e parágrafo alinhados à esquerda */}
           <div className="text-left">
-            <h1 className="text-4xl font-bold text-gray-800 mb-4 leading-tight">
+            <h1 className="font-display text-[44px] font-extrabold text-white mb-4 leading-[1.08]">
               O jeito mais fácil de estudar e criar questões!
             </h1>
-            <p className="text-gray-600 text-lg leading-relaxed">
+            <p className="text-slate-200 text-lg leading-relaxed">
               Transforme textos e imagens em quizzes interativos em
               segundos. Prepare-se melhor para provas, concursos e OAB.
             </p>
@@ -92,10 +90,10 @@ const Login = () => {
       </div>
 
       {/* Lado direito - Formulário de login */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-8">
-        <Card className="w-full max-w-md rounded-2xl shadow-lg">
+      <div className="w-full lg:w-1/2 flex items-center justify-center p-5 sm:p-8">
+        <Card className="w-full max-w-md rounded-[2rem] border-slate-200/70 shadow-[0_16px_48px_rgba(11,31,58,0.12)]">
           <CardHeader>
-            <CardTitle className="text-2xl text-center">Bem-vindo de volta!</CardTitle>
+            <CardTitle className="font-display text-[28px] font-extrabold text-center text-[#0B1F3A]">Bem-vindo de volta!</CardTitle>
             <CardDescription className="text-center">
               Entre para acessar seus quizzes
             </CardDescription>
@@ -107,7 +105,7 @@ const Login = () => {
               <Button
                 type="button"
                 variant="outline"
-                className="w-full rounded-xl"
+                className="w-full rounded-full h-12 border-slate-300 bg-white text-[#0B1F3A] font-bold shadow-sm hover:bg-green-50 hover:border-green-300"
                 onClick={handleGoogleLogin}
                 disabled={loading}
               >
@@ -144,32 +142,48 @@ const Login = () => {
 
             {/* Formulário de login com email/senha */}
             <form onSubmit={handleEmailLogin} className="space-y-4">
-              <div>
+              <div className="space-y-2">
+                <Label htmlFor="login-email">E-mail</Label>
                 <Input
+                  id="login-email"
                   type="email"
-                  placeholder="Email"
+                  placeholder="seu@email.com"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="w-full rounded-xl"
+                  className="w-full rounded-2xl h-12"
                 />
               </div>
-              <div>
-                <Input
-                  type="password"
-                  placeholder="Senha"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="w-full rounded-xl"
-                />
+              <div className="space-y-2">
+                <Label htmlFor="login-password">Senha</Label>
+                <div className="relative">
+                  <Input
+                    id="login-password"
+                    type={showPassword ? "text" : "password"}
+                    placeholder="Sua senha"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    className="w-full rounded-2xl h-12 pr-11"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-800"
+                    aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                  >
+                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
+                </div>
               </div>
               
               {/* Link para recuperação de senha */}
               <div className="text-right">
                 <Link 
                   to="/forgot-password" 
-                  className="text-sm text-violet-500 hover:underline"
+                  className="text-sm text-green-700 hover:underline"
                 >
                   Esqueceu sua senha?
                 </Link>
@@ -177,7 +191,7 @@ const Login = () => {
               
               <Button
                 type="submit"
-                className="w-full rounded-xl"
+                className="w-full rounded-full h-12 bg-green-600 hover:bg-green-700 text-white font-bold shadow-[0_10px_24px_rgba(22,163,74,0.30)]"
                 disabled={loading}
               >
                 {loading ? "Entrando..." : "Entrar"}
@@ -185,7 +199,7 @@ const Login = () => {
             </form>
 
             {error && (
-              <div className="mt-4 p-3 bg-red-50 text-red-500 rounded-lg text-sm">
+              <div className="mt-4 p-3 bg-red-50 text-red-500 rounded-2xl text-sm">
                 {error}
               </div>
             )}
@@ -194,8 +208,8 @@ const Login = () => {
           <CardFooter className="flex justify-center">
             <div className="text-sm text-gray-500">
               Não tem uma conta?{" "}
-              <Link to="/register" className="text-violet-500 hover:underline">
-                Registre-se
+              <Link to="/register" className="text-green-700 hover:underline font-medium">
+                Criar conta
               </Link>
             </div>
           </CardFooter>

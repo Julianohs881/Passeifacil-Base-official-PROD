@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Menu } from "lucide-react";
+import { Menu, Plus } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
@@ -14,7 +14,7 @@ const NavBar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
-  const [logoSize, setLogoSize] = useState(36); // Default size value
+  const [logoSize, setLogoSize] = useState(54); // Default size value
   const [showLogoEditor, setShowLogoEditor] = useState(false);
   const { toast } = useToast();
 
@@ -47,7 +47,7 @@ const NavBar = () => {
   useEffect(() => {
     const savedSize = localStorage.getItem("logo-size");
     if (savedSize) {
-      setLogoSize(parseInt(savedSize));
+      setLogoSize(Math.min(60, Math.max(48, parseInt(savedSize) || 54)));
     }
   }, []);
 
@@ -87,15 +87,28 @@ const NavBar = () => {
     }
   }, [userProfile, toast]);
 
+  const navLinkClass = (path: string) =>
+    `rounded-full px-4 py-2 font-semibold transition-colors ${
+      location.pathname === path
+        ? "bg-green-100 text-[#0B1F3A]"
+        : "text-slate-600 hover:bg-green-50 hover:text-[#0B1F3A]"
+    }`;
+  const mobileLinkClass = (path: string) =>
+    `block rounded-2xl px-4 py-3 font-semibold transition-colors ${
+      location.pathname === path
+        ? "bg-green-100 text-[#0B1F3A]"
+        : "text-slate-600 hover:bg-green-50 hover:text-[#0B1F3A]"
+    }`;
+
   return (
-    <nav className="bg-white border-b border-gray-100 fixed top-0 left-0 w-full z-50 shadow-sm">
-      <div className="container max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+    <nav className="fixed left-0 top-0 z-50 w-full border-b border-slate-200/70 bg-white/90 shadow-[0_2px_16px_rgba(11,31,58,0.06)] backdrop-blur-md">
+      <div className="container mx-auto flex h-[72px] max-w-[1280px] items-center justify-between px-4">
         <div className="flex items-center">
           <Link to="/" className="flex items-center">
             <img 
               src="/lovable-uploads/61906f4a-5d23-4a09-909e-921d27ec387b.png" 
               alt="Passei Fácil" 
-              className={`h-${logoSize} max-h-[100px] w-auto object-contain`} 
+              style={{ height: logoSize }} className="h-[54px] max-h-[60px] w-auto object-contain sm:h-[56px]" 
             />
           </Link>
           
@@ -112,7 +125,7 @@ const NavBar = () => {
                       <span>Menor</span>
                       <span>Maior</span>
                     </div>
-                    <Slider defaultValue={[logoSize]} max={40} min={12} step={1} onValueChange={handleLogoSizeChange} />
+                    <Slider defaultValue={[logoSize]} max={60} min={48} step={1} onValueChange={handleLogoSizeChange} />
                   </div>
                   <div className="flex justify-end">
                     <Button onClick={saveLogoSize} size="sm">
@@ -126,43 +139,66 @@ const NavBar = () => {
         </div>
 
         {/* Mobile menu */}
-        <div className="md:hidden">
+        <div className="flex items-center gap-2 md:hidden">
+          {user && (
+            <Link
+              to="/explore?aba=perguntas&perguntar=1"
+              aria-label="Perguntar para a comunidade"
+              className="inline-flex items-center gap-1 rounded-full bg-green-600 px-3 py-1.5 text-[13px] font-bold text-white transition-colors hover:bg-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
+            >
+              <Plus className="h-3.5 w-3.5" /> Perguntar
+            </Link>
+          )}
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="sm">
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-64 bg-white border-r border-gray-200">
+            <SheetContent side="left" className="w-72 border-r border-slate-200 bg-white">
               <SheetHeader>
-                <SheetTitle>Menu</SheetTitle>
+                <SheetTitle className="font-display text-xl font-extrabold text-[#0B1F3A]">Menu</SheetTitle>
                 <SheetDescription>
                   Explore a plataforma e gerencie sua conta.
                 </SheetDescription>
               </SheetHeader>
               <div className="flex flex-col space-y-2 mt-4">
                 <Link 
-                  to="/quizzes" 
-                  className="block py-2 px-4 rounded hover:bg-gray-100 transition-colors"
+                  to="/quizzes"
+                  className={mobileLinkClass("/quizzes")}
                   onClick={() => setOpen(false)}
                 >
                   Meus Quizzes
                 </Link>
                 <Link 
-                  to="/explore" 
-                  className="block py-2 px-4 rounded hover:bg-gray-100 transition-colors"
+                  to="/explore"
+                  className={mobileLinkClass("/explore")}
                   onClick={() => setOpen(false)}
                 >
                   Comunidade
                 </Link>
                 {user ? (
                   <>
+                    <Link
+                      to="/explore?aba=perguntas&perguntar=1"
+                      className="block rounded-full bg-green-600 px-4 py-2 text-center text-sm font-bold text-white transition-colors hover:bg-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
+                      onClick={() => setOpen(false)}
+                    >
+                      Perguntar
+                    </Link>
                     <Link 
                       to="/profile" 
-                      className="block py-2 px-4 rounded hover:bg-gray-100 transition-colors"
+                      className={mobileLinkClass("/profile")}
                       onClick={() => setOpen(false)}
                     >
                       Perfil
+                    </Link>
+                    <Link 
+                      to="/subscription" 
+                      className={mobileLinkClass("/subscription")}
+                      onClick={() => setOpen(false)}
+                    >
+                      Assinatura
                     </Link>
                     <Button 
                       variant="ghost" 
@@ -177,17 +213,17 @@ const NavBar = () => {
                   <>
                     <Link 
                       to="/login" 
-                      className="block py-2 px-4 rounded hover:bg-gray-100 transition-colors"
+                      className={mobileLinkClass("/login")}
                       onClick={() => setOpen(false)}
                     >
-                      Login
+                      Entrar
                     </Link>
                     <Link 
                       to="/register" 
-                      className="block py-2 px-4 rounded hover:bg-gray-100 transition-colors"
+                      className={mobileLinkClass("/register")}
                       onClick={() => setOpen(false)}
                     >
-                      Register
+                      Criar conta
                     </Link>
                   </>
                 )}
@@ -197,24 +233,38 @@ const NavBar = () => {
         </div>
 
         {/* Desktop menu */}
-        <div className="hidden md:flex items-center space-x-6">
-          <Link to="/quizzes" className="py-2 text-gray-700 hover:text-blue-600 font-medium transition-colors">
+        <div className="hidden md:flex items-center gap-1.5">
+          <Link to="/quizzes" className={navLinkClass("/quizzes")}>
             Meus Quizzes
           </Link>
-          <Link to="/explore" 
-            className="py-2 text-gray-700 hover:text-blue-600 font-medium transition-colors"
-          >
+          <Link to="/explore" className={navLinkClass("/explore")}>
             Comunidade
           </Link>
 
           {user && (
+            <Link to="/subscription" className={navLinkClass("/subscription")}>
+              Assinatura
+            </Link>
+          )}
+
+          {user && (
+            <Link
+              to="/explore?aba=perguntas&perguntar=1"
+              aria-label="Perguntar para a comunidade"
+              className="ml-2 inline-flex items-center gap-1 rounded-full bg-green-600 px-3.5 py-1.5 text-sm font-bold text-white transition-colors hover:bg-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
+            >
+              <Plus className="h-3.5 w-3.5" /> Perguntar
+            </Link>
+          )}
+
+          {user && (
             <div className="flex items-center gap-4">
-              <Link to="/profile" className="flex items-center gap-2 hover:text-blue-600 transition-colors">
-                <Avatar className="h-8 w-8">
+              <Link to="/profile" className="flex items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-3 font-semibold text-[#0B1F3A] transition-colors hover:bg-green-50">
+                <Avatar className="h-9 w-9 ring-2 ring-green-200">
                   {userProfile?.avatar_url ? (
                     <AvatarImage src={userProfile.avatar_url} alt={userProfile.name || "User"} />
                   ) : (
-                    <AvatarFallback className="bg-blue-100 text-blue-600">
+                    <AvatarFallback className="bg-green-600 font-bold text-white">
                       {userProfile?.name ? userProfile.name[0].toUpperCase() : "U"}
                     </AvatarFallback>
                   )}
@@ -227,7 +277,7 @@ const NavBar = () => {
                 variant="outline" 
                 size="sm" 
                 onClick={handleSignOut}
-                className="text-gray-700 hover:text-blue-600 hover:bg-blue-50"
+                className="rounded-full border-slate-200 font-semibold text-slate-600 hover:border-green-300 hover:bg-green-50 hover:text-[#0B1F3A]"
               >
                 Sair
               </Button>
@@ -236,17 +286,14 @@ const NavBar = () => {
 
           {!user && (
             <div className="flex items-center gap-4">
-              <Link 
-                to="/login" 
-                className="py-2 text-gray-700 hover:text-blue-600 font-medium transition-colors"
-              >
-                Login
+              <Link to="/login" className={navLinkClass("/login")}>
+                Entrar
               </Link>
               <Link 
                 to="/register" 
-                className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl transition-colors"
+                className="rounded-full bg-green-600 px-5 py-2.5 font-bold text-white shadow-[0_8px_20px_rgba(22,163,74,0.28)] transition-colors hover:bg-green-700"
               >
-                Register
+                Criar conta
               </Link>
             </div>
           )}

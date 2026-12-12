@@ -15,7 +15,7 @@ const QuizEmptyState: React.FC<QuizEmptyStateProps> = ({
   onQuestionCreated,
 }) => {
   return (
-    <div className="text-center py-16 bg-white rounded-lg shadow-sm">
+    <div className="text-center py-16 bg-white rounded-2xl shadow-sm">
       <h3 className="text-xl font-semibold text-gray-600 mb-4">
         Este quiz ainda não tem questões
       </h3>
@@ -25,7 +25,7 @@ const QuizEmptyState: React.FC<QuizEmptyStateProps> = ({
       <div className="flex justify-center gap-3">
         <Button 
           onClick={onAddQuestion}
-          className="bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded-md"
+          className="bg-green-500 hover:bg-green-600 text-white font-medium py-2 px-4 rounded-md"
         >
           Adicionar Questão
         </Button>

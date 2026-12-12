@@ -5,10 +5,6 @@ import type { Database } from './types';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-// Log para debug
-console.log('Supabase URL:', supabaseUrl);
-console.log('Supabase Anon Key:', supabaseAnonKey );
-
 if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error('Supabase URL e Anon Key são necessários');
 }
@@ -33,8 +29,6 @@ export const signInWithGoogle = async () => {
     ? `${window.location.origin}/auth/callback`
     : `${window.location.origin.replace(':5173', ':8080')}/auth/callback`;
   
-  console.log('URL de redirecionamento:', redirectUrl);
-  
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
@@ -46,10 +40,7 @@ export const signInWithGoogle = async () => {
     }
   });
 
-  if (error) {
-    console.error('Erro no login com Google:', error);
-    throw error;
-  }
+  if (error) throw error;
   return data;
 };
 

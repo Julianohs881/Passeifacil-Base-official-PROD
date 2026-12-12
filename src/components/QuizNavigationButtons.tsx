@@ -90,21 +90,21 @@ const QuizNavigationButtons = ({
         </Button>
       </div>
 
-      {/* Modal de Upgrade PRO */}
+      {/* Modal de Upgrade Premium */}
       <Dialog open={isUpgradeModalOpen} onOpenChange={setIsUpgradeModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <div className="flex items-center gap-2 mb-2">
               <Crown className="h-6 w-6 text-amber-500" />
-              <DialogTitle>Upgrade para PRO</DialogTitle>
+              <DialogTitle>Upgrade para Premium</DialogTitle>
             </div>
             <DialogDescription>
-              Esta questão está bloqueada no plano gratuito. Faça upgrade para PRO e tenha acesso a todas as questões do quiz!
+              Esta questão está bloqueada no plano gratuito. Faça upgrade para Premium e tenha acesso a todas as questões do quiz!
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
-            <div className="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-lg p-4">
-              <h4 className="font-semibold text-amber-800 mb-2">Benefícios do PRO:</h4>
+            <div className="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-2xl p-4">
+              <h4 className="font-semibold text-amber-800 mb-2">Benefícios do Premium:</h4>
               <ul className="text-sm text-amber-700 space-y-1">
                 <li>• Acesso a 100% das questões</li>
                 <li>• Criação ilimitada de quizzes</li>
@@ -121,7 +121,7 @@ const QuizNavigationButtons = ({
               Cancelar
             </Button>
             <Button 
-              className="bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-500 hover:to-yellow-600 border-0"
+              className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 border-0"
               onClick={() => {
                 setIsUpgradeModalOpen(false);
                 onUpgradeClick?.();

@@ -13,6 +13,7 @@ interface InterestAreasRegistrationProps {
   onSubareasChange: (subareas: string[]) => void;
   onContinue: () => void;
   onSkip: () => void;
+  onBack?: () => void;
   className?: string;
 }
 
@@ -23,6 +24,7 @@ const InterestAreasRegistration: React.FC<InterestAreasRegistrationProps> = ({
   onSubareasChange,
   onContinue,
   onSkip,
+  onBack,
   className = ''
 }) => {
   const { interestAreas, loading, error } = useInterestAreas();
@@ -53,15 +55,33 @@ const InterestAreasRegistration: React.FC<InterestAreasRegistrationProps> = ({
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-violet-500"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-green-500"></div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="text-center p-8 text-red-600">
-        Erro ao carregar áreas de interesse: {error}
+      <div className="text-center p-8">
+        <p className="text-red-600 mb-4">Erro ao carregar áreas de interesse: {error}</p>
+        <div className="flex gap-3 justify-center">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => window.location.reload()}
+          >
+            Tentar novamente
+          </Button>
+          {onBack && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onBack}
+            >
+              ← Voltar
+            </Button>
+          )}
+        </div>
       </div>
     );
   }
@@ -83,13 +103,13 @@ const InterestAreasRegistration: React.FC<InterestAreasRegistrationProps> = ({
               placeholder="Buscar áreas de interesse..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
+              className="w-full px-4 py-2 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-green-500 focus:border-transparent"
             />
           </div>
 
           {/* Áreas selecionadas */}
           {selectedAreas.length > 0 && (
-            <div className="space-y-2 p-3 bg-violet-50 rounded-lg border border-violet-200">
+            <div className="space-y-2 p-3 bg-green-50 rounded-2xl border border-green-200">
               <h4 className="text-sm font-medium text-gray-700">
                 Selecionadas ({selectedAreas.length}/5 áreas)
               </h4>
@@ -134,9 +154,9 @@ const InterestAreasRegistration: React.FC<InterestAreasRegistrationProps> = ({
                     key={area.id}
                     className={`transition-all duration-200 ${
                       isSelected
-                        ? 'ring-2 ring-violet-500 bg-violet-50'
+                        ? 'ring-2 ring-green-500 bg-green-50'
                         : canSelect
-                        ? 'hover:shadow-md hover:border-violet-300'
+                        ? 'hover:shadow-md hover:border-green-300'
                         : 'opacity-50 cursor-not-allowed'
                     }`}
                   >
@@ -162,7 +182,7 @@ const InterestAreasRegistration: React.FC<InterestAreasRegistrationProps> = ({
                               </p>
                             )}
                             <div className="mt-2">
-                              <p className="text-xs text-violet-600 font-medium">
+                              <p className="text-xs text-green-600 font-medium">
                                 📚 Temáticas disponíveis na próxima tela
                               </p>
                             </div>
@@ -170,7 +190,7 @@ const InterestAreasRegistration: React.FC<InterestAreasRegistrationProps> = ({
                         </div>
                         <div className="flex items-center gap-2 flex-shrink-0">
                           {isSelected && (
-                            <Check className="h-5 w-5 text-violet-600" />
+                            <Check className="h-5 w-5 text-green-600" />
                           )}
                         </div>
                       </div>
@@ -192,6 +212,16 @@ const InterestAreasRegistration: React.FC<InterestAreasRegistrationProps> = ({
 
       {/* Botões de ação */}
       <div className="flex gap-3">
+        {onBack && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onBack}
+            className="flex-1"
+          >
+            ← Voltar
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"
@@ -203,7 +233,7 @@ const InterestAreasRegistration: React.FC<InterestAreasRegistrationProps> = ({
         <Button
           type="button"
           onClick={onContinue}
-          className="flex-1 bg-violet-600 hover:bg-violet-700"
+          className="flex-1 bg-green-600 hover:bg-green-700"
           disabled={selectedAreas.length === 0}
         >
           Continuar ({selectedAreas.length} áreas)

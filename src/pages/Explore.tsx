@@ -1,18 +1,27 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import ExploreFilters, { FilterValues } from "@/components/Explore/ExploreFilters";
 import QuizzesGrid from "@/components/Explore/QuizzesGrid";
 import QuizExploreCard from "@/components/Explore/QuizExploreCard";
 import { useExploreQuizzes } from "@/components/Explore/useExploreQuizzes";
 import { useRecommendations } from "@/hooks/useRecommendations";
 import { useToast } from "@/hooks/use-toast";
-import { ChevronDown, Star, TrendingUp } from "lucide-react";
+import { Crown, FileText, HelpCircle, NotebookText, Star, Users } from "lucide-react";
+import ActivitiesTab from "@/components/Community/ActivitiesTab";
+import QuestionsTab from "@/components/Community/QuestionsTab";
+import OrientationBanner from "@/components/OrientationBanner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const Explore = () => {
   const { isPro } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get("aba");
+  const activeTab = tabParam === "atividades" || tabParam === "perguntas" ? tabParam : "provas";
+  const setActiveTab = (tab: string) => {
+    setSearchParams(tab === "provas" ? {} : { aba: tab }, { replace: true });
+  };
   const { toast } = useToast();
 
   const [filters, setFilters] = useState<FilterValues>({
@@ -74,39 +83,90 @@ const Explore = () => {
   const displayedQuizzes = filteredQuizzes;
 
   return (
-    <div className="container py-8">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 sm:mb-6">
-        <h1 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-0">Comunidade de Quizzes Públicos</h1>
+    <div className="container py-8 sm:py-12">
+      <OrientationBanner />
+
+      <header className="mb-8">
+        <span className="mb-3 inline-flex items-center gap-2 rounded-full bg-green-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-green-700">
+          <Users className="h-3.5 w-3.5" /> Comunidade
+        </span>
+        <h1 className="page-title">Comunidade Passei Fácil</h1>
+        <p className="page-subtitle mt-2 max-w-2xl">
+          Provas e atividades da sua faculdade para assinantes Premium, e perguntas e
+          respostas gratuitas entre alunos.
+          {activeTab === "provas" && !loading && (
+            <span className="font-semibold text-[#0B1F3A]">
+              {" "}{displayedQuizzes.length} {displayedQuizzes.length === 1 ? "quiz encontrado" : "quizzes encontrados"}.
+            </span>
+          )}
+        </p>
+      </header>
+
+      {/* Abas da Comunidade */}
+      <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Seções da Comunidade">
+        {[
+          { id: "provas", label: "Provas", icon: NotebookText, premium: true },
+          { id: "atividades", label: "Atividades", icon: FileText, premium: true },
+          { id: "perguntas", label: "Perguntas e respostas", icon: HelpCircle, premium: false },
+        ].map(({ id, label, icon: Icon, premium }) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={activeTab === id}
+            onClick={() => setActiveTab(id)}
+            className={`inline-flex h-12 items-center gap-2 rounded-full px-5 text-sm font-extrabold transition-all sm:text-base ${
+              activeTab === id
+                ? "bg-[#0B1F3A] text-white shadow-[0_10px_24px_rgba(11,31,58,0.25)]"
+                : "border border-slate-200 bg-white text-[#0B1F3A] shadow-[0_2px_8px_rgba(11,31,58,0.05)] hover:border-green-300 hover:text-green-700"
+            }`}
+          >
+            <Icon className="h-5 w-5" />
+            {label}
+            {premium ? (
+              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-extrabold ${activeTab === id ? "bg-amber-400 text-[#0B1F3A]" : "bg-amber-100 text-amber-700"}`}>
+                <Crown className="h-3 w-3" /> Premium
+              </span>
+            ) : (
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${activeTab === id ? "bg-green-500 text-white" : "bg-green-100 text-green-700"}`}>
+                Grátis
+              </span>
+            )}
+          </button>
+        ))}
       </div>
 
+      {activeTab === "atividades" && <ActivitiesTab />}
+      {activeTab === "perguntas" && <QuestionsTab />}
+
+      {activeTab === "provas" && (
       <div className="space-y-6">
         {/* Seção de Recomendações */}
         {hasInterestAreas && showRecommendations && (
-          <Card className="bg-gradient-to-r from-violet-50 to-purple-50 border-violet-200">
+          <Card className="border-green-200/70 bg-gradient-to-r from-green-50 to-emerald-50">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Star className="h-5 w-5 text-violet-600" />
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-green-600 text-white"><Star className="h-4 w-4 fill-current" /></span>
                   <CardTitle className="text-lg">Recomendados para Você</CardTitle>
                 </div>
                 <button
                   onClick={() => setShowRecommendations(false)}
-                  className="text-gray-400 hover:text-gray-600"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-white hover:text-slate-700" aria-label="Ocultar recomendações"
                 >
                   ×
                 </button>
               </div>
               <CardDescription>
-                Quizzes que correspondem às suas áreas de interesse (baseado no campo CURSO/MATERIA)
+                Quizzes que combinam com as suas áreas de interesse
               </CardDescription>
             </CardHeader>
             <CardContent>
               {recommendationsLoading ? (
                 <div className="flex items-center justify-center py-8">
-                  <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-violet-500"></div>
+                  <div className="animate-spin rounded-full h-8 w-8 border-[3px] border-green-100 border-t-green-600"></div>
                 </div>
               ) : recommendedQuizzes.length > 0 ? (
-                <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {recommendedQuizzes.map((quiz) => (
                     <QuizExploreCard 
                       key={quiz.id} 
@@ -136,21 +196,14 @@ const Explore = () => {
           onFilterChange={handleFilterChange}
           onClearFilters={handleClearFilters}
         />
-        
-        {/* Indicador de scroll no mobile */}
-        <div className="md:hidden text-center py-2">
-          <div className="flex flex-col items-center text-gray-500 text-sm">
-            <ChevronDown className="h-4 w-4 animate-bounce mb-1" />
-            <span>Role para ver os quizzes</span>
-          </div>
-        </div>
-        
-        <QuizzesGrid 
+
+        <QuizzesGrid
           quizzes={displayedQuizzes}
           loading={loading}
           onQuizClick={handleQuizClick}
         />
       </div>
+      )}
     </div>
   );
 };

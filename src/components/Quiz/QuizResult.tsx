@@ -75,19 +75,19 @@ const QuizResult: React.FC<QuizResultProps> = ({
 
   const getResultColor = () => {
     if (isPerfect) return "text-emerald-600";
-    if (isGood) return "text-blue-600";
+    if (isGood) return "text-green-700";
     return "text-amber-600";
   };
 
   const getProgressColor = () => {
     if (isPerfect) return "bg-emerald-500";
-    if (isGood) return "bg-blue-500";
+    if (isGood) return "bg-green-500";
     return "bg-amber-500";
   };
 
   const getProgressBgColor = () => {
     if (isPerfect) return "bg-emerald-100";
-    if (isGood) return "bg-blue-100";
+    if (isGood) return "bg-green-100";
     return "bg-amber-100";
   };
 
@@ -99,7 +99,7 @@ const QuizResult: React.FC<QuizResultProps> = ({
           {isPerfect ? (
             <Award className="w-8 h-8 text-emerald-600" />
           ) : isGood ? (
-            <Star className="w-8 h-8 text-blue-600" />
+            <Star className="w-8 h-8 text-green-700" />
           ) : (
             <Target className="w-8 h-8 text-amber-600" />
           )}
@@ -125,10 +125,10 @@ const QuizResult: React.FC<QuizResultProps> = ({
 
       {/* Resultado anterior (se for retry) */}
       {isRetry && previousResult && (
-        <Card className="border-0 shadow-lg bg-gradient-to-r from-blue-50 to-indigo-50">
+        <Card className="border-0 shadow-lg bg-gradient-to-r from-green-50 to-indigo-50">
           <CardContent className="p-6">
             <div className="flex items-center gap-3 mb-4">
-              <TrendingUp className="w-6 h-6 text-blue-600" />
+              <TrendingUp className="w-6 h-6 text-green-700" />
               <h3 className="text-xl font-semibold text-gray-800">📊 Comparação de Resultados</h3>
             </div>
             <div className="grid grid-cols-2 gap-6">
@@ -137,10 +137,10 @@ const QuizResult: React.FC<QuizResultProps> = ({
                 <div className="text-2xl font-bold text-gray-700">{previousResult.correctAnswers}/{previousResult.totalQuestions}</div>
                 <div className="text-sm text-gray-500">{previousResult.percentage}%</div>
               </div>
-              <div className="text-center p-4 bg-white rounded-xl shadow-sm border-2 border-blue-200">
+              <div className="text-center p-4 bg-white rounded-xl shadow-sm border-2 border-green-200">
                 <div className="text-sm text-gray-500 mb-1">Agora</div>
-                <div className="text-2xl font-bold text-blue-600">{correctAnswers}/{totalQuestions}</div>
-                <div className="text-sm text-blue-600 font-semibold">{percentage}%</div>
+                <div className="text-2xl font-bold text-green-700">{correctAnswers}/{totalQuestions}</div>
+                <div className="text-sm text-green-700 font-semibold">{percentage}%</div>
               </div>
             </div>
           </CardContent>
@@ -180,10 +180,10 @@ const QuizResult: React.FC<QuizResultProps> = ({
         {/* Card de Aproveitamento */}
         <Card className="border-0 shadow-lg hover:shadow-xl transition-shadow duration-300">
           <CardContent className="p-6 text-center">
-            <div className="w-16 h-16 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
-              <BarChart3 className="w-8 h-8 text-blue-600" />
+            <div className="w-16 h-16 bg-green-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+              <BarChart3 className="w-8 h-8 text-green-700" />
             </div>
-            <div className="text-3xl font-bold text-blue-600 mb-2">{percentage}%</div>
+            <div className="text-3xl font-bold text-green-700 mb-2">{percentage}%</div>
             <div className="text-sm font-medium text-gray-600">Aproveitamento</div>
             <div className="text-xs text-gray-500 mt-1">
               {isPerfect ? "Perfeito!" : isGood ? "Bom!" : "Continue praticando!"}
@@ -231,7 +231,7 @@ const QuizResult: React.FC<QuizResultProps> = ({
           <Button
             onClick={onRetryAll}
             size="lg"
-            className="h-14 flex items-center justify-center gap-3 bg-blue-600 hover:bg-blue-700 text-white transition-all duration-200"
+            className="h-14 flex items-center justify-center gap-3 bg-green-600 hover:bg-green-700 text-white transition-all duration-200"
           >
             <RefreshCw className="w-5 h-5" />
             <div className="text-left">
@@ -264,8 +264,8 @@ const QuizResult: React.FC<QuizResultProps> = ({
                 </>
               ) : isGood ? (
                 <>
-                  <Star className="w-6 h-6 text-blue-600" />
-                  <h3 className="text-lg font-semibold text-blue-800">👍 Bom trabalho!</h3>
+                  <Star className="w-6 h-6 text-green-700" />
+                  <h3 className="text-lg font-semibold text-green-800">👍 Bom trabalho!</h3>
                 </>
               ) : (
                 <>

@@ -72,13 +72,13 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({
       />
     </div>
   ) : (
-    <div className="border-t pt-4">
-      <p className="text-sm text-gray-500 mb-3">Ou envie uma imagem da questão:</p>
-      <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors">
-        <div className="flex flex-col items-center justify-center pt-5 pb-6">
+    <div className="border-t pt-3">
+      <p className="text-sm text-gray-500 mb-2">Ou envie uma imagem da questão:</p>
+      <label className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-gray-300 rounded-2xl cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors">
+        <div className="flex flex-col items-center justify-center pt-3 pb-4">
           <Upload className="w-8 h-8 mb-2 text-gray-400" />
           <p className="text-sm text-gray-500">
-            <span className="font-medium text-blue-600">Clique para enviar</span> ou arraste uma imagem
+            <span className="font-medium text-green-700">Clique para enviar</span> ou arraste uma imagem
           </p>
           <p className="text-xs text-gray-400 mt-1">PNG, JPG (Máx. 5MB)</p>
         </div>

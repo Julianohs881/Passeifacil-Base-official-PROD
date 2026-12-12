@@ -198,7 +198,7 @@ const AddQuestionModal: React.FC<AddQuestionModalProps> = ({
               {options.map((option, index) => (
                 <div
                   key={index}
-                  className="flex items-center space-x-2 border rounded-lg p-3"
+                  className="flex items-center space-x-2 border rounded-2xl p-3"
                 >
                   <RadioGroupItem
                     value={index.toString()}
@@ -250,7 +250,7 @@ const AddQuestionModal: React.FC<AddQuestionModalProps> = ({
             </Button>
             <Button
               type="submit"
-              className="bg-violet-500 hover:bg-violet-600"
+              className="bg-green-500 hover:bg-green-600"
               disabled={isSubmitting}
             >
               {isSubmitting

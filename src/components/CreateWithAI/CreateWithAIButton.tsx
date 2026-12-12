@@ -3,7 +3,7 @@ import React from "react";
 import { Button } from "@/components/ui/button";
 import { Sparkles } from "lucide-react";
 import { useAIQuestion } from "./useAIQuestion";
-import AIQuestionModal from "./AIQuestionModal";
+import AIQuestionModal, { type AIContentType, type AIGenerateOptions, type AIQuestionMode } from "./AIQuestionModal";
 import { useAuth } from "@/context/AuthContext";
 import { useState } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -16,7 +16,7 @@ interface CreateWithAIButtonProps {
 const CreateWithAIButton: React.FC<CreateWithAIButtonProps> = ({ quizId, onSuccess }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const { isLoading, processingStep, createQuestionWithAI } = useAIQuestion({ quizId, onSuccess });
-  const { updateAIQuestionsCreated, userProfile, hasReachedAILimit } = useAuth();
+  const { userProfile, hasReachedAILimit } = useAuth();
 
   // Calculate AI usage metrics
   const aiQuestionsCreated = userProfile?.ai_questions_created || 0;
@@ -24,10 +24,14 @@ const CreateWithAIButton: React.FC<CreateWithAIButtonProps> = ({ quizId, onSucce
   const aiQuestionsRemaining = Math.max(0, aiQuestionsLimit - aiQuestionsCreated);
   const limitReached = hasReachedAILimit();
 
-  const handleSubmit = async (content: string, contentType: "text" | "image") => {
-    const success = await createQuestionWithAI(content, contentType);
+  const handleGenerate = async (
+    content: string,
+    contentType: AIContentType,
+    selectedMode: AIQuestionMode,
+    options?: AIGenerateOptions
+  ) => {
+    const success = await createQuestionWithAI(content, contentType, selectedMode, options);
     if (success) {
-      await updateAIQuestionsCreated();
       setIsModalOpen(false);
     }
     return success;
@@ -62,7 +66,7 @@ const CreateWithAIButton: React.FC<CreateWithAIButtonProps> = ({ quizId, onSucce
               </Button>
             </span>
           </TooltipTrigger>
-          <TooltipContent className="p-4 max-w-xs bg-white">
+          <TooltipContent className="z-40 p-4 max-w-xs bg-white">
             <div className="space-y-2">
               <p className="font-medium">Uso de IA este mês</p>
               <p className="text-sm text-gray-600">
@@ -83,7 +87,7 @@ const CreateWithAIButton: React.FC<CreateWithAIButtonProps> = ({ quizId, onSucce
         onClose={closeModal}
         isLoading={isLoading}
         processingStep={processingStep}
-        onSubmit={handleSubmit}
+        onGenerate={handleGenerate}
       />
     </>
   );

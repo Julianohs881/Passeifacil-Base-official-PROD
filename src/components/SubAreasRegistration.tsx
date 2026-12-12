@@ -78,7 +78,7 @@ const SubAreasRegistration: React.FC<SubAreasRegistrationProps> = ({
           <CardDescription className="text-center">
             Agora especifique as temáticas que mais te interessam dentro das áreas selecionadas
           </CardDescription>
-          <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-lg">
+          <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-2xl">
             <p className="text-sm text-green-800 text-center">
               ✅ <strong>Áreas selecionadas:</strong> {selectedAreas.map(areaId => {
                 const area = interestAreas.find(a => a.id === areaId);
@@ -95,13 +95,13 @@ const SubAreasRegistration: React.FC<SubAreasRegistrationProps> = ({
               placeholder="Buscar temáticas..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
+              className="w-full px-4 py-2 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-green-500 focus:border-transparent"
             />
           </div>
 
           {/* Temáticas selecionadas */}
           {selectedSubareas.length > 0 && (
-            <div className="space-y-2 p-3 bg-green-50 rounded-lg border border-green-200">
+            <div className="space-y-2 p-3 bg-green-50 rounded-2xl border border-green-200">
               <h4 className="text-sm font-medium text-green-700">
                 Temáticas selecionadas ({selectedSubareas.length})
               </h4>
@@ -149,7 +149,7 @@ const SubAreasRegistration: React.FC<SubAreasRegistrationProps> = ({
 
                 return (
                   <div key={areaId} className="space-y-2">
-                    <div className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                    <div className="flex items-center justify-between p-2 bg-gray-50 rounded-2xl">
                       <div className="flex items-center gap-2">
                         {area?.icon && (
                           <div
@@ -184,10 +184,10 @@ const SubAreasRegistration: React.FC<SubAreasRegistrationProps> = ({
                           <div
                             key={subarea.id}
                             onClick={() => handleSubareaToggle(subarea.id)}
-                            className={`p-3 border rounded-lg cursor-pointer transition-all text-sm ${
+                            className={`p-3 border rounded-2xl cursor-pointer transition-all text-sm ${
                               isSelected
-                                ? 'border-violet-400 bg-violet-100'
-                                : 'border-gray-200 hover:border-violet-200 hover:bg-gray-50'
+                                ? 'border-green-400 bg-green-100'
+                                : 'border-gray-200 hover:border-green-200 hover:bg-gray-50'
                             }`}
                           >
                             <div className="flex items-center justify-between">
@@ -200,7 +200,7 @@ const SubAreasRegistration: React.FC<SubAreasRegistrationProps> = ({
                                 )}
                               </div>
                               {isSelected && (
-                                <Check className="h-5 w-5 text-violet-600 ml-2 flex-shrink-0" />
+                                <Check className="h-5 w-5 text-green-600 ml-2 flex-shrink-0" />
                               )}
                             </div>
                           </div>
@@ -229,7 +229,7 @@ const SubAreasRegistration: React.FC<SubAreasRegistrationProps> = ({
         <Button
           type="button"
           onClick={onContinue}
-          className="flex-1 bg-violet-600 hover:bg-violet-700"
+          className="flex-1 bg-green-600 hover:bg-green-700"
         >
           Finalizar Cadastro →
         </Button>

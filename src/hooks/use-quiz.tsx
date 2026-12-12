@@ -121,6 +121,40 @@ export const useQuiz = (quizId: string | undefined) => {
     }
   }, [questions, user]);
 
+  // Recarregar o estado salvo quando o usuário ficar disponível.
+  // Se o hook montar antes de a autenticação carregar, os inicializadores
+  // leem a chave 'guest' (vazia); aqui relê a chave do usuário real e
+  // mescla sem sobrescrever respostas já dadas nesta sessão.
+  useEffect(() => {
+    if (!quizId || !user?.id) return;
+
+    const storedAnswers = loadFromStorage('userAnswers', {});
+    if (storedAnswers && Object.keys(storedAnswers).length > 0) {
+      setUserAnswers(prev => ({
+        ...storedAnswers,
+        ...prev
+      }));
+    }
+
+    const storedStatus = loadFromStorage('questionsStatus', {});
+    if (storedStatus && Object.keys(storedStatus).length > 0) {
+      setQuestionsStatus(prev => {
+        const mergedStatus = { ...prev };
+        Object.entries(storedStatus).forEach(([questionId, status]) => {
+          if (mergedStatus[questionId] === undefined || mergedStatus[questionId] === 'unanswered') {
+            mergedStatus[questionId] = status as QuestionStatus;
+          }
+        });
+        return mergedStatus;
+      });
+    }
+
+    const storedIndex = loadFromStorage('currentQuestionIndex', 0);
+    if (typeof storedIndex === 'number' && storedIndex > 0) {
+      setCurrentQuestionIndex(prev => (prev === 0 ? storedIndex : prev));
+    }
+  }, [quizId, user?.id]);
+
   // Persistir estado no localStorage sempre que mudar
   useEffect(() => {
     saveToStorage('currentQuestionIndex', currentQuestionIndex);
@@ -214,12 +248,17 @@ export const useQuiz = (quizId: string | undefined) => {
       
       setQuestions(enhancedQuestions as Question[]);
       
-      // Inicializar o estado de status das questões
-      const initialStatus: Record<string, QuestionStatus> = {};
-      enhancedQuestions.forEach(q => {
-        initialStatus[q.id] = 'unanswered';
+      // Inicializar o status apenas das questões ainda sem status,
+      // preservando o status restaurado (localStorage/banco)
+      setQuestionsStatus(prev => {
+        const nextStatus = { ...prev };
+        enhancedQuestions.forEach(q => {
+          if (nextStatus[q.id] === undefined) {
+            nextStatus[q.id] = 'unanswered';
+          }
+        });
+        return nextStatus;
       });
-      setQuestionsStatus(initialStatus);
       
     } catch (error) {
       console.error('Erro ao buscar questões:', error);
@@ -272,10 +311,13 @@ export const useQuiz = (quizId: string | undefined) => {
           statusMap[answer.question_id] = answer.is_correct ? 'correct' : 'incorrect';
         });
 
-        // Sempre carregar do banco de dados, sobrescrevendo dados locais
-        // Isso garante que as respostas persistidas sejam sempre carregadas
-        console.log('fetchUserAnswers: Carregando respostas do banco de dados');
-        setUserAnswers(answersMap);
+        // Mesclar as respostas do banco com as locais, sem apagar
+        // respostas que estejam só no navegador (localStorage)
+        console.log('fetchUserAnswers: Mesclando respostas do banco com as locais');
+        setUserAnswers(prev => ({
+          ...prev,
+          ...answersMap
+        }));
         setQuestionsStatus(prev => ({
           ...prev,
           ...statusMap
@@ -399,26 +441,44 @@ export const useQuiz = (quizId: string | undefined) => {
       userId: user.id
     });
     
-    try {
-      const { error } = await supabase
-        .from('quiz_answers')
-        .upsert({
-          question_id: questionId,
-          user_id: user.id,
-          selected_option: optionIndex,
-          is_correct: isCorrect
-        }, {
-          onConflict: 'question_id,user_id'
-        });
+    const attemptSave = async (): Promise<boolean> => {
+      try {
+        const { error } = await supabase
+          .from('quiz_answers')
+          .upsert({
+            question_id: questionId,
+            user_id: user.id,
+            selected_option: optionIndex,
+            is_correct: isCorrect
+          }, {
+            onConflict: 'question_id,user_id'
+          });
 
-      if (error) {
-        console.error('saveAnswerToDatabase: Erro ao salvar resposta:', error);
-        // Não mostrar toast de erro para não interromper a experiência do usuário
-      } else {
+        if (error) {
+          console.error('saveAnswerToDatabase: Erro ao salvar resposta:', error);
+          return false;
+        }
+
         console.log('saveAnswerToDatabase: Resposta salva com sucesso');
+        return true;
+      } catch (error) {
+        console.error('saveAnswerToDatabase: Erro ao salvar resposta:', error);
+        return false;
       }
-    } catch (error) {
-      console.error('saveAnswerToDatabase: Erro ao salvar resposta:', error);
+    };
+
+    const saved = await attemptSave();
+    if (!saved) {
+      // Tentar de novo uma vez após uma breve espera, sem travar a interface
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      const savedOnRetry = await attemptSave();
+      if (!savedOnRetry) {
+        toast({
+          title: 'Resposta não salva online',
+          description: 'Sua resposta ficou salva neste aparelho, mas não foi possível enviar para o servidor. Verifique sua conexão.',
+          variant: 'destructive',
+        });
+      }
     }
   };
 

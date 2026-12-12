@@ -64,7 +64,7 @@ export const useFreePlanLimits = () => {
     
     toast({
       title: "Limite atingido",
-      description: `Você atingiu o limite do plano gratuito para ${featureNames[feature]}. Faça upgrade para PRO!`,
+      description: `Você atingiu o limite do plano gratuito para ${featureNames[feature]}. Faça upgrade para Premium!`,
       variant: "destructive",
       duration: 5000,
     });

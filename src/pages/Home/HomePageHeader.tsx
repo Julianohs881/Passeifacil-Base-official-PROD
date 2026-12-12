@@ -21,21 +21,29 @@ export const HomePageHeader = ({
   const aiQuestionsLimit = 50;
   const aiQuestionsRemaining = Math.max(0, aiQuestionsLimit - aiQuestionsCreated);
   
+  const firstName = userProfile?.name?.trim().split(" ")[0];
+
   return (
-    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 sm:mb-6">
-      <h1 className="text-xl sm:text-2xl font-bold mb-3 sm:mb-0">Meus Quizzes</h1>
+    <div className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div>
+        <span className="mb-3 inline-flex items-center rounded-full bg-green-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-green-700">
+          Meus Quizzes
+        </span>
+        <h1 className="page-title">{firstName ? `Olá, ${firstName}!` : "Meus Quizzes"}</h1>
+        <p className="page-subtitle mt-2">Continue de onde parou ou crie um novo quiz para praticar.</p>
+      </div>
       <div className="flex flex-wrap gap-2 w-full sm:w-auto">
         <div className="flex items-center gap-2">
-          <Button onClick={onOpenCreateQuiz} className="min-w-[40px] min-h-[40px] flex-1 sm:flex-none border-0">
+          <Button onClick={onOpenCreateQuiz} className="h-12 flex-1 rounded-full px-6 font-bold sm:flex-none">
             <PlusCircle className="h-4 w-4 mr-2" /> 
             <span className="whitespace-nowrap">Novo Quiz</span>
           </Button>
           
           {/* AI Usage Indicator for PRO users */}
           {hasPremiumAccess && (
-            <div className="flex items-center gap-1 px-2 py-1 bg-violet-100 rounded-md text-sm">
-              <Sparkles className="h-4 w-4 text-violet-600" />
-              <span className="text-violet-700 font-medium">
+            <div className="flex h-12 items-center gap-1.5 rounded-full bg-green-50 px-4 text-sm ring-1 ring-green-200">
+              <Sparkles className="h-4 w-4 text-green-600" />
+              <span className="font-bold text-green-700">
                 {aiQuestionsRemaining} IA
               </span>
             </div>
@@ -46,7 +54,7 @@ export const HomePageHeader = ({
         {!hasPremiumAccess && (
            <Button 
             onClick={() => navigate("/subscription")}
-            className="bg-violet-600 hover:bg-violet-700 text-white min-w-[40px] min-h-[40px] flex-1 sm:flex-none"
+            variant="outline" className="h-12 flex-1 rounded-full border-2 border-[#0B1F3A] bg-white px-6 font-bold text-[#0B1F3A] hover:bg-[#0B1F3A] hover:text-white sm:flex-none"
           >
             Assine aqui
           </Button>
@@ -56,7 +64,7 @@ export const HomePageHeader = ({
         <Button 
           onClick={() => navigate("/explore")} 
           variant="ghost" 
-          className="min-w-[40px] min-h-[40px] flex-1 sm:flex-none text-blue-900 border-0"
+          className="h-12 flex-1 rounded-full px-5 font-bold text-[#0B1F3A] hover:bg-green-50 sm:flex-none"
         >
           <span className="whitespace-nowrap">Comunidade</span>
         </Button>
@@ -66,7 +74,7 @@ export const HomePageHeader = ({
           <Button 
             onClick={onOpenImportDialog} 
             variant="ghost" 
-            className="min-w-[40px] min-h-[40px] flex-1 sm:flex-none font-normal text-sm border-0"
+            className="h-12 flex-1 rounded-full px-5 font-bold text-slate-600 hover:bg-green-50 hover:text-[#0B1F3A] sm:flex-none"
           >
             <Download className="h-4 w-4 mr-2" />
             <span className="whitespace-nowrap">Importar</span>

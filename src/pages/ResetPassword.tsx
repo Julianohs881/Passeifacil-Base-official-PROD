@@ -106,10 +106,10 @@ const ResetPassword = () => {
   // Mostrar loading enquanto verifica autenticação
   if (isChecking) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <Card className="w-full max-w-md">
+      <div className="brand-hero min-h-screen flex items-center justify-center px-4 py-10">
+        <Card className="w-full max-w-md rounded-[2rem] border-0 shadow-[0_24px_64px_rgba(0,0,0,0.35)]">
           <CardContent className="flex items-center justify-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-violet-500"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-green-500"></div>
             <span className="ml-3 text-gray-600">
               Verificando link...
             </span>
@@ -122,13 +122,13 @@ const ResetPassword = () => {
   // Mostrar erro se não tiver sessão válida
   if (!isValidSession) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <Card className="w-full max-w-md">
+      <div className="brand-hero min-h-screen flex items-center justify-center px-4 py-10">
+        <Card className="w-full max-w-md rounded-[2rem] border-0 shadow-[0_24px_64px_rgba(0,0,0,0.35)]">
           <CardHeader className="text-center">
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
               <AlertCircle className="h-6 w-6 text-red-600" />
             </div>
-            <CardTitle className="text-2xl">Link Inválido</CardTitle>
+            <CardTitle className="font-display text-[28px] font-extrabold text-[#0B1F3A]">Link Inválido</CardTitle>
             <CardDescription>
               Este link de recuperação é inválido ou expirou. Solicite um novo link.
             </CardDescription>
@@ -154,13 +154,13 @@ const ResetPassword = () => {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <Card className="w-full max-w-md">
+      <div className="brand-hero min-h-screen flex items-center justify-center px-4 py-10">
+        <Card className="w-full max-w-md rounded-[2rem] border-0 shadow-[0_24px_64px_rgba(0,0,0,0.35)]">
           <CardHeader className="text-center">
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
               <CheckCircle className="h-6 w-6 text-green-600" />
             </div>
-            <CardTitle className="text-2xl">Senha Alterada!</CardTitle>
+            <CardTitle className="font-display text-[28px] font-extrabold text-[#0B1F3A]">Senha Alterada!</CardTitle>
             <CardDescription>
               Sua senha foi alterada com sucesso. Você será redirecionado para o login em alguns segundos.
             </CardDescription>
@@ -180,13 +180,13 @@ const ResetPassword = () => {
   const validation = validatePassword(password);
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-      <Card className="w-full max-w-md">
+    <div className="brand-hero min-h-screen flex items-center justify-center px-4 py-10">
+      <Card className="w-full max-w-md rounded-[2rem] border-0 shadow-[0_24px_64px_rgba(0,0,0,0.35)]">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-blue-100">
-            <Lock className="h-6 w-6 text-blue-600" />
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
+            <Lock className="h-6 w-6 text-green-700" />
           </div>
-          <CardTitle className="text-2xl">Nova Senha</CardTitle>
+          <CardTitle className="font-display text-[28px] font-extrabold text-[#0B1F3A]">Nova Senha</CardTitle>
           <CardDescription>
             Digite sua nova senha abaixo.
           </CardDescription>

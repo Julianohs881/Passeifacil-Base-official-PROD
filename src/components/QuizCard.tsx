@@ -1,12 +1,13 @@
 
 import { useState } from "react";
-import { Edit, Trash2, Eye, EyeOff, Share2 } from "lucide-react";
+import { BookOpen, CalendarDays, Edit, Trash2, Eye, EyeOff, Play, Share2 } from "lucide-react";
 import { Quiz, VisibilityOption } from "../types";
 import { Button } from "./ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
 import { ShareCodeDialog } from "./Share/ShareCodeDialog";
 import QuizDetailModal from "./QuizDetailModal";
+import { subjectColor } from "@/lib/subjectColor";
 
 interface QuizCardProps {
   quiz: Quiz;
@@ -75,96 +76,84 @@ const QuizCard = ({ quiz, onDelete, onEdit, onToggleVisibility, onStartQuiz }: Q
 
   const isPROUser = isPro();
 
+  const materia = quiz.course || quiz.area_of_interest || quiz.faculty;
+  const color = subjectColor(materia || quiz.title);
+  const dataCriacao = quiz.created_at
+    ? new Date(quiz.created_at).toLocaleDateString("pt-BR")
+    : null;
+
   return (
     <>
-      <div
+      <article
         onClick={handleCardClick}
-        className="block hover:scale-105 transition-transform duration-200 cursor-pointer"
+        className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_2px_10px_rgba(11,31,58,0.06),0_12px_32px_rgba(11,31,58,0.05)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_8px_20px_rgba(11,31,58,0.10),0_20px_44px_rgba(11,31,58,0.10)]"
       >
-        <div className="quiz-card bg-gray-50 p-3 sm:p-4 h-28 sm:h-32 md:h-44 relative rounded-xl shadow-md hover:shadow-lg">
-          {/* Indicador de visibilidade */}
-          <div className="absolute top-2 left-2">
-            {quiz.visibility === "public" ? (
-              <span className="bg-white bg-opacity-70 text-xs px-2 py-1 rounded-full flex items-center">
-                <Eye className="h-3 w-3 mr-1" />
-                <span className="hidden sm:inline">Público</span>
+        <div className={`h-2 w-full ${color.bar}`} />
+        <div className="flex flex-1 flex-col p-5">
+          <div className="mb-4 flex items-start justify-between gap-2">
+            <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${color.badge} shadow-sm`}>
+              <BookOpen className="h-5 w-5" />
+            </span>
+            <div className="flex items-center gap-1">
+              <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${quiz.visibility === "public" ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-600"}`}>
+                {quiz.visibility === "public" ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+                {quiz.visibility === "public" ? "Público" : "Privado"}
               </span>
-            ) : (
-              <span className="bg-white bg-opacity-70 text-xs px-2 py-1 rounded-full flex items-center">
-                <EyeOff className="h-3 w-3 mr-1" />
-                <span className="hidden sm:inline">Privado</span>
-              </span>
+              {isPROUser && (
+                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-slate-500 hover:bg-green-50 hover:text-green-700" onClick={handleShare} title="Compartilhar">
+                  <Share2 className="h-4 w-4" />
+                </Button>
+              )}
+              {isCreator && (
+                <>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-slate-500 hover:bg-green-50 hover:text-green-700" onClick={handleEdit} title="Editar">
+                    <Edit className="h-4 w-4" />
+                  </Button>
+                  {onToggleVisibility && isPROUser && (
+                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-slate-500 hover:bg-green-50 hover:text-green-700" onClick={handleToggleVisibility} title={quiz.visibility === "public" ? "Tornar privado" : "Tornar público"}>
+                      {quiz.visibility === "public" ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                    </Button>
+                  )}
+                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-slate-500 hover:bg-red-50 hover:text-red-600" onClick={handleDelete} disabled={isDeleting} title="Excluir">
+                    {isDeleting ? (
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600" />
+                    ) : (
+                      <Trash2 className="h-4 w-4" />
+                    )}
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+
+          <h3 className="mb-3 line-clamp-2 break-words font-display text-lg font-bold leading-snug text-[#0B1F3A]">
+            {quiz.title}
+          </h3>
+
+          <div className="space-y-1.5 text-sm text-slate-600">
+            {materia && (
+              <p className="flex items-center gap-2 truncate">
+                <BookOpen className="h-4 w-4 flex-shrink-0 text-slate-400" />
+                <span className={`font-semibold ${color.text}`}>{materia}</span>
+                {quiz.course_year ? <span>· {quiz.course_year}</span> : null}
+              </p>
+            )}
+            {dataCriacao && (
+              <p className="flex items-center gap-2">
+                <CalendarDays className="h-4 w-4 flex-shrink-0 text-slate-400" />
+                {dataCriacao}
+              </p>
             )}
           </div>
 
-          {/* Action buttons - Mostrar apenas se o usuário for o criador */}
-          <div className="absolute top-2 right-2 flex space-x-1">
-            {/* Share button - only show for PRO users */}
-            {isPROUser && (
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-6 w-6 rounded-full bg-white bg-opacity-70 hover:bg-opacity-80 backdrop-blur-sm"
-                onClick={handleShare}
-                title="Compartilhar"
-              >
-                <Share2 className="h-3 w-3 text-gray-700" />
-              </Button>
-            )}
-            
-            {/* Creator-only buttons */}
-            {isCreator && (
-              <>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6 rounded-full bg-white bg-opacity-70 hover:bg-opacity-80 backdrop-blur-sm"
-                  onClick={handleEdit}
-                >
-                  <Edit className="h-3 w-3 text-gray-700" />
-                </Button>
-                {/* Only show visibility toggle for PRO users */}
-                {onToggleVisibility && isPROUser && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6 rounded-full bg-white bg-opacity-70 hover:bg-opacity-80 backdrop-blur-sm"
-                    onClick={handleToggleVisibility}
-                    title={quiz.visibility === "public" ? "Tornar privado" : "Tornar público"}
-                  >
-                    {quiz.visibility === "public" ? (
-                      <Eye className="h-3 w-3 text-gray-700" />
-                    ) : (
-                      <EyeOff className="h-3 w-3 text-gray-700" />
-                    )}
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6 rounded-full bg-white bg-opacity-70 hover:bg-opacity-80 backdrop-blur-sm"
-                  onClick={handleDelete}
-                  disabled={isDeleting}
-                  title="Excluir"
-                >
-                  {isDeleting ? (
-                    <div className="animate-spin rounded-full h-3 w-3 border-t-2 border-b-2 border-gray-700"></div>
-                  ) : (
-                    <Trash2 className="h-3 w-3 text-gray-700" />
-                  )}
-                </Button>
-              </>
-            )}
-          </div>
-          
-          {/* Título do quiz centralizado */}
-          <div className="flex-grow flex items-center justify-center px-1">
-            <h3 className="text-xs sm:text-sm md:text-base font-medium text-black text-center break-words line-clamp-2 sm:line-clamp-3">
-              {quiz.title.toUpperCase()}
-            </h3>
+          <div className="mt-auto pt-5">
+            <span className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-green-600 font-bold text-white shadow-[0_8px_20px_rgba(22,163,74,0.28)] transition-colors group-hover:bg-green-700">
+              <Play className="h-4 w-4 fill-current" />
+              Começar
+            </span>
           </div>
         </div>
-      </div>
+      </article>
 
       {/* Share Dialog */}
       <ShareCodeDialog

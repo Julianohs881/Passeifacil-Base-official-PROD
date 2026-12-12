@@ -68,16 +68,29 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
     handleCloseShareDialog
   } = useQuestionShare(question, isPROUser);
   return <div className="flex flex-col h-full">
-      <Card className="p-3 sm:p-6 flex-1 overflow-auto py-[57px]">
-        <div className="flex flex-col sm:flex-row justify-between items-start gap-3 mb-4">
-          <Badge variant="outline" className="text-sm font-normal py-0">
-            Questão {currentIndex + 1}/{totalQuestions}
-          </Badge>
+      <Card className="mx-auto w-full max-w-3xl flex-1 overflow-auto rounded-[2rem] border-slate-200/70 p-5 shadow-[0_2px_10px_rgba(11,31,58,0.06),0_16px_40px_rgba(11,31,58,0.07)] sm:p-8">
+        <div className="mb-6">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <Badge className="rounded-full bg-green-100 px-3 py-1 text-sm font-bold text-green-700 hover:bg-green-100">
+              Questão {currentIndex + 1} de {totalQuestions}
+            </Badge>
+            <span className="text-sm font-semibold text-slate-500">
+              {totalQuestions > 0 ? Math.round(((currentIndex + 1) / totalQuestions) * 100) : 0}%
+            </span>
+          </div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={currentIndex + 1} aria-valuemin={1} aria-valuemax={totalQuestions}>
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-green-500 to-emerald-500 transition-all duration-300"
+              style={{ width: `${totalQuestions > 0 ? ((currentIndex + 1) / totalQuestions) * 100 : 0}%` }}
+            />
+          </div>
+        </div>
+        <div className="flex flex-col sm:flex-row justify-end items-start gap-3 mb-4">
           
           <QuestionActions question={question} isCreator={isCreator} onOpenEditModal={onOpenEditModal} onOpenDeleteDialog={() => setIsDeleteDialogOpen(true)} onOpenShareDialog={handleOpenShareDialog} />
         </div>
 
-        <div className="mb-6 whitespace-pre-line">
+        <div className="mb-6 whitespace-pre-line text-lg font-medium leading-relaxed text-[#0B1F3A]">
           <FormattedText text={question.statement} />
         </div>
 
@@ -87,7 +100,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
             <img
               src={question.image_url}
               alt="Imagem da questão"
-              className="w-full max-h-96 object-contain rounded-lg border border-gray-200 shadow-sm"
+              className="w-full max-h-96 object-contain rounded-3xl border border-slate-200 shadow-sm"
               onError={(e) => {
                 // Fallback caso a imagem não carregue
                 const target = e.target as HTMLImageElement;
@@ -97,9 +110,11 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
           </div>
         )}
 
+        <QuestionOptions question={question} userAnswer={userAnswer} handleAnswer={handleAnswer} />
+
         {/* Navigation Buttons - show for all devices below the question */}
         {onPrevious && onNext && (
-          <div className="mb-6 flex justify-center">
+          <div className="mt-8 flex justify-center border-t border-slate-100 pt-6">
             <QuizNavigationButtons 
               currentIndex={currentIndex} 
               totalQuestions={totalQuestions} 
@@ -112,7 +127,6 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
           </div>
         )}
 
-        <QuestionOptions question={question} userAnswer={userAnswer} handleAnswer={handleAnswer} />
 
         <QuestionExplanation explanation={question.explanation} isVisible={isAnswered} />
 

@@ -120,14 +120,8 @@ const Subscription = () => {
         console.error("Erro ao verificar status da assinatura:", error);
         
         // Armazenar a mensagem de erro para exibição
-        let errorMessage = "Erro de comunicação com o servidor";
-        if (error instanceof Error) {
-          errorMessage = error.message;
-        } else if (typeof error === 'string') {
-          errorMessage = error;
-        } else if (typeof error === 'object' && error !== null && 'message' in error) {
-          errorMessage = String(error.message);
-        }
+        console.error("Detalhe técnico da verificação:", error);
+        const errorMessage = "Não conseguimos confirmar sua assinatura agora. Você pode continuar no plano gratuito ou tentar verificar novamente.";
         
         setVerificationError(errorMessage);
         
@@ -282,13 +276,13 @@ const Subscription = () => {
     return (
       <div className="flex items-center justify-center min-h-screen p-4">
         <div className="flex flex-col items-center gap-4 max-w-md w-full">
-          <Loader2 className="h-12 w-12 animate-spin text-violet-500" />
+          <Loader2 className="h-12 w-12 animate-spin text-green-600" />
           <p className="text-gray-600 text-center">Verificando status da assinatura...</p>
           
           {verificationError && (
             <Alert variant="destructive" className="mt-4 border-red-200 bg-red-50">
               <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Erro ao verificar assinatura</AlertTitle>
+              <AlertTitle>Não conseguimos confirmar sua assinatura</AlertTitle>
               <AlertDescription>{verificationError}</AlertDescription>
               
               {verificationAttempts >= maxVerificationAttempts && (
@@ -345,14 +339,14 @@ const Subscription = () => {
   }
 
   return (
-    <div className="container max-w-5xl py-8 px-4">
-      <h1 className="text-3xl font-bold text-center mb-8">Assinatura Passei Fácil</h1>
+    <div className="container max-w-5xl py-10 sm:py-14 px-4">
+      <div className="mb-12 text-center"><span className="mb-3 inline-flex items-center rounded-full bg-green-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-green-700">Planos</span><h1 className="page-title">Assinatura Passei Fácil</h1><p className="page-subtitle mx-auto mt-3 max-w-xl">Comece grátis e evolua para o Premium quando quiser criar sem limites de questões.</p></div>
       
-      <div className="grid md:grid-cols-2 gap-6 mb-12">
+      <div className="grid items-stretch gap-6 mb-12 md:grid-cols-2">
         {/* Plano Gratuito */}
-        <Card className="border-2 border-gray-200 shadow-lg">
-          <CardHeader className="bg-gray-100">
-            <CardTitle className="text-xl text-center">Plano Gratuito</CardTitle>
+        <Card className="rounded-[2rem] border-slate-200/80 shadow-[0_2px_10px_rgba(11,31,58,0.06)]">
+          <CardHeader className="rounded-t-[2rem] bg-slate-50 pb-6">
+            <CardTitle className="font-display text-2xl font-extrabold text-center text-[#0B1F3A]">Plano Gratuito</CardTitle>
             <CardDescription className="text-gray-600 text-center">
               Limitado mas funcional
             </CardDescription>
@@ -360,13 +354,15 @@ const Subscription = () => {
           
           <CardContent className="pt-6">
             <div className="text-center mb-4">
-              <p className="text-2xl font-bold">R$0<span className="text-base font-normal text-gray-500">/mês</span></p>
+              <p className="font-display text-4xl font-extrabold text-[#0B1F3A]">R$ 0,00<span className="text-base font-normal text-gray-500">/mês</span></p>
             </div>
             
             <ul className="space-y-3">
               {[
-                "Criar quizzes ilimitados",
-                "Quizzes apenas privados",
+                "Criar seus próprios quizzes",
+                "Explorar quizzes da comunidade",
+                "Responder até 3 questões por quiz da comunidade",
+                "Perguntas e respostas gratuitas na comunidade",
                 "Suporte básico"
               ].map((feature, index) => (
                 <li key={index} className="flex items-center">
@@ -376,7 +372,6 @@ const Subscription = () => {
               ))}
               
               {[
-                "Explorar",
                 "Sem criação com IA",
                 "Sem compartilhamento",
                 "Sem importação"
@@ -396,30 +391,31 @@ const Subscription = () => {
           </CardFooter>
         </Card>
 
-        {/* Plano PRO */}
-        <Card className="border-2 border-violet-200 shadow-lg relative">
+        {/* Plano Premium */}
+        <Card className="relative rounded-[2rem] border-2 border-green-500 shadow-[0_20px_48px_rgba(22,163,74,0.20)] md:-my-3">
           <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
-            <span className="bg-gradient-to-r from-amber-400 to-yellow-500 text-white px-4 py-1 rounded-full text-sm font-medium">
+            <span className="rounded-full bg-green-600 px-4 py-1.5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(22,163,74,0.35)]">
               Recomendado
             </span>
           </div>
           
-          <CardHeader className="bg-violet-500 text-white">
-            <CardTitle className="text-2xl text-center">Assinatura PRO</CardTitle>
-            <CardDescription className="text-violet-100 text-center">
+          <CardHeader className="brand-hero rounded-t-[1.9rem] pb-7 pt-9 text-white">
+            <CardTitle className="font-display text-[28px] font-extrabold text-center text-white">Assinatura Premium</CardTitle>
+            <CardDescription className="text-green-100 text-center">
               Acesso completo a todas as funcionalidades
             </CardDescription>
           </CardHeader>
           
           <CardContent className="pt-6">
             <div className="text-center mb-4">
-              <p className="text-3xl font-bold">R$19,90<span className="text-base font-normal text-gray-500">/mês</span></p>
+              <p className="font-display text-5xl font-extrabold text-[#0B1F3A]">R$ 19,90<span className="text-base font-normal text-gray-500">/mês</span></p>
             </div>
             
             <ul className="space-y-3 mt-6">
               {[
-                "Criação ilimitada de quizzes",
-                "Acesso ilimitado a quizzes públicos",
+                "Criação de quizzes sem limite de quantidade",
+                "Responder quizzes da comunidade sem limite de questões",
+                "Atividades e materiais da comunidade para baixar",
                 "Compartilhamento de quizzes",
                 "Geração de questões com IA (50/mês)",
                 "Importação de quizzes",
@@ -438,7 +434,7 @@ const Subscription = () => {
             {/* Se o usuário for PRO, mostra botão de gerenciar. Caso contrário, mostra assinar. */}
             {isPro() ? (
                <Button 
-                className="w-full bg-violet-600 hover:bg-violet-700 text-white py-6 text-lg"
+                className="h-14 w-full rounded-full bg-green-600 text-lg font-bold text-white shadow-[0_12px_28px_rgba(22,163,74,0.35)] hover:bg-green-700"
                 onClick={() => navigate("/profile")}
                 disabled={isLoading}
               >
@@ -446,7 +442,7 @@ const Subscription = () => {
               </Button>
             ) : (
                <Button 
-                className="w-full bg-violet-600 hover:bg-violet-700 text-white py-6 text-lg"
+                className="h-14 w-full rounded-full bg-green-600 text-lg font-bold text-white shadow-[0_12px_28px_rgba(22,163,74,0.35)] hover:bg-green-700"
                 onClick={() => setUpgradeDialogOpen(true)}
                 disabled={isLoading}
               >
@@ -466,7 +462,7 @@ const Subscription = () => {
       {!isPro() && verificationError && (
         <Alert variant="destructive" className="max-w-md mx-auto mb-6 border-red-200 bg-red-50">
           <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Erro ao verificar assinatura</AlertTitle>
+          <AlertTitle>Não conseguimos confirmar sua assinatura</AlertTitle>
           <AlertDescription>{verificationError}</AlertDescription>
           <div className="flex flex-col sm:flex-row justify-center gap-2 mt-3">
             <Button 

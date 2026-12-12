@@ -7,6 +7,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Quiz from "./pages/Quiz";
 import Explore from "./pages/Explore";
+import QuestionDetail from "./pages/QuestionDetail";
 import NotFound from "./pages/NotFound";
 import UserProfile from "./pages/UserProfile";
 import Subscription from "./pages/Subscription"; 
@@ -16,6 +17,7 @@ import CreateQuiz from "./pages/CreateQuiz";
 import AuthCallback from "./pages/AuthCallback";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import { Sobre, Contato, Termos, Privacidade } from "./pages/Institucional";
 import { useEffect } from "react";
 import { useStripeSubscription } from "./hooks/useStripeSubscription";
 
@@ -26,7 +28,7 @@ const AuthRedirect = ({ children }: { children: React.ReactNode }) => {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-violet-500"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-green-500"></div>
       </div>
     );
   }
@@ -44,7 +46,7 @@ const SubscriptionVerifier = () => {
 
   useEffect(() => {
     // Não executa em páginas de auth ou públicas
-    const authPages = ['/login', '/register', '/', '/subscription', '/success', '/cancel'];
+    const authPages = ['/login', '/register', '/', '/subscription', '/success', '/cancel', '/sobre', '/contato', '/termos', '/privacidade'];
     if (authPages.includes(location.pathname)) {
       return;
     }
@@ -99,10 +101,10 @@ const SubscriptionVerifier = () => {
 
 function AppContent() {
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-[#F6F8FB]">
       <NavBar />
       <SubscriptionVerifier />
-      <main className="pt-16 sm:pt-20">
+      <main className="pt-[72px]">
         <Routes>
           {/* Rotas públicas */}
           <Route path="/" element={<Landing />} />
@@ -124,6 +126,10 @@ function AppContent() {
           />
           <Route path="/auth/callback" element={<AuthCallback />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/sobre" element={<Sobre />} />
+          <Route path="/contato" element={<Contato />} />
+          <Route path="/termos" element={<Termos />} />
+          <Route path="/privacidade" element={<Privacidade />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           
           {/* Página de assinatura - aberta */}
@@ -177,6 +183,14 @@ function AppContent() {
             element={
               <ProtectedRoute>
                 <Explore />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/explore/pergunta/:id"
+            element={
+              <ProtectedRoute>
+                <QuestionDetail />
               </ProtectedRoute>
             }
           />

@@ -136,20 +136,20 @@ const SidebarQuestionList = ({
   const QuestionList = () => (
     <>
       <div className="p-4 border-b flex items-center justify-between gap-2">
-        <h2 className="font-medium text-lg">Questões</h2>
+        <h2 className="font-display text-lg font-extrabold text-[#0B1F3A]">Questões</h2>
       </div>
       <div className="p-2 border-b bg-gray-50">
-        <div className="flex items-center gap-2 text-xs text-gray-500 justify-start">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-medium text-slate-500">
           <span className="flex items-center gap-1">
-            <span className="inline-block w-3 h-3 rounded-full bg-[#198754]"></span>
+            <span className="inline-block w-3 h-3 rounded-full bg-green-600"></span>
             Correta
           </span>
           <span className="flex items-center gap-1">
-            <span className="inline-block w-3 h-3 rounded-full bg-[#DC3545]"></span>
+            <span className="inline-block w-3 h-3 rounded-full bg-red-500"></span>
             Incorreta
           </span>
           <span className="flex items-center gap-1">
-            <span className="inline-block w-3 h-3 rounded-full bg-[#ADB5BD]"></span>
+            <span className="inline-block w-3 h-3 rounded-full bg-slate-300"></span>
             Não respondida
           </span>
           {!isProUser && (
@@ -171,10 +171,10 @@ const SidebarQuestionList = ({
               <div
                 key={question.id}
                 onClick={() => handleQuestionSelect(index)}
-                className={`flex cursor-pointer mb-2 p-3 rounded-xl transition-colors
+                className={`flex cursor-pointer mb-2 p-3 rounded-2xl transition-colors
                   ${
                     isCurrent
-                      ? "bg-[#E7F1FF] border-l-4 border-[#0D6EFD]"
+                      ? "bg-[#E7F1FF] border-l-4 border-[#16A34A]"
                       : statusClass === "locked"
                         ? "bg-gray-100 border-l-4 border-gray-300 opacity-60"
                         : statusClass === "correct"
@@ -190,14 +190,14 @@ const SidebarQuestionList = ({
                   <div 
                     className={`w-8 h-8 flex items-center justify-center text-white font-medium rounded ${
                       numberStatusClass === "current"
-                        ? "bg-[#0D6EFD]"
+                        ? "bg-[#16A34A]"
                         : numberStatusClass === "locked"
                           ? "bg-gray-400"
                           : numberStatusClass === "correct"
-                            ? "bg-[#198754]"
+                            ? "bg-green-600"
                             : numberStatusClass === "incorrect"
-                              ? "bg-[#DC3545]"
-                              : "bg-[#ADB5BD]"
+                              ? "bg-red-500"
+                              : "bg-slate-300"
                     }`}
                   >
                     {numberStatusClass === "locked" ? (
@@ -245,7 +245,7 @@ const SidebarQuestionList = ({
           <DrawerContent className="w-[80vw] max-w-[320px] h-full p-0">
             <div className="flex flex-col h-full">
               <div className="p-4 border-b flex items-center justify-between gap-2">
-                <h2 className="font-medium text-lg">Questões</h2>
+                <h2 className="font-display text-lg font-extrabold text-[#0B1F3A]">Questões</h2>
                 <DrawerClose asChild>
                   <Button variant="ghost" size="icon">
                     <X size={18} />
@@ -254,17 +254,17 @@ const SidebarQuestionList = ({
                 </DrawerClose>
               </div>
               <div className="p-2 border-b bg-gray-50">
-                <div className="flex items-center gap-2 text-xs text-gray-500 justify-start">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-medium text-slate-500">
                   <span className="flex items-center gap-1">
-                    <span className="inline-block w-3 h-3 rounded-full bg-[#198754]"></span>
+                    <span className="inline-block w-3 h-3 rounded-full bg-green-600"></span>
                     Correta
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="inline-block w-3 h-3 rounded-full bg-[#DC3545]"></span>
+                    <span className="inline-block w-3 h-3 rounded-full bg-red-500"></span>
                     Incorreta
                   </span>
                   <span className="flex items-center gap-1">
-                    <span className="inline-block w-3 h-3 rounded-full bg-[#ADB5BD]"></span>
+                    <span className="inline-block w-3 h-3 rounded-full bg-slate-300"></span>
                     Não respondida
                   </span>
                 </div>
@@ -280,10 +280,10 @@ const SidebarQuestionList = ({
                       <div
                         key={question.id}
                         onClick={() => handleQuestionSelect(index)}
-                        className={`flex cursor-pointer mb-2 p-3 rounded-xl transition-colors
+                        className={`flex cursor-pointer mb-2 p-3 rounded-2xl transition-colors
                           ${
                             isCurrent
-                              ? "bg-[#E7F1FF] border-l-4 border-[#0D6EFD]"
+                              ? "bg-[#E7F1FF] border-l-4 border-[#16A34A]"
                               : statusClass === "correct"
                                 ? "bg-[#D1F7E9] border-l-4 border-[#198754]"
                                 : statusClass === "incorrect"
@@ -297,12 +297,12 @@ const SidebarQuestionList = ({
                           <div 
                             className={`w-8 h-8 flex items-center justify-center text-white font-medium rounded ${
                               numberStatusClass === "current"
-                                ? "bg-[#0D6EFD]"
+                                ? "bg-[#16A34A]"
                                 : numberStatusClass === "correct"
-                                  ? "bg-[#198754]"
+                                  ? "bg-green-600"
                                   : numberStatusClass === "incorrect"
-                                    ? "bg-[#DC3545]"
-                                    : "bg-[#ADB5BD]"
+                                    ? "bg-red-500"
+                                    : "bg-slate-300"
                             }`}
                           >
                             {index + 1}
@@ -350,7 +350,7 @@ const SidebarQuestionList = ({
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
-            <div className="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-lg p-4">
+            <div className="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-2xl p-4">
               <h4 className="font-semibold text-amber-800 mb-2">Benefícios do PRO:</h4>
               <ul className="text-sm text-amber-700 space-y-1">
                 <li>• Acesso a 100% das questões</li>
@@ -368,7 +368,7 @@ const SidebarQuestionList = ({
               Cancelar
             </Button>
             <Button 
-              className="bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-500 hover:to-yellow-600 border-0"
+              className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 border-0"
               onClick={() => {
                 setIsUpgradeModalOpen(false);
                 onUpgradeClick?.();

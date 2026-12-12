@@ -27,7 +27,7 @@ const QuestionNavigator: React.FC<QuestionNavigatorProps> = ({
   };
 
   return (
-    <div className="bg-gray-50 p-4 rounded-lg">
+    <div className="bg-gray-50 p-4 rounded-2xl">
       <h3 className="text-lg font-medium mb-4">Questões</h3>
       
       <div className="grid grid-cols-5 gap-2 mb-4">
@@ -65,7 +65,7 @@ const QuestionNavigator: React.FC<QuestionNavigatorProps> = ({
       </div>
       
       {quizResult && (
-        <div className="mt-6 p-4 bg-white rounded-lg shadow-sm">
+        <div className="mt-6 p-4 bg-white rounded-2xl shadow-sm">
           <h4 className="text-sm font-medium mb-2">Resultado</h4>
           <div className="flex justify-between text-sm mb-1">
             <span>Acertos:</span>
@@ -77,7 +77,7 @@ const QuestionNavigator: React.FC<QuestionNavigatorProps> = ({
           </div>
           <div className="mt-2 w-full bg-gray-200 rounded-full h-2.5">
             <div 
-              className="bg-violet-500 h-2.5 rounded-full"
+              className="bg-green-500 h-2.5 rounded-full"
               style={{ width: `${quizResult.percentage}%` }}
             ></div>
           </div>

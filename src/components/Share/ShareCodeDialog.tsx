@@ -90,7 +90,7 @@ export function ShareCodeDialog({
             
             {loading ? (
               <div className="flex items-center justify-center p-6">
-                <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+                <Loader2 className="h-6 w-6 animate-spin text-green-700" />
                 <span className="ml-2">Carregando código...</span>
               </div>
             ) : errorState ? (
@@ -151,7 +151,7 @@ export function ShareCodeDialog({
           
           {loading ? (
             <div className="flex items-center justify-center p-6">
-              <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+              <Loader2 className="h-6 w-6 animate-spin text-green-700" />
               <span className="ml-2">Carregando código...</span>
             </div>
           ) : errorState ? (

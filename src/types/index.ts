@@ -98,7 +98,7 @@ export interface AuthContextType {
   userProfile: UserProfile | null;
   isPro: () => boolean;
   hasReachedAILimit: () => boolean;
-  updateAIQuestionsCreated: () => Promise<void>;
+  updateAIQuestionsCreated: (incrementBy?: number) => Promise<void>;
   updateUserProfile: () => Promise<void>;
   updateProfile?: (data: { name?: string, avatarUrl?: string }) => Promise<boolean>;
   getAIUsageStats?: () => {

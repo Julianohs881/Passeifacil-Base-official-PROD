@@ -33,13 +33,13 @@ const PlanUpgradeDialog: React.FC<PlanUpgradeDialogProps> = ({ isOpen, onClose }
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="sm:max-w-lg glassmorphism">
+        <DialogContent className="rounded-[2rem] sm:max-w-lg">
           <DialogHeader>
             <DialogTitle className="text-center flex flex-col items-center">
-              <div className="bg-gradient-to-r from-amber-400 to-yellow-500 p-3 rounded-full mb-2">
+              <div className="mb-3 rounded-full bg-gradient-to-r from-green-500 to-emerald-500 p-3.5 shadow-[0_10px_24px_rgba(34,197,94,0.35)]">
                 <Crown className="h-6 w-6 text-white" />
               </div>
-              <span>Upgrade para Plano PRO</span>
+              <span>Upgrade para Plano Premium</span>
             </DialogTitle>
             <DialogDescription className="text-center">
               Desfrute de todas as funcionalidades premium do Passei Fácil.
@@ -49,11 +49,11 @@ const PlanUpgradeDialog: React.FC<PlanUpgradeDialogProps> = ({ isOpen, onClose }
           {/* Comparison Table */}
           <div className="overflow-auto">
             <table className="w-full border-collapse">
-              <thead className="bg-gray-100">
+              <thead className="bg-[#0B1F3A] text-white">
                 <tr>
                   <th className="p-3 text-left border-b">Função</th>
                   <th className="p-3 text-center border-b">Gratuito</th>
-                  <th className="p-3 text-center border-b">PRO</th>
+                  <th className="p-3 text-center border-b">Premium</th>
                 </tr>
               </thead>
               <tbody>
@@ -79,7 +79,8 @@ const PlanUpgradeDialog: React.FC<PlanUpgradeDialogProps> = ({ isOpen, onClose }
                 <tr className="border-b hover:bg-gray-50">
                   <td className="p-3">Explorar quizzes públicos</td>
                   <td className="p-3 text-center">
-                    <X className="h-5 w-5 mx-auto text-red-500" />
+                    <Check className="h-5 w-5 mx-auto text-green-500" />
+                    <span className="block text-xs text-gray-500">até 3 questões por quiz</span>
                   </td>
                   <td className="p-3 text-center">
                     <Check className="h-5 w-5 mx-auto text-green-500" />
@@ -106,10 +107,10 @@ const PlanUpgradeDialog: React.FC<PlanUpgradeDialogProps> = ({ isOpen, onClose }
                 <tr className="border-b hover:bg-gray-50">
                   <td className="p-3">Preço</td>
                   <td className="p-3 text-center font-medium">
-                    R$0,00
+                    R$ 0,00
                   </td>
                   <td className="p-3 text-center font-medium">
-                    R$14,90<span className="text-sm text-gray-500">/mês</span>
+                    R$ 19,90<span className="text-sm text-gray-500">/mês</span>
                   </td>
                 </tr>
               </tbody>
@@ -118,11 +119,11 @@ const PlanUpgradeDialog: React.FC<PlanUpgradeDialogProps> = ({ isOpen, onClose }
 
           <DialogFooter className="sm:justify-center">
             <Button 
-              className="bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-500 hover:to-yellow-600 sm:w-full"
+              className="h-12 rounded-full bg-green-600 font-bold hover:bg-green-700 sm:w-full"
               onClick={() => setPaymentModalOpen(true)}
             >
               <Crown className="h-4 w-4 mr-2" />
-              Fazer Upgrade para PRO
+              Assinar o Premium
             </Button>
           </DialogFooter>
         </DialogContent>

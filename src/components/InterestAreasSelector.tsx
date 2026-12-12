@@ -84,7 +84,7 @@ const InterestAreasSelector: React.FC<InterestAreasSelectorProps> = ({
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-violet-500"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-green-500"></div>
       </div>
     );
   }
@@ -106,7 +106,7 @@ const InterestAreasSelector: React.FC<InterestAreasSelectorProps> = ({
           placeholder="Buscar áreas de interesse..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-violet-500 focus:border-transparent"
+          className="w-full px-4 py-2 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-green-500 focus:border-transparent"
         />
       </div>
 
@@ -183,9 +183,9 @@ const InterestAreasSelector: React.FC<InterestAreasSelectorProps> = ({
                 key={area.id}
                 className={`transition-all duration-200 ${
                   isSelected
-                    ? 'ring-2 ring-violet-500 bg-violet-50'
+                    ? 'ring-2 ring-green-500 bg-green-50'
                     : canSelect
-                    ? 'hover:shadow-md hover:border-violet-300'
+                    ? 'hover:shadow-md hover:border-green-300'
                     : 'opacity-50'
                 }`}
               >
@@ -212,7 +212,7 @@ const InterestAreasSelector: React.FC<InterestAreasSelectorProps> = ({
                           </p>
                         )}
                         {hasSubareas && (
-                          <p className="text-xs text-violet-600 mt-1">
+                          <p className="text-xs text-green-600 mt-1">
                             {subareas.length} temáticas disponíveis
                           </p>
                         )}
@@ -220,7 +220,7 @@ const InterestAreasSelector: React.FC<InterestAreasSelectorProps> = ({
                     </div>
                     <div className="flex items-center gap-2">
                       {isSelected && (
-                        <Check className="h-5 w-5 text-violet-600" />
+                        <Check className="h-5 w-5 text-green-600" />
                       )}
                       {hasSubareas && isSelected && (
                         <button
@@ -239,7 +239,7 @@ const InterestAreasSelector: React.FC<InterestAreasSelectorProps> = ({
 
                   {/* Temáticas (só mostra se a área estiver selecionada e expandida) */}
                   {isSelected && isExpanded && hasSubareas && (
-                    <div className="mt-3 ml-8 space-y-2 border-l-2 border-violet-200 pl-4">
+                    <div className="mt-3 ml-8 space-y-2 border-l-2 border-green-200 pl-4">
                       <p className="text-xs font-medium text-gray-600 mb-2">
                         Selecione temáticas específicas (opcional):
                       </p>
@@ -251,10 +251,10 @@ const InterestAreasSelector: React.FC<InterestAreasSelectorProps> = ({
                             <div
                               key={subarea.id}
                               onClick={() => handleSubareaToggle(area.id, subarea.id)}
-                              className={`p-2 border rounded-lg cursor-pointer transition-all text-xs ${
+                              className={`p-2 border rounded-2xl cursor-pointer transition-all text-xs ${
                                 isSubareaSelected
-                                  ? 'border-violet-400 bg-violet-50'
-                                  : 'border-gray-200 hover:border-violet-200 hover:bg-gray-50'
+                                  ? 'border-green-400 bg-green-50'
+                                  : 'border-gray-200 hover:border-green-200 hover:bg-gray-50'
                               }`}
                             >
                               <div className="flex items-center justify-between">
@@ -267,7 +267,7 @@ const InterestAreasSelector: React.FC<InterestAreasSelectorProps> = ({
                                   )}
                                 </div>
                                 {isSubareaSelected && (
-                                  <Check className="h-4 w-4 text-violet-600 ml-2" />
+                                  <Check className="h-4 w-4 text-green-600 ml-2" />
                                 )}
                               </div>
                             </div>

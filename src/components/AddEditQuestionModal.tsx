@@ -219,7 +219,7 @@ const AddEditQuestionModal: React.FC<AddEditQuestionModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto bg-white border-0 rounded-lg shadow-lg">
+      <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto bg-white border-0 rounded-2xl shadow-lg">
         <DialogHeader>
           <DialogTitle className="text-gray-800">
             {question ? "Editar Questão" : "Nova Questão"}
@@ -239,7 +239,7 @@ const AddEditQuestionModal: React.FC<AddEditQuestionModalProps> = ({
               value={statement}
               onChange={(e) => setStatement(e.target.value)}
               placeholder="Digite o enunciado da questão..."
-              className="min-h-[100px] border-gray-300 focus:border-blue-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
+              className="min-h-[100px] border-gray-300 focus:border-green-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
               required
             />
           </div>
@@ -251,7 +251,7 @@ const AddEditQuestionModal: React.FC<AddEditQuestionModalProps> = ({
             {!imagePreview ? (
               <div
                 onClick={handleImageClick}
-                className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-colors"
+                className="border-2 border-dashed border-gray-300 rounded-2xl p-6 text-center cursor-pointer hover:border-green-400 hover:bg-green-50 transition-colors"
               >
                 <ImageIcon className="mx-auto h-12 w-12 text-gray-400 mb-2" />
                 <p className="text-sm text-gray-600 mb-1">
@@ -274,7 +274,7 @@ const AddEditQuestionModal: React.FC<AddEditQuestionModalProps> = ({
                 <img
                   src={imagePreview}
                   alt="Preview da questão"
-                  className="w-full max-h-64 object-contain rounded-lg border border-gray-300"
+                  className="w-full max-h-64 object-contain rounded-2xl border border-gray-300"
                 />
                 <Button
                   type="button"
@@ -287,7 +287,7 @@ const AddEditQuestionModal: React.FC<AddEditQuestionModalProps> = ({
                   <X className="h-4 w-4" />
                 </Button>
                 {isUploadingImage && (
-                  <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center rounded-lg">
+                  <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center rounded-2xl">
                     <div className="text-white text-sm">Enviando...</div>
                   </div>
                 )}
@@ -304,7 +304,7 @@ const AddEditQuestionModal: React.FC<AddEditQuestionModalProps> = ({
                   variant="outline"
                   size="sm"
                   onClick={addOption}
-                  className="flex items-center space-x-1 border-blue-400 text-blue-600 hover:bg-blue-50"
+                  className="flex items-center space-x-1 border-green-400 text-green-700 hover:bg-green-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Adicionar Alternativa</span>
@@ -320,18 +320,18 @@ const AddEditQuestionModal: React.FC<AddEditQuestionModalProps> = ({
               {options.map((option, index) => (
                 <div
                   key={index}
-                  className="flex items-center space-x-2 border rounded-lg p-3 bg-white hover:bg-gray-50 transition-colors"
+                  className="flex items-center space-x-2 border rounded-2xl p-3 bg-white hover:bg-gray-50 transition-colors"
                 >
                   <RadioGroupItem
                     value={index.toString()}
                     id={`option-${index}`}
-                    className="text-blue-600"
+                    className="text-green-700"
                   />
                   <Input
                     value={option}
                     onChange={(e) => handleOptionChange(index, e.target.value)}
                     placeholder={`Alternativa ${index + 1}`}
-                    className="flex-1 border-gray-300 focus:border-blue-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
+                    className="flex-1 border-gray-300 focus:border-green-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
                     required
                   />
                   <Button
@@ -358,7 +358,7 @@ const AddEditQuestionModal: React.FC<AddEditQuestionModalProps> = ({
               value={explanation}
               onChange={(e) => setExplanation(e.target.value)}
               placeholder="Explique por que a resposta correta é a escolhida..."
-              className="min-h-[80px] border-gray-300 focus:border-blue-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
+              className="min-h-[80px] border-gray-300 focus:border-green-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
             />
           </div>
           
@@ -374,7 +374,7 @@ const AddEditQuestionModal: React.FC<AddEditQuestionModalProps> = ({
             </Button>
             <Button
               type="submit"
-              className="bg-[#0D6EFD] hover:bg-blue-600 text-white"
+              className="bg-[#16A34A] hover:bg-green-600 text-white"
               disabled={isSubmitting}
             >
               {isSubmitting

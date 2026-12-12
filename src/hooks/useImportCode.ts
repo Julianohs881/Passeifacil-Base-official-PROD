@@ -101,7 +101,7 @@ export function useImportCode(onClose: () => void, onSuccess?: () => void) {
         .insert({
           title: "Questões Importadas",
           user_id: user.id,
-          color: "bg-blue-500",
+          color: "bg-green-500",
           visibility: "private",
         })
         .select("id")

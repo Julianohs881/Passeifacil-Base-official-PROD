@@ -25,9 +25,9 @@ const QuestionExplanation: React.FC<QuestionExplanationProps> = ({
   };
 
   return (
-    <div className="mt-6 p-4 bg-blue-50 border border-blue-100 rounded-md w-full">
-      <p className="font-medium text-blue-800 mb-1">Explicação:</p>
-      <div className="text-blue-700 whitespace-pre-line">
+    <div className="mt-6 p-4 bg-green-50 border border-green-100 rounded-md w-full">
+      <p className="font-medium text-green-800 mb-1">Explicação:</p>
+      <div className="text-green-700 whitespace-pre-line">
         {renderFormattedText(explanation)}
       </div>
     </div>

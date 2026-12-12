@@ -51,11 +51,11 @@ const FreePlanLimits: React.FC<FreePlanLimitsProps> = ({
           <div className="mt-3">
             <Button 
               onClick={handleUpgrade}
-              className="bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-500 hover:to-yellow-600 text-white"
+              className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white"
               size="sm"
             >
               <Crown className="h-4 w-4 mr-2" />
-              Fazer Upgrade para PRO
+              Fazer Upgrade para Premium
             </Button>
           </div>
         </AlertDescription>
@@ -64,15 +64,15 @@ const FreePlanLimits: React.FC<FreePlanLimitsProps> = ({
   }
   
   return (
-    <Alert className="border-blue-200 bg-blue-50">
-      <AlertTitle className="text-blue-700">Plano Gratuito</AlertTitle>
-      <AlertDescription className="text-blue-700">
+    <Alert className="border-green-200 bg-green-50">
+      <AlertTitle className="text-green-700">Plano Gratuito</AlertTitle>
+      <AlertDescription className="text-green-700">
         Você tem {remaining} de {limit} {featureNames[feature]} restantes.
         <div className="mt-2">
           <Button 
             onClick={handleUpgrade}
             variant="outline"
-            className="border-blue-500 text-blue-600 hover:bg-blue-100"
+            className="border-green-500 text-green-700 hover:bg-green-100"
             size="sm"
           >
             <Crown className="h-4 w-4 mr-2" />

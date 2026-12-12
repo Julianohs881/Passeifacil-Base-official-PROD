@@ -13,7 +13,7 @@ serve(async (req) => {
   }
 
   try {
-    const { content, contentType } = await req.json();
+    const { content, contentType, count, mode, pdfOptions } = await req.json();
 
     if (!content) {
       throw new Error("Nenhum conteúdo fornecido");
@@ -26,6 +26,9 @@ serve(async (req) => {
       // For images, use OCR to extract text
       console.log("Processando imagem com OCR...");
       extractedText = await performOCR(content);
+    } else if (contentType === "pdf") {
+      console.log("Processando texto extraído de PDF...");
+      extractedText = content;
     } else {
       // For direct text input
       console.log("Processando texto direto...");
@@ -33,13 +36,45 @@ serve(async (req) => {
     }
 
     if (!extractedText || extractedText.trim() === "") {
+      if (contentType === "pdf") {
+        throw new Error("Não foi possível extrair texto do PDF. Envie um PDF com texto selecionável ou envie as páginas como imagem.");
+      }
+
       throw new Error("Não foi possível extrair texto do conteúdo fornecido");
     }
 
-    console.log("Texto extraído com sucesso, gerando questão...");
+    const requestedCount = Number(count || 1);
+    const questionMode = mode === "pdf" ? "pdf" : mode === "batch" || requestedCount === 10 ? "batch" : "single";
+    const expectedCount = questionMode === "batch" ? 10 : 1;
+
+    if (questionMode !== "pdf" && requestedCount !== expectedCount) {
+      throw new Error(`O modo selecionado deve solicitar exatamente ${expectedCount} questão${expectedCount === 1 ? "" : "ões"}`);
+    }
+
+    if (questionMode === "pdf") {
+      const generationCount = Number(pdfOptions?.generationCount || requestedCount || 10);
+
+      if (![10, 20, 30].includes(generationCount)) {
+        throw new Error("PDF de conteúdo permite gerar apenas 10, 20 ou 30 questões por vez");
+      }
+
+      const questionStart = Math.max(1, Number(pdfOptions?.questionStart || 1));
+      const importBatchSize = 10;
+      const pdfResult = await processPDFWithOpenAI(extractedText, {
+        generationCount,
+        questionStart,
+        importBatchSize,
+      });
+
+      return new Response(JSON.stringify(pdfResult), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    console.log(`Texto extraído com sucesso, gerando ${expectedCount} questão(ões)...`);
 
     // Generate question using OpenAI
-    const generatedQuestion = await generateQuestionWithOpenAI(extractedText);
+    const generatedQuestion = await generateQuestionWithOpenAI(extractedText, questionMode, expectedCount);
     
     console.log("Questão gerada com sucesso");
 
@@ -112,21 +147,242 @@ async function performOCR(base64Image: string) {
 }
 
 function extractFirstJson(text: string) {
-  // Procura o primeiro bloco de JSON (objeto ou array)
-  const match = text.match(/({[\s\S]*})|\[([\s\S]*)\]/);
-  if (match) {
-    try {
-      return JSON.parse(match[0]);
-    } catch (e) {
-      throw new Error('Falha ao fazer parse do JSON extraído: ' + e.message);
-    }
+  const trimmedText = text.trim();
+  const firstArray = trimmedText.indexOf("[");
+  const firstObject = trimmedText.indexOf("{");
+
+  if (firstArray === -1 && firstObject === -1) {
+    throw new Error("Nenhum JSON válido encontrado na resposta da IA.");
   }
-  throw new Error('Nenhum JSON válido encontrado na resposta da IA.');
+
+  const startsWithArray = firstArray !== -1 && (firstObject === -1 || firstArray < firstObject);
+  const start = startsWithArray ? firstArray : firstObject;
+  const end = startsWithArray ? trimmedText.lastIndexOf("]") : trimmedText.lastIndexOf("}");
+
+  if (end <= start) {
+    throw new Error("JSON incompleto na resposta da IA.");
+  }
+
+  try {
+    return JSON.parse(trimmedText.slice(start, end + 1));
+  } catch (e) {
+    throw new Error("Falha ao fazer parse do JSON extraído: " + e.message);
+  }
 }
 
-async function generateQuestionWithOpenAI(text: string) {
+function normalizeQuestions(questionData: unknown, expectedCount: number, allowUpTo = false) {
+  const questions = Array.isArray(questionData) ? questionData : [questionData];
+
+  if (allowUpTo) {
+    if (questions.length > expectedCount) {
+      throw new Error(`Quantidade inválida: esperado no máximo ${expectedCount}, recebido ${questions.length}`);
+    }
+  } else if (questions.length !== expectedCount) {
+    throw new Error(`Quantidade inválida: esperado ${expectedCount}, recebido ${questions.length}`);
+  }
+
+  return questions.map((question, index) => {
+    if (!question || typeof question !== "object") {
+      throw new Error(`Questão ${index + 1} inválida`);
+    }
+
+    const data = question as Record<string, unknown>;
+    const options = data.options;
+    const correctIndex = data.correct_index;
+
+    if (
+      typeof data.statement !== "string" ||
+      !Array.isArray(options) ||
+      options.length < 2 ||
+      !options.every(option => typeof option === "string" && option.trim() !== "") ||
+      typeof correctIndex !== "number" ||
+      correctIndex < 0 ||
+      correctIndex >= options.length
+    ) {
+      throw new Error(`Formato da questão ${index + 1} inválido ou incompleto`);
+    }
+
+    return {
+      statement: data.statement,
+      options,
+      correct_index: correctIndex,
+      explanation: typeof data.explanation === "string" ? data.explanation : "",
+      theme: typeof data.theme === "string" ? data.theme : "",
+      difficulty: typeof data.difficulty === "string" ? data.difficulty : "",
+      origin: "importado_via_ia",
+      createdAt: new Date().toISOString(),
+    };
+  });
+}
+
+function buildSystemPrompt(mode: "single" | "batch", count: number) {
+  const outputContract = `Retorne APENAS um array JSON válido com ${count} item${count === 1 ? "" : "s"}. Cada item deve ter:
+   - statement: enunciado formatado com quebras de linha quando útil
+   - options: array com alternativas, sem A/B/C/D no texto
+   - correct_index: índice da alternativa correta, começando em 0
+   - explanation: justificativa da resposta correta
+   - theme: tema principal da questão
+   - difficulty: "facil", "medio" ou "dificil"`;
+
+  if (mode === "single") {
+    return `Você é um assistente especializado em estruturar questões de múltipla escolha.
+
+Modo selecionado: Criar 1 questão.
+
+Regras obrigatórias:
+1. Retorne somente 1 questão.
+2. Se o usuário enviou uma questão pronta, inclusive extraída de imagem, interprete e organize apenas aquela questão.
+3. Mantenha o sentido original da questão enviada.
+4. Não crie variações da questão pronta.
+5. Não gere uma lista de 10 questões.
+6. Se o conteúdo enviado não for uma questão pronta, crie apenas 1 questão nova com base no conteúdo.
+7. Se a questão pronta trouxer alternativas e gabarito, preserve-os sempre que possível.
+8. Se a questão pronta não trouxer alternativas suficientes ou gabarito explícito, complete com alternativas plausíveis e defina a resposta correta a partir do conteúdo.
+
+${outputContract}`;
+  }
+
+  return `Você é um assistente especializado em criar questões novas de múltipla escolha para estudo.
+
+Modo selecionado: Gerar 10 questões.
+
+Regras obrigatórias:
+1. Gere exatamente 10 questões novas.
+2. Use o tema, texto ou conteúdo extraído de imagem como base.
+3. Não apenas organize uma questão pronta; neste modo, crie questões novas a partir do material.
+4. Varie os enunciados e distribua dificuldades quando fizer sentido.
+
+${outputContract}`;
+}
+
+function buildPDFPrompt(generationCount: number, questionStart: number, importBatchSize: number) {
+  const questionEnd = questionStart + importBatchSize - 1;
+
+  return `Você é um assistente especializado em processar PDFs educacionais.
+
+Sua tarefa é detectar automaticamente se o texto extraído do PDF contém:
+1. questões prontas; ou
+2. conteúdo de estudo, apostila, resumo ou ebook.
+
+Regras para PDF com questões prontas:
+- Importe e organize apenas questões existentes no PDF.
+- Mantenha o sentido original das questões.
+- Não invente questões novas.
+- Use o intervalo solicitado: questões ${questionStart} a ${questionEnd}, considerando a ordem em que aparecem no PDF.
+- Retorne no máximo ${importBatchSize} questões prontas.
+- Se houver mais de 30 questões no PDF, marque hasMoreThanThirty como true e explique que o usuário deve escolher intervalos.
+- Nunca finja que questões excedentes não existem. Informe remainingQuestions quando houver mais questões depois do intervalo retornado.
+
+Regras para PDF de conteúdo de estudo:
+- Gere exatamente ${generationCount} questões novas a partir do conteúdo.
+- Só são permitidas quantidades de 10, 20 ou 30 por vez.
+- Não gere 100, 500 ou 1000 questões de uma vez.
+
+Cada questão deve ter:
+- statement: enunciado
+- options: alternativas sem A/B/C/D
+- correct_index: índice da correta começando em 0
+- explanation: justificativa
+- theme: tema
+- difficulty: "facil", "medio" ou "dificil"
+
+Retorne APENAS um objeto JSON válido neste formato:
+{
+  "pdfType": "ready_questions" ou "study_content",
+  "questionsFound": número estimado de questões prontas encontradas no PDF; use 0 se for conteúdo de estudo,
+  "hasMoreThanThirty": boolean,
+  "remainingQuestions": número de questões prontas restantes após o intervalo retornado; use 0 se não houver ou se for conteúdo de estudo,
+  "message": resumo curto em português,
+  "questions": [ ...questões... ]
+}`;
+}
+
+async function processPDFWithOpenAI(text: string, options: {
+  generationCount: number;
+  questionStart: number;
+  importBatchSize: number;
+}) {
+  console.log("Enviando texto de PDF para classificação e processamento...");
+  const systemPrompt = buildPDFPrompt(options.generationCount, options.questionStart, options.importBatchSize);
+
+  const openAIResponse = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${Deno.env.get("OPENAI_API_KEY")}`,
+    },
+    body: JSON.stringify({
+      model: "gpt-4o-mini",
+      messages: [
+        {
+          role: "system",
+          content: systemPrompt,
+        },
+        {
+          role: "user",
+          content: text,
+        },
+      ],
+      temperature: 0.2,
+      max_tokens: options.generationCount === 30 ? 14000 : 9000,
+    }),
+  });
+
+  if (!openAIResponse.ok) {
+    const errorText = await openAIResponse.text();
+    console.error("OpenAI PDF processing error response:", errorText);
+    throw new Error(`OpenAI API error: ${errorText}`);
+  }
+
+  const result = await openAIResponse.json();
+  const responseText = result.choices[0].message.content;
+  console.log("Resposta bruta da OpenAI para PDF:", responseText);
+  const parsed = extractFirstJson(responseText);
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("A API retornou um formato de PDF inválido");
+  }
+
+  const data = parsed as Record<string, unknown>;
+  const pdfType = data.pdfType === "ready_questions" ? "ready_questions" : "study_content";
+  const expectedCount = pdfType === "ready_questions" ? options.importBatchSize : options.generationCount;
+  const questions = normalizeQuestions(data.questions, expectedCount, pdfType === "ready_questions");
+  const questionsFound = typeof data.questionsFound === "number"
+    ? data.questionsFound
+    : pdfType === "ready_questions"
+      ? questions.length
+      : 0;
+  const returnedEnd = options.questionStart + questions.length - 1;
+  const remainingQuestions = typeof data.remainingQuestions === "number"
+    ? Math.max(0, data.remainingQuestions)
+    : pdfType === "ready_questions"
+      ? Math.max(0, questionsFound - returnedEnd)
+      : 0;
+
+  if (pdfType === "study_content" && questions.length !== options.generationCount) {
+    throw new Error(`PDF de conteúdo deve retornar exatamente ${options.generationCount} questões`);
+  }
+
+  return {
+    questions,
+    summary: {
+      pdfType,
+      questionsFound,
+      questionsReturned: questions.length,
+      importedRange: pdfType === "ready_questions"
+        ? { start: options.questionStart, end: returnedEnd }
+        : undefined,
+      remainingQuestions,
+      hasMoreThanThirty: Boolean(data.hasMoreThanThirty) || questionsFound > 30,
+      message: typeof data.message === "string" ? data.message : "",
+    },
+  };
+}
+
+async function generateQuestionWithOpenAI(text: string, mode: "single" | "batch", count: number) {
   try {
     console.log("Enviando texto para geração de questão...");
+    const systemPrompt = buildSystemPrompt(mode, count);
     
     const openAIResponse = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -139,34 +395,15 @@ async function generateQuestionWithOpenAI(text: string) {
         messages: [
           {
             role: "system",
-            content: `Você é um assistente especializado em processar textos contendo questões de múltipla escolha extraídas de imagens ou documentos desorganizados. O texto pode estar em qualquer formato: corrido, com ou sem quebras de linha, com ou sem marcadores nas alternativas, com ou sem gabarito explícito.
-
-Sua tarefa é:
-
-1. Analisar o texto inteiro com atenção, mesmo que ele esteja mal formatado.
-2. Identificar e extrair corretamente:
-   - O enunciado da questão
-   - As alternativas (mínimo de 4; crie alternativas plausíveis se necessário)
-   - A resposta correta (se presente)
-   - A fonte ou referência (se presente)
-3. Reorganizar o enunciado com quebras de linha apropriadas (\\n) para melhorar a leitura, mantendo a lógica e a clareza do conteúdo.
-4. Gerar sempre pelo menos 4 alternativas distintas e plausíveis.
-5. Retornar o resultado em formato JSON válido com os seguintes campos:
-   - statement: enunciado formatado com quebras de linha
-   - options: array com as alternativas (sem A, B, C, D)
-   - correct_index: índice da alternativa correta (0-3)
-   - explanation: explicação da resposta (se disponível)
-   - source: fonte da questão (se disponível)
-
-Responda APENAS com o JSON válido, sem explicações ou texto adicional.`
+            content: systemPrompt
           },
           {
             role: "user",
             content: text
           }
         ],
-        temperature: 0.2,
-        max_tokens: 4000
+        temperature: mode === "single" ? 0.2 : 0.7,
+        max_tokens: mode === "single" ? 4000 : 9000
       }),
     });
 
@@ -182,19 +419,7 @@ Responda APENAS com o JSON válido, sem explicações ou texto adicional.`
     try {
       // Usar parser robusto
       const questionData = extractFirstJson(responseText);
-      // Validate required fields
-      if (!questionData.statement || !Array.isArray(questionData.options) || 
-          questionData.options.length < 2 || 
-          questionData.correct_index === undefined || 
-          questionData.correct_index < 0) {
-        throw new Error("Formato de questão inválido ou incompleto");
-      }
-      // Add metadata
-      return {
-        ...questionData,
-        origin: "importado_via_ia",
-        createdAt: new Date().toISOString()
-      };
+      return normalizeQuestions(questionData, count);
     } catch (jsonError) {
       console.error("Error parsing JSON:", jsonError, responseText);
       throw new Error("A API retornou um formato de JSON inválido");

@@ -18,10 +18,10 @@ const PlanBadge: React.FC<PlanBadgeProps> = ({ plan, className }) => {
     return (
       <Badge 
         variant="outline" 
-        className={`bg-gradient-to-r from-amber-400 to-yellow-500 text-white flex items-center gap-1 ${className}`}
+        className={`bg-gradient-to-r from-green-500 to-emerald-500 text-white flex items-center gap-1 ${className}`}
       >
         <Crown className="h-3 w-3" />
-        <span>PRO</span>
+        <span>Premium</span>
       </Badge>
     );
   }

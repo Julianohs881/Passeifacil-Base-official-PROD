@@ -17,7 +17,7 @@ const AnswerStatsComponent: React.FC<AnswerStatsProps> = ({
 }) => {
   if (loading) {
     return (
-      <div className="mt-4 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+      <div className="mt-4 p-4 bg-gray-50 border border-gray-200 rounded-2xl">
         <div className="flex items-center gap-2 text-gray-600">
           <BarChart3 className="h-4 w-4" />
           <span className="text-sm font-medium">Carregando estatísticas...</span>
@@ -28,7 +28,7 @@ const AnswerStatsComponent: React.FC<AnswerStatsProps> = ({
 
   if (error) {
     return (
-      <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+      <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-2xl">
         <div className="flex items-center gap-2 text-red-600">
           <BarChart3 className="h-4 w-4" />
           <span className="text-sm font-medium">Erro ao carregar estatísticas</span>
@@ -51,11 +51,11 @@ const AnswerStatsComponent: React.FC<AnswerStatsProps> = ({
   const totalResponses = activeStats.reduce((sum, stat) => sum + stat.count, 0);
 
   return (
-    <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-      <div className="flex items-center gap-2 text-blue-800 mb-3">
+    <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-2xl">
+      <div className="flex items-center gap-2 text-green-800 mb-3">
         <BarChart3 className="h-4 w-4" />
         <span className="text-sm font-medium">📊 Respostas da comunidade:</span>
-        <div className="flex items-center gap-1 text-xs text-blue-600">
+        <div className="flex items-center gap-1 text-xs text-green-700">
           <Users className="h-3 w-3" />
           <span>{totalResponses} {totalResponses === 1 ? 'pessoa' : 'pessoas'}</span>
         </div>
@@ -73,13 +73,13 @@ const AnswerStatsComponent: React.FC<AnswerStatsProps> = ({
                 key={stat.optionIndex}
                 className={`flex items-center justify-between p-2 rounded-md ${
                   isUserAnswer 
-                    ? 'bg-blue-100 border border-blue-300' 
-                    : 'bg-white border border-blue-100'
+                    ? 'bg-green-100 border border-green-300' 
+                    : 'bg-white border border-green-100'
                 }`}
               >
                 <div className="flex items-center gap-2">
                   <span className={`text-sm font-medium ${
-                    isUserAnswer ? 'text-blue-800' : 'text-gray-700'
+                    isUserAnswer ? 'text-green-800' : 'text-gray-700'
                   }`}>
                     {optionLetter}:
                   </span>
@@ -96,7 +96,7 @@ const AnswerStatsComponent: React.FC<AnswerStatsProps> = ({
                   <div className="w-full bg-gray-200 rounded-full h-2">
                     <div
                       className={`h-2 rounded-full transition-all duration-300 ${
-                        stat.isCorrect ? 'bg-green-400' : 'bg-blue-400'
+                        stat.isCorrect ? 'bg-green-400' : 'bg-sky-400'
                       }`}
                       style={{ width: `${stat.percentage}%` }}
                     />
@@ -116,7 +116,7 @@ const AnswerStatsComponent: React.FC<AnswerStatsProps> = ({
       
       {/* Mensagem personalizada baseada na resposta do usuário */}
       {userAnswer !== undefined && activeStats.length > 0 && (
-        <div className="mt-3 p-2 bg-white border border-blue-200 rounded-md">
+        <div className="mt-3 p-2 bg-white border border-green-200 rounded-md">
           <p className="text-xs text-gray-600">
             {(() => {
               const userStat = activeStats.find(stat => stat.optionIndex === userAnswer);

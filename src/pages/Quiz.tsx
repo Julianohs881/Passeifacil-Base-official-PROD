@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Question } from "../types";
 import { useAuth } from "@/context/AuthContext";
-import { useQuiz } from "@/hooks/use-quiz";
+import { useQuiz } from "@/hooks/use-quiz.tsx";
 import AddEditQuestionModal from "@/components/AddEditQuestionModal";
 import SidebarQuestionList from "@/components/SidebarQuestionList";
 import QuestionCard from "@/components/QuestionCard";
@@ -35,7 +35,7 @@ const Quiz = () => {
   // Use our custom hook to manage quiz state
   const {
     quiz,
-    questions,
+    questions = [],
     loading,
     currentQuestionIndex,
     userAnswers,
@@ -127,12 +127,12 @@ const Quiz = () => {
 
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
+    <div className="min-h-screen bg-[#F6F8FB] flex flex-col">
       <NavBar />
       
       {loading ? (
         <div className="flex justify-center my-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#0D6EFD]"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-4 border-green-100 border-t-green-600"></div>
         </div>
       ) : (
         <div className="flex flex-col flex-1">
@@ -148,7 +148,7 @@ const Quiz = () => {
           
           {/* Pro user AI usage display */}
           {isPROUser && isCreator && (
-            <div className="px-4 py-2 bg-blue-50 border-b border-blue-100">
+            <div className="px-4 py-2 bg-green-50 border-b border-green-100">
               <div className="container mx-auto">
                 <AIUsageDisplay variant="compact" />
               </div>
@@ -181,7 +181,7 @@ const Quiz = () => {
                   />
                 ) : (
                   <div className="text-center py-12">
-                    <h3 className="text-lg font-medium text-gray-700">
+                    <h3 className="font-display text-xl font-bold text-[#0B1F3A]">
                       Este quiz ainda não possui questões
                     </h3>
                     <p className="mt-2 text-gray-500">
@@ -263,7 +263,6 @@ const Quiz = () => {
                 quizId={id || ""}
                 question={editingQuestion}
               />
-              
               {/* Import Question Dialog - only show for PRO users */}
               {isPROUser && (
                 <ImportQuestionDialog
@@ -278,16 +277,16 @@ const Quiz = () => {
               <Dialog open={isPremiumWarningOpen} onOpenChange={setIsPremiumWarningOpen}>
                 <DialogContent className="sm:max-w-md">
                   <DialogHeader>
-                    <DialogTitle>Recurso Pro</DialogTitle>
+                    <DialogTitle className="font-display text-xl font-extrabold text-[#0B1F3A]">Recurso Premium</DialogTitle>
                     <DialogDescription>
-                      Função exclusiva para assinantes PRO. Faça upgrade para liberar esta ferramenta!
+                      Função exclusiva para assinantes Premium. Faça upgrade para liberar esta ferramenta!
                     </DialogDescription>
                   </DialogHeader>
                   <div className="flex justify-center mt-4">
                     <Button 
                       variant="default" 
                       size="sm"
-                      className="bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-500 hover:to-yellow-600 border-0"
+                      className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 border-0"
                       onClick={() => setIsPremiumWarningOpen(false)}
                     >
                       Fazer Upgrade

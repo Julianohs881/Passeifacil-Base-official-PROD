@@ -66,10 +66,25 @@ export default {
 				quiz: {
 					correct: '#c8f7d8',
 					incorrect: '#ffbcbc',
-				}
+				},
+				navy: {
+					DEFAULT: '#0B1F3A',
+					700: '#1B3A66',
+					800: '#12294D',
+					900: '#0B1F3A',
+					950: '#071528',
+				},
+				brand: {
+					50: '#F0FDF4',
+					100: '#DCFCE7',
+					500: '#22C55E',
+					600: '#16A34A',
+					700: '#15803D',
+				},
 			},
 			fontFamily: {
 				inter: ['Inter', 'sans-serif'],
+				display: ['Poppins', 'Inter', 'sans-serif'],
 				// Add more modern fonts for the Apple-inspired design
 				sf: ['SF Pro Display', 'system-ui', 'sans-serif'],
 			},
@@ -146,7 +161,10 @@ export default {
                 'slide-in-right': 'slide-in-right 0.5s ease-out',
 			},
 			boxShadow: {
-				'apple': '0 4px 20px rgba(0, 0, 0, 0.05)',
+				'apple': '0 4px 20px rgba(11, 31, 58, 0.06)',
+				'soft': '0 2px 10px rgba(11,31,58,0.06), 0 12px 32px rgba(11,31,58,0.06)',
+				'card': '0 2px 8px rgba(11,31,58,0.05), 0 16px 40px rgba(11,31,58,0.08)',
+				'pop': '0 10px 24px rgba(34,197,94,0.35)',
 			}
 		}
 	},

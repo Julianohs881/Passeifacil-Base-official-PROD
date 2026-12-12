@@ -7,7 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { User, Calendar, Clock } from "lucide-react";
+import { User, Calendar, Clock, Crown } from "lucide-react";
 import PlanBadge from "@/components/PlanBadge";
 import ProfileInterestAreas from "@/components/ProfileInterestAreas";
 import { UserPlan } from "@/types";
@@ -165,12 +165,12 @@ const UserProfile = () => {
   const userPlan: UserPlan = (userProfile?.plan as UserPlan) || "gratuito";
 
   return (
-    <div className="container max-w-2xl py-8 px-4 space-y-6">
+    <div className="container max-w-3xl py-10 sm:py-12 px-4 space-y-6">
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-2xl">Meu Perfil</CardTitle>
+              <CardTitle className="font-display text-[28px] font-extrabold text-[#0B1F3A]">Meu Perfil</CardTitle>
               <CardDescription>Gerencie suas informações de perfil</CardDescription>
             </div>
             <PlanBadge plan={userPlan} />
@@ -181,18 +181,18 @@ const UserProfile = () => {
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="flex flex-col sm:flex-row items-center gap-6">
               <div className="flex flex-col items-center">
-                <Avatar className="w-24 h-24 border-2 border-gray-200">
+                <Avatar className="h-24 w-24 border-4 border-green-100 shadow-[0_12px_28px_rgba(11,31,58,0.12)]">
                   {avatarPreview ? (
                     <AvatarImage src={avatarPreview} alt={name} />
                   ) : (
-                    <AvatarFallback className="bg-gray-100 text-gray-400">
+                    <AvatarFallback className="bg-green-100 text-green-700">
                       <User className="h-12 w-12" />
                     </AvatarFallback>
                   )}
                 </Avatar>
                 
                 <div className="flex items-center mt-2">
-                  <label htmlFor="avatar-upload" className="cursor-pointer text-violet-500 hover:text-violet-600 text-sm font-medium">
+                  <label htmlFor="avatar-upload" className="cursor-pointer rounded-full bg-green-50 px-4 py-2 text-sm font-bold text-green-700 hover:bg-green-100">
                     {avatarPreview ? "Alterar foto" : "Adicionar foto"}
                     <input 
                       type="file" 
@@ -255,7 +255,7 @@ const UserProfile = () => {
               <Button 
                 type="submit" 
                 disabled={loading}
-                className="bg-violet-500 hover:bg-violet-600"
+                className="h-12 rounded-full px-7 font-bold"
               >
                 {loading ? "Salvando..." : "Salvar alterações"}
               </Button>
@@ -264,20 +264,45 @@ const UserProfile = () => {
         </CardContent>
       </Card>
 
+      {/* Chamada para upgrade no plano gratuito */}
+      {!isPro() && (
+        <Card className="brand-hero overflow-hidden border-0 text-white">
+          <CardContent className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
+            <div className="flex items-start gap-4">
+              <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-green-500 text-white shadow-[0_10px_24px_rgba(34,197,94,0.40)]">
+                <Crown className="h-6 w-6" />
+              </span>
+              <div>
+                <h2 className="font-display text-xl font-extrabold text-white">Você está no plano Gratuito</h2>
+                <p className="mt-1 max-w-md text-sm leading-relaxed text-slate-200">
+                  No Premium você responde quizzes sem o limite de 3 questões e gera questões com IA a partir dos seus materiais.
+                </p>
+              </div>
+            </div>
+            <Button
+              onClick={() => navigate("/subscription")}
+              className="h-12 flex-shrink-0 rounded-full bg-green-500 px-7 font-bold text-white shadow-[0_12px_28px_rgba(34,197,94,0.40)] hover:bg-green-600"
+            >
+              Conhecer o Premium
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Subscription Status Card */}
       {isPro() && userProfile?.subscription_end_date && (
         <Card>
           <CardHeader>
             <div className="flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-violet-500" />
-              <CardTitle className="text-lg">Status da Assinatura</CardTitle>
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-green-100"><Calendar className="h-5 w-5 text-green-700" /></span>
+              <CardTitle className="font-display text-xl font-extrabold text-[#0B1F3A]">Status da Assinatura</CardTitle>
             </div>
           </CardHeader>
           <CardContent>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-violet-100 rounded-full">
-                  <Clock className="h-4 w-4 text-violet-600" />
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-green-100">
+                  <Clock className="h-4 w-4 text-green-700" />
                 </div>
                 <div>
                   <p className="font-medium text-gray-900">
@@ -297,7 +322,7 @@ const UserProfile = () => {
                 <div className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                   subscriptionDaysLeft !== null && subscriptionDaysLeft > 0
                     ? userProfile?.subscription_status === 'canceled' 
-                      ? 'bg-orange-100 text-orange-800'
+                      ? 'bg-amber-100 text-amber-800'
                       : subscriptionDaysLeft > 30
                       ? 'bg-green-100 text-green-800'
                       : 'bg-yellow-100 text-yellow-800'
@@ -328,7 +353,7 @@ const UserProfile = () => {
                     )}
                   </Button>
                 ) : (
-                  <div className="text-sm text-orange-600 mt-2">
+                  <div className="text-sm text-amber-700 mt-2">
                     Assinatura cancelada<br/>
                     <span className="text-xs text-gray-500">
                       Acesso mantido até {new Date(userProfile.subscription_end_date).toLocaleDateString('pt-BR')}
@@ -345,11 +370,11 @@ const UserProfile = () => {
         <DialogContent>
           <DialogTitle>Cancelar assinatura</DialogTitle>
           <DialogDescription>
-            Tem certeza que deseja cancelar sua assinatura PRO? Você será redirecionado para o Stripe onde poderá confirmar o cancelamento. Sua conta será automaticamente rebaixada para gratuita após o cancelamento.
+            Tem certeza que deseja cancelar sua assinatura Premium? Você será redirecionado para o Stripe onde poderá confirmar o cancelamento. Sua conta será automaticamente rebaixada para gratuita após o cancelamento.
           </DialogDescription>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCancelDialog(false)}>
-              Não, manter PRO
+              Não, manter Premium
             </Button>
             <Button
               variant="destructive"

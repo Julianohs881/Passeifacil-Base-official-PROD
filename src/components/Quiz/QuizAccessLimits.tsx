@@ -40,16 +40,16 @@ const QuizAccessLimits: React.FC<QuizAccessLimitsProps> = ({
   return (
     <div className="space-y-4">
       {/* Barra de Progresso */}
-      <Card className="border-orange-200 bg-orange-50">
+      <Card className="border-green-200 bg-green-50">
         <CardContent className="p-4">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-orange-600" />
-              <span className="text-sm font-medium text-orange-800">
+              <TrendingUp className="h-4 w-4 text-green-700" />
+              <span className="text-sm font-medium text-green-800">
                 Progresso do Quiz
               </span>
             </div>
-            <span className="text-xs text-orange-600">
+            <span className="text-xs text-green-700">
               {currentQuestionIndex + 1} de {totalQuestions}
             </span>
           </div>
@@ -60,7 +60,7 @@ const QuizAccessLimits: React.FC<QuizAccessLimitsProps> = ({
               className="h-2"
             />
             
-            <div className="flex justify-between text-xs text-orange-700">
+            <div className="flex justify-between text-xs text-green-700">
               <span>
                 {percentageOfTotal}% do quiz completo
               </span>
@@ -86,7 +86,7 @@ const QuizAccessLimits: React.FC<QuizAccessLimitsProps> = ({
                 </h3>
                 <p className="text-sm text-red-700 mb-3">
                   Você respondeu {accessibleCount} de {totalQuestions} questões (30%). 
-                  Desbloqueie o restante com o plano PRO!
+                  Desbloqueie o restante com o plano Premium!
                 </p>
                 <Button 
                   onClick={onUpgradeClick}
@@ -94,7 +94,7 @@ const QuizAccessLimits: React.FC<QuizAccessLimitsProps> = ({
                   className="bg-red-600 hover:bg-red-700 text-white"
                 >
                   <Crown className="h-4 w-4 mr-2" />
-                  Fazer upgrade para PRO
+                  Fazer upgrade para Premium
                 </Button>
               </div>
             </div>
@@ -125,7 +125,7 @@ const QuizAccessLimits: React.FC<QuizAccessLimitsProps> = ({
                   className="border-yellow-600 text-yellow-700 hover:bg-yellow-100"
                 >
                   <Crown className="h-4 w-4 mr-2" />
-                  Fazer upgrade para PRO
+                  Fazer upgrade para Premium
                 </Button>
               </div>
             </div>

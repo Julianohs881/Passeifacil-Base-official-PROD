@@ -66,8 +66,8 @@ const AreaOfInterestSelector: React.FC<AreaOfInterestSelectorProps> = ({
         <label className="text-sm font-medium text-gray-700">
           Área de Interesse
         </label>
-        <div className="flex items-center justify-center p-4 border rounded-lg">
-          <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-violet-500"></div>
+        <div className="flex items-center justify-center p-4 border rounded-2xl">
+          <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-green-500"></div>
         </div>
       </div>
     );
@@ -132,7 +132,7 @@ const AreaOfInterestSelector: React.FC<AreaOfInterestSelectorProps> = ({
       {selectedArea && availableSubareas.length > 0 && (
         <div className="space-y-2">
           <label className="text-sm font-medium text-gray-700 flex items-center gap-2">
-            <ChevronRight className="h-4 w-4 text-violet-600" />
+            <ChevronRight className="h-4 w-4 text-green-600" />
             Temática Específica
             <span className="text-xs font-normal text-gray-500">(opcional)</span>
           </label>
@@ -182,7 +182,7 @@ const AreaOfInterestSelector: React.FC<AreaOfInterestSelectorProps> = ({
 
       {/* Visualização da seleção completa */}
       {selectedArea && (
-        <div className="p-3 bg-violet-50 border border-violet-200 rounded-lg">
+        <div className="p-3 bg-green-50 border border-green-200 rounded-2xl">
           <div className="flex items-center gap-2 text-sm">
             <span className="text-gray-600">Classificação:</span>
             <div className="flex items-center gap-1">

@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 
 export const useStripeSubscription = () => {
   const [isLoading, setIsLoading] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
   const { toast } = useToast();
   const { updateUserProfile } = useAuth();
   
@@ -133,12 +134,12 @@ export const useStripeSubscription = () => {
     } catch (error: any) {
       console.error("Erro completo ao criar sessão de checkout:", error);
       
-      const detailedMessage = extractDetailedErrorMessage(error);
+      console.error("Detalhe técnico do erro de assinatura:", extractDetailedErrorMessage(error));
       
       toast({
         variant: "destructive",
-        title: "Erro ao iniciar processo de assinatura",
-        description: detailedMessage,
+        title: "Não foi possível iniciar a assinatura",
+        description: "Algo deu errado ao abrir o pagamento. Confira sua conexão e tente novamente em alguns instantes.",
         duration: 5000,
       });
       
@@ -153,7 +154,7 @@ export const useStripeSubscription = () => {
   };
   
   const verifySubscriptionStatus = async () => {
-    if (isLoading) {
+    if (isVerifying) {
       console.log("Já existe uma verificação em andamento, ignorando chamada");
       return { 
         success: false, 
@@ -167,7 +168,7 @@ export const useStripeSubscription = () => {
       return verificationCache.get();
     }
     
-    setIsLoading(true);
+    setIsVerifying(true);
     
     try {
       console.log("Verificando status de assinatura");
@@ -205,24 +206,17 @@ export const useStripeSubscription = () => {
     } catch (error: any) {
       console.error("Erro completo ao verificar status da assinatura:", error);
       
-      const detailedMessage = extractDetailedErrorMessage(error);
-      
-      toast({
-        variant: "destructive",
-        title: "Erro ao verificar assinatura",
-        description: detailedMessage,
-        duration: 5000,
-      });
+      console.error("Detalhe técnico do erro de verificação:", extractDetailedErrorMessage(error));
       
       const errorResult = { 
         success: false, 
-        error: { message: detailedMessage },
+        error: { message: "Não conseguimos confirmar sua assinatura agora. Você pode continuar usando o plano gratuito ou tentar verificar novamente." },
         has_access: false
       };
       
       return errorResult;
     } finally {
-      setIsLoading(false);
+      setIsVerifying(false);
     }
   };
   
@@ -313,6 +307,7 @@ export const useStripeSubscription = () => {
   
   return {
     isLoading,
+    isVerifying,
     createCheckoutSession,
     verifySubscriptionStatus,
     cancelSubscription,

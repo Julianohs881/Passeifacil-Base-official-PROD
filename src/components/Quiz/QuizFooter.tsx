@@ -31,7 +31,7 @@ const QuizFooter: React.FC<QuizFooterProps> = ({
   const isMobile = useMediaQuery("(max-width: 640px)");
 
   return (
-    <div className="flex flex-col sm:flex-row justify-between items-center px-4 sm:px-6 py-4 bg-white border-t gap-4">
+    <div className="flex flex-col sm:flex-row justify-between items-center px-4 sm:px-6 py-4 bg-white/90 backdrop-blur-md border-t border-slate-200/70 gap-4">
       <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-center sm:justify-start">
         {/* Import Question Button - only show for PRO users */}
         {onImportQuestion && isPROUser && (
@@ -39,7 +39,7 @@ const QuizFooter: React.FC<QuizFooterProps> = ({
             onClick={onImportQuestion}
             size="sm"
             variant="ghost"
-            className="text-blue-600 hover:bg-blue-50 border-0"
+            className="rounded-full font-bold text-green-700 hover:bg-green-50"
           >
             <FileCode2 className="mr-2 h-4 w-4" />
             Importar Questão

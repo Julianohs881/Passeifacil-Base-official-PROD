@@ -244,7 +244,7 @@ const AddQuizModal: React.FC<AddQuizModalProps> = ({
             </Button>
             <Button
               type="submit"
-              className="bg-violet-500 hover:bg-violet-600"
+              className="bg-green-500 hover:bg-green-600"
               disabled={isSubmitting}
             >
               {isSubmitting

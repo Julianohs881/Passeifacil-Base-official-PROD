@@ -153,7 +153,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
       
       if (session) {
-        setUser(session.user);
+        setUser(prevUser => prevUser?.id === session.user.id ? prevUser : session.user);
         if (event === 'SIGNED_IN' || (event === 'TOKEN_REFRESHED' && !userProfile)) {
           loadUserProfile(session.user.id, session.user.email);
         }
@@ -266,7 +266,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
   
   // Update AI questions count after creating a new AI question
-  const updateAIQuestionsCreated = async () => {
+  const updateAIQuestionsCreated = async (incrementBy: number = 1) => {
     if (!user) return;
     
     try {
@@ -275,11 +275,25 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const { error } = await supabase
         .from('profiles')
         .update({
-          ai_questions_created: currentCount + 1
+          ai_questions_created: currentCount + incrementBy
         })
         .eq('id', user.id);
         
       if (error) throw error;
+
+      if (userProfile) {
+        const updatedProfile = {
+          ...userProfile,
+          ai_questions_created: currentCount + incrementBy
+        };
+
+        profileCache.current[user.id] = {
+          profile: updatedProfile,
+          timestamp: Date.now()
+        };
+
+        setUserProfile(updatedProfile);
+      }
       
       await updateUserProfile();
       

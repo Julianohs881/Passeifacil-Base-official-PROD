@@ -40,7 +40,7 @@ const ChoosePaymentModal: React.FC<ChoosePaymentModalProps> = ({ open, onOpenCha
         <DialogContent>
           <DialogTitle>Escolha a forma de pagamento</DialogTitle>
           <DialogDescription>
-            Selecione como deseja pagar sua assinatura PRO:
+            Selecione como deseja pagar sua assinatura Premium:
           </DialogDescription>
           <div className="flex flex-col gap-4 mt-4">
             <Button 
@@ -53,7 +53,7 @@ const ChoosePaymentModal: React.FC<ChoosePaymentModalProps> = ({ open, onOpenCha
             </Button>
             <Button 
               onClick={handleCard} 
-              className="w-full bg-violet-500 hover:bg-violet-600" 
+              className="h-12 w-full rounded-full bg-green-600 font-bold text-white hover:bg-green-700" 
               disabled={isLoading}
             >
               {isLoading ? 'Processando...' : 'Pagar com Cartão de Crédito'}
