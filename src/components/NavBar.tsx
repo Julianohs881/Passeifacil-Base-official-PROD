@@ -14,7 +14,7 @@ const NavBar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
-  const [logoSize, setLogoSize] = useState(54); // Default size value
+  const [logoSize, setLogoSize] = useState(124); // Altura da imagem; a logo visível ocupa cerca de 26% dela
   const [showLogoEditor, setShowLogoEditor] = useState(false);
   const { toast } = useToast();
 
@@ -47,7 +47,7 @@ const NavBar = () => {
   useEffect(() => {
     const savedSize = localStorage.getItem("logo-size");
     if (savedSize) {
-      setLogoSize(Math.min(60, Math.max(48, parseInt(savedSize) || 54)));
+      setLogoSize(Math.min(140, Math.max(104, parseInt(savedSize) || 124)));
     }
   }, []);
 
@@ -104,11 +104,11 @@ const NavBar = () => {
     <nav className="fixed left-0 top-0 z-50 w-full border-b border-slate-200/70 bg-white/90 shadow-[0_2px_16px_rgba(11,31,58,0.06)] backdrop-blur-md">
       <div className="container mx-auto flex h-[72px] max-w-[1280px] items-center justify-between px-4">
         <div className="flex items-center">
-          <Link to="/" className="flex items-center">
+          <Link to="/" aria-label="Passei Fácil - início" className="flex h-[72px] w-[118px] shrink-0 items-center justify-center overflow-hidden sm:w-[132px]">
             <img 
               src="/lovable-uploads/61906f4a-5d23-4a09-909e-921d27ec387b.png" 
               alt="Passei Fácil" 
-              style={{ height: logoSize }} className="h-[54px] max-h-[60px] w-auto object-contain sm:h-[56px]" 
+              style={{ height: logoSize }} className="w-auto max-w-none shrink-0 object-contain" 
             />
           </Link>
           
@@ -125,7 +125,7 @@ const NavBar = () => {
                       <span>Menor</span>
                       <span>Maior</span>
                     </div>
-                    <Slider defaultValue={[logoSize]} max={60} min={48} step={1} onValueChange={handleLogoSizeChange} />
+                    <Slider defaultValue={[logoSize]} max={140} min={104} step={1} onValueChange={handleLogoSizeChange} />
                   </div>
                   <div className="flex justify-end">
                     <Button onClick={saveLogoSize} size="sm">
