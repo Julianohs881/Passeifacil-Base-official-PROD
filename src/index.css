@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700;800&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -39,7 +37,7 @@
 
 @layer base {
   html, body {
-    @apply overflow-x-hidden;
+    overflow-x: clip;
     max-width: 100vw;
     scroll-padding-top: 84px;
   }
@@ -70,7 +68,7 @@
     @apply bg-green-500 text-white px-8 py-4 rounded-full hover:bg-green-600 transition-all shadow-[0_10px_24px_rgba(34,197,94,0.35)] text-xl font-bold inline-block;
   }
   .glassmorphism {
-    @apply bg-white/85 backdrop-blur-md border border-white/40 rounded-3xl shadow-[0_12px_32px_rgba(11,31,58,0.10)];
+    @apply bg-white/95 border border-white/40 rounded-3xl shadow-[0_12px_32px_rgba(11,31,58,0.10)];
   }
   .container {
     @apply max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8;

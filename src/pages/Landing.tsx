@@ -30,7 +30,7 @@ const Landing = () => {
           observer.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.05, rootMargin: "0px 0px 80px 0px" });
+    }, { threshold: 0.05, rootMargin: "0px 0px 240px 0px" });
     
     fadeInElements.forEach(element => {
       observer.observe(element);
@@ -77,7 +77,7 @@ const Landing = () => {
               </p>
               
               {/* Pricing display */}
-              <div className="mb-8 inline-flex flex-wrap items-center gap-x-8 gap-y-4 rounded-3xl bg-white/10 px-7 py-6 ring-1 ring-white/15 backdrop-blur-sm">
+              <div className="mb-8 inline-flex flex-wrap items-center gap-x-8 gap-y-4 rounded-3xl bg-white/[0.12] px-7 py-6 ring-1 ring-white/15">
                 <p className="text-green-300 mb-1 text-sm font-bold uppercase tracking-wide">Premium mensal</p>
                 <div className="flex items-baseline gap-4">
                   <span className="font-display text-4xl md:text-5xl font-extrabold text-white">{PRICING_CONFIG.monthlyPriceDisplay}</span>
@@ -127,7 +127,9 @@ const Landing = () => {
               {/* Only show the illustration if we're not in mobile, or if in mobile, push it down */}
               <div className={`relative ${isMobile ? 'mt-8 order-3' : ''}`}>
                 <img 
-                  src="/lovable-uploads/d0b7d885-b5b8-4bab-81b6-9afe1e2720a7.png" 
+                  src="/lovable-uploads/d0b7d885-b5b8-4bab-81b6-9afe1e2720a7.png"
+                  loading="lazy"
+                  decoding="async" 
                   alt="Estudantes interagindo com quizzes" 
                   className="w-full max-w-2xl rounded-[2rem] bg-white p-3 shadow-[0_24px_64px_rgba(0,0,0,0.35)] md:max-w-[660px] lg:max-w-[760px]"
                 />
@@ -146,7 +148,7 @@ const Landing = () => {
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {/* Step 1 */}
-            <div className="bg-white rounded-3xl border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.06),0_12px_32px_rgba(11,31,58,0.05)] p-8 flex flex-col items-center text-center transition-all hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]">
+            <div className="bg-white rounded-3xl border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.06),0_12px_32px_rgba(11,31,58,0.05)] p-8 flex flex-col items-center text-center transition-transform duration-200 hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]">
               <div className="bg-green-100 text-green-600 p-4 rounded-full mb-6">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-10 h-10">
                   <path d="M14 3v4a1 1 0 0 0 1 1h4"></path>
@@ -162,7 +164,7 @@ const Landing = () => {
             </div>
             
             {/* Step 2 */}
-            <div className="bg-white rounded-3xl border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.06),0_12px_32px_rgba(11,31,58,0.05)] p-8 flex flex-col items-center text-center transition-all hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]">
+            <div className="bg-white rounded-3xl border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.06),0_12px_32px_rgba(11,31,58,0.05)] p-8 flex flex-col items-center text-center transition-transform duration-200 hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]">
               <div className="bg-sky-100 text-sky-600 p-4 rounded-full mb-6">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-10 h-10">
                   <path d="M12 2v8l4 4"></path>
@@ -176,7 +178,7 @@ const Landing = () => {
             </div>
             
             {/* Step 3 */}
-            <div className="bg-white rounded-3xl border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.06),0_12px_32px_rgba(11,31,58,0.05)] p-8 flex flex-col items-center text-center transition-all hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]">
+            <div className="bg-white rounded-3xl border border-slate-200/70 shadow-[0_2px_10px_rgba(11,31,58,0.06),0_12px_32px_rgba(11,31,58,0.05)] p-8 flex flex-col items-center text-center transition-transform duration-200 hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]">
               <div className="bg-amber-100 text-amber-600 p-4 rounded-full mb-6">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-10 h-10">
                   <path d="M16 21v-2a4 4 0 0 0 -4 -4h-4a4 4 0 0 0 -4 4v2"></path>
@@ -203,7 +205,7 @@ const Landing = () => {
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {/* Testimonial 1 */}
-            <div className="bg-[#F6F8FB] border border-slate-200/70 rounded-3xl p-8 transition-all hover:-translate-y-1 hover:bg-white hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]">
+            <div className="bg-[#F6F8FB] border border-slate-200/70 rounded-3xl p-8 transition-transform duration-200 hover:-translate-y-1 hover:bg-white hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]">
               <p className="text-slate-600 mb-6 leading-relaxed">
                 "O Passei Fácil revolucionou minha forma de estudar para a OAB. Aumentei meu desempenho nos simulados em 30%!"
               </p>
@@ -222,7 +224,7 @@ const Landing = () => {
             </div>
             
             {/* Testimonial 2 */}
-            <div className="bg-[#F6F8FB] border border-slate-200/70 rounded-3xl p-8 transition-all hover:-translate-y-1 hover:bg-white hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]">
+            <div className="bg-[#F6F8FB] border border-slate-200/70 rounded-3xl p-8 transition-transform duration-200 hover:-translate-y-1 hover:bg-white hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]">
               <p className="text-slate-600 mb-6 leading-relaxed">
                 "Gerar questões automaticamente a partir dos meus resumos economizou horas de estudo. A ferramenta é incrível!"
               </p>
@@ -241,7 +243,7 @@ const Landing = () => {
             </div>
             
             {/* Testimonial 3 */}
-            <div className="bg-[#F6F8FB] border border-slate-200/70 rounded-3xl p-8 transition-all hover:-translate-y-1 hover:bg-white hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]">
+            <div className="bg-[#F6F8FB] border border-slate-200/70 rounded-3xl p-8 transition-transform duration-200 hover:-translate-y-1 hover:bg-white hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]">
               <p className="text-slate-600 mb-6 leading-relaxed">
                 "Uso o Passei Fácil para preparar atividades para meus alunos. Os resultados são excelentes!"
               </p>
@@ -397,7 +399,9 @@ const Landing = () => {
           opacity: 0.01;
           transform: translateY(8px);
           transition: opacity 0.35s ease-out, transform 0.35s ease-out;
-          will-change: opacity, transform;
+        }
+        @media (hover: none) {
+          .fade-in-element { transform: none; transition: opacity 0.25s ease-out; }
         }
         @media (prefers-reduced-motion: reduce) {
           .fade-in-element { opacity: 1; transform: none; transition: none; }
