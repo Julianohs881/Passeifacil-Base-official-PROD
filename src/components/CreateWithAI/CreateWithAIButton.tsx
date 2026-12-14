@@ -7,6 +7,7 @@ import AIQuestionModal, { type AIContentType, type AIGenerateOptions, type AIQue
 import { useAuth } from "@/context/AuthContext";
 import { useState } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { getMonthlyAIUsage } from "@/lib/aiUsage";
 
 interface CreateWithAIButtonProps {
   quizId: string;
@@ -16,12 +17,13 @@ interface CreateWithAIButtonProps {
 const CreateWithAIButton: React.FC<CreateWithAIButtonProps> = ({ quizId, onSuccess }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const { isLoading, processingStep, createQuestionWithAI } = useAIQuestion({ quizId, onSuccess });
-  const { userProfile, hasReachedAILimit } = useAuth();
+  const { userProfile, hasReachedAILimit, isAdmin } = useAuth();
 
   // Calculate AI usage metrics
-  const aiQuestionsCreated = userProfile?.ai_questions_created || 0;
-  const aiQuestionsLimit = 50;
-  const aiQuestionsRemaining = Math.max(0, aiQuestionsLimit - aiQuestionsCreated);
+  const aiUsage = getMonthlyAIUsage(userProfile);
+  const aiQuestionsCreated = aiUsage.used;
+  const aiQuestionsLimit = aiUsage.limit;
+  const aiQuestionsRemaining = aiUsage.remaining;
   const limitReached = hasReachedAILimit();
 
   const handleGenerate = async (
@@ -68,15 +70,23 @@ const CreateWithAIButton: React.FC<CreateWithAIButtonProps> = ({ quizId, onSucce
           </TooltipTrigger>
           <TooltipContent className="z-40 p-4 max-w-xs bg-white">
             <div className="space-y-2">
-              <p className="font-medium">Uso de IA este mês</p>
-              <p className="text-sm text-gray-600">
-                Você já criou {aiQuestionsCreated} de {aiQuestionsLimit} questões com IA.
-              </p>
-              <p className="text-sm text-gray-600">
-                {limitReached 
-                  ? "Você atingiu o limite mensal de questões geradas com IA." 
-                  : `Restam ${aiQuestionsRemaining} questões para criar este mês.`}
-              </p>
+              <p className="font-medium">Uso de IA</p>
+              {isAdmin ? (
+                <p className="text-sm text-gray-600">
+                  Administrador: criação com IA ilimitada, sem limite mensal.
+                </p>
+              ) : (
+                <>
+                  <p className="text-sm text-gray-600">
+                    Você já criou {aiQuestionsCreated} de {aiQuestionsLimit} questões com IA neste mês.
+                  </p>
+                  <p className="text-sm text-gray-600">
+                    {limitReached
+                      ? `Você atingiu o limite deste mês. Renova em ${aiUsage.renewsAtLabel}.`
+                      : `Restam ${aiQuestionsRemaining} de ${aiQuestionsLimit} neste mês, renova em ${aiUsage.renewsAtLabel}.`}
+                  </p>
+                </>
+              )}
             </div>
           </TooltipContent>
         </Tooltip>

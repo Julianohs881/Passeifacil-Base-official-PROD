@@ -4,6 +4,7 @@ import { Lock } from "lucide-react";
 import { Button } from "./ui/button";
 import { useAuth } from "@/context/AuthContext";
 import { useNavigate } from "react-router-dom";
+import { getMonthlyAIUsage } from "@/lib/aiUsage";
 
 interface PremiumFeatureGateProps {
   feature: 'ai' | 'share' | 'import' | 'explore';
@@ -34,9 +35,9 @@ const PremiumFeatureGate: React.FC<PremiumFeatureGateProps> = ({
   }
   
   // Calculate AI usage metrics for Pro users
-  const aiQuestionsCreated = userProfile?.ai_questions_created || 0;
-  const aiQuestionsLimit = 50;
-  const aiQuestionsRemaining = Math.max(0, aiQuestionsLimit - aiQuestionsCreated);
+  const aiUsage = getMonthlyAIUsage(userProfile);
+  const aiQuestionsCreated = aiUsage.used;
+  const aiQuestionsLimit = aiUsage.limit;
   
   // Debug log to inspect state
   console.log("PremiumFeatureGate checking feature access:", {
@@ -64,7 +65,7 @@ const PremiumFeatureGate: React.FC<PremiumFeatureGateProps> = ({
 
   // Otherwise, show the disabled version with upgrade message (for cases where we explicitly want to show it)
   const message = feature === 'ai' && isPro()
-    ? `Você atingiu o limite de ${aiQuestionsLimit} questões criadas com IA neste mês.`
+    ? `Você atingiu o limite de ${aiQuestionsLimit} questões com IA neste mês. Renova em ${aiUsage.renewsAtLabel}.`
     : `Recurso exclusivo para assinantes.`;
 
   const handleUpgradeClick = () => {
@@ -92,7 +93,7 @@ const PremiumFeatureGate: React.FC<PremiumFeatureGateProps> = ({
           className="bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-500 hover:to-yellow-600"
           onClick={handleUpgradeClick}
         >
-          {feature === 'ai' && isPro() ? "Aguarde o próximo mês" : "Fazer Upgrade"}
+          {feature === 'ai' && isPro() ? `Renova em ${aiUsage.renewsAtLabel}` : "Fazer Upgrade"}
         </Button>
       </div>
     </div>

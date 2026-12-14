@@ -8,6 +8,8 @@ import Register from "./pages/Register";
 import Quiz from "./pages/Quiz";
 import Explore from "./pages/Explore";
 import QuestionDetail from "./pages/QuestionDetail";
+import CommunityAdmin from "./pages/CommunityAdmin";
+import AdminImport from "./pages/AdminImport";
 import NotFound from "./pages/NotFound";
 import UserProfile from "./pages/UserProfile";
 import Subscription from "./pages/Subscription"; 
@@ -39,7 +41,7 @@ const AuthRedirect = ({ children }: { children: React.ReactNode }) => {
 
 // Verifica assinatura ao carregar o app - OTIMIZADO - só roda em páginas protegidas
 const SubscriptionVerifier = () => {
-  const { user, updateUserProfile, userProfile } = useAuth();
+  const { user, updateUserProfile, userProfile, isAdmin, hasPointsAccess } = useAuth();
   const { verifySubscriptionStatus } = useStripeSubscription();
   const navigate = useNavigate();
   const location = useLocation();
@@ -47,11 +49,19 @@ const SubscriptionVerifier = () => {
   useEffect(() => {
     // Não executa em páginas de auth ou públicas
     const authPages = ['/login', '/register', '/', '/subscription', '/success', '/cancel', '/sobre', '/contato', '/termos', '/privacidade'];
-    if (authPages.includes(location.pathname)) {
+    // Comunidade é leitura pública: visitante e aluno gratuito leem as
+    // perguntas sem serem empurrados para a assinatura.
+    if (authPages.includes(location.pathname) || location.pathname.startsWith('/explore')) {
       return;
     }
 
     const checkSubscription = async () => {
+      // Administrador tem acesso total sem assinatura: nunca é empurrado
+      // para a página de assinatura, mesmo sem has_access no perfil.
+      if (isAdmin) return;
+      // Premium temporário por pontos da Comunidade também não é
+      // empurrado para a assinatura enquanto o prazo valer.
+      if (hasPointsAccess) return;
       if (user) {
         try {
           // Só redireciona se já sabemos que não tem acesso
@@ -94,7 +104,36 @@ const SubscriptionVerifier = () => {
     
     // Só executa uma vez quando o usuário muda, não toda vez que userProfile muda
     checkSubscription();
-  }, [user?.id, location.pathname, navigate, updateUserProfile, verifySubscriptionStatus]); // Removido userProfile das dependências
+  }, [user?.id, isAdmin, hasPointsAccess, location.pathname, navigate, updateUserProfile, verifySubscriptionStatus]); // Removido userProfile das dependências
+
+  return null;
+};
+
+// Depois do login ou do cadastro, volta para a pergunta que a pessoa estava
+// lendo quando tentou participar (chave gravada pelo convite de login).
+const ReturnAfterLogin = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    if (!user) return;
+    let target: string | null = null;
+    try {
+      target = sessionStorage.getItem("pf_retorno_apos_login");
+    } catch {
+      target = null;
+    }
+    if (!target || !target.startsWith("/explore")) return;
+    if (["/quizzes", "/login", "/register", "/auth/callback"].includes(location.pathname)) {
+      try {
+        sessionStorage.removeItem("pf_retorno_apos_login");
+      } catch {
+        // segue sem limpar
+      }
+      navigate(target, { replace: true });
+    }
+  }, [user, location.pathname, navigate]);
 
   return null;
 };
@@ -104,6 +143,7 @@ function AppContent() {
     <div className="min-h-screen bg-[#F6F8FB]">
       <NavBar />
       <SubscriptionVerifier />
+      <ReturnAfterLogin />
       <main className="pt-[72px]">
         <Routes>
           {/* Rotas públicas */}
@@ -178,21 +218,33 @@ function AppContent() {
               </ProtectedRoute>
             }
           />
-          <Route 
-            path="/explore" 
+          {/* Comunidade: leitura pública das perguntas e respostas.
+              Provas e Atividades pedem login dentro da própria página. */}
+          <Route
+            path="/explore"
+            element={<Explore />}
+          />
+          <Route
+            path="/admin/comunidade"
             element={
               <ProtectedRoute>
-                <Explore />
+                <CommunityAdmin />
+              </ProtectedRoute>
+            }
+          />
+          {/* Importação de questões em lote: só administrador, a própria
+              página barra quem não é admin. */}
+          <Route
+            path="/admin/importar"
+            element={
+              <ProtectedRoute>
+                <AdminImport />
               </ProtectedRoute>
             }
           />
           <Route
             path="/explore/pergunta/:id"
-            element={
-              <ProtectedRoute>
-                <QuestionDetail />
-              </ProtectedRoute>
-            }
+            element={<QuestionDetail />}
           />
           {/* 404 */}
           <Route path="*" element={<NotFound />} />

@@ -2,6 +2,7 @@
 import React from "react";
 import { useAuth } from "@/context/AuthContext";
 import { Progress } from "@/components/ui/progress";
+import { getMonthlyAIUsage } from "@/lib/aiUsage";
 
 interface AIUsageDisplayProps {
   variant?: "compact" | "detailed";
@@ -12,16 +13,17 @@ const AIUsageDisplay: React.FC<AIUsageDisplayProps> = ({
   variant = "detailed",
   className = "" 
 }) => {
-  const { userProfile, isPro } = useAuth();
+  const { userProfile, isPro, isAdmin } = useAuth();
   
   // If user is not Pro, don't show anything
   if (!isPro()) return null;
   
   // Calculate usage stats
-  const aiQuestionsCreated = userProfile?.ai_questions_created || 0;
-  const aiQuestionsLimit = 50;
-  const aiQuestionsRemaining = Math.max(0, aiQuestionsLimit - aiQuestionsCreated);
-  const percentUsed = Math.min(100, (aiQuestionsCreated / aiQuestionsLimit) * 100);
+  const aiUsage = getMonthlyAIUsage(userProfile);
+  const aiQuestionsCreated = aiUsage.used;
+  const aiQuestionsLimit = aiUsage.limit;
+  const aiQuestionsRemaining = aiUsage.remaining;
+  const percentUsed = aiUsage.percentUsed;
   
   // Determine color based on usage percentage
   const getProgressColor = () => {
@@ -30,11 +32,20 @@ const AIUsageDisplay: React.FC<AIUsageDisplayProps> = ({
     return "bg-green-500";
   };
 
+  // Administrador: IA ilimitada, sem contador nem barra de limite.
+  if (isAdmin) {
+    return (
+      <div className={`text-sm font-semibold text-green-700 ${className}`}>
+        Questões com IA: ilimitado
+      </div>
+    );
+  }
+
   if (variant === "compact") {
     return (
       <div className={`text-xs text-gray-600 ${className}`}>
         <div className="flex justify-between mb-1">
-          <span>Questões IA: {aiQuestionsCreated}/{aiQuestionsLimit}</span>
+          <span>Questões IA neste mês: {aiQuestionsCreated}/{aiQuestionsLimit}, renova em {aiUsage.renewsAtLabel}</span>
         </div>
         <Progress value={percentUsed} className="h-1.5 w-full" indicatorClassName={getProgressColor()} />
       </div>
@@ -52,8 +63,8 @@ const AIUsageDisplay: React.FC<AIUsageDisplayProps> = ({
       
       <p className="text-sm text-gray-600">
         {aiQuestionsRemaining > 0 
-          ? `Restam ${aiQuestionsRemaining} questões para criar este mês.`
-          : "Você atingiu o limite mensal de questões geradas com IA."
+          ? `Restam ${aiQuestionsRemaining} de ${aiQuestionsLimit} neste mês, renova em ${aiUsage.renewsAtLabel}.`
+          : `Você atingiu o limite deste mês. Renova em ${aiUsage.renewsAtLabel}.`
         }
       </p>
     </div>

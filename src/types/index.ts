@@ -76,6 +76,8 @@ export interface UserProfile {
   name?: string;
   avatar_url?: string;
   ai_questions_created?: number;
+  ai_questions_month?: string | null;
+  ai_month_column_missing?: boolean;
   interest_areas?: string[];
   interest_subareas?: string[];
   created_at?: string;
@@ -106,6 +108,7 @@ export interface AuthContextType {
     limit: number;
     remaining: number;
     percentUsed: number;
+    renewsAtLabel?: string;
   };
   resetAIQuestionsCount?: () => Promise<void>;
 }

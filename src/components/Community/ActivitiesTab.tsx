@@ -28,14 +28,22 @@ import {
   FileText,
   Image as ImageIcon,
   Lock,
+  Pencil,
   Search,
+  ShieldCheck,
+  Trash2,
   Upload,
 } from "lucide-react";
 import {
   Activity,
+  Specialist,
   activityFileUrl,
+  canModerateSubject,
   fetchActivities,
+  fetchSpecialists,
   formatDate,
+  moderateDeleteActivity,
+  moderateUpdateActivity,
   uploadActivity,
 } from "./communityApi";
 
@@ -45,12 +53,23 @@ const chipTrigger =
 const MAX_FILE_MB = 10;
 
 const ActivitiesTab = () => {
-  const { user, isPro } = useAuth();
+  const { user, isPro, isAdmin } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
   const premium = isPro();
 
   const [activities, setActivities] = useState<Activity[]>([]);
+  const [specialists, setSpecialists] = useState<Specialist[]>([]);
+  const [editTarget, setEditTarget] = useState<Activity | null>(null);
+  const [editForm, setEditForm] = useState({
+    title: "",
+    description: "",
+    subject: "",
+    course: "",
+    courseYear: "",
+  });
+  const [deleteTarget, setDeleteTarget] = useState<Activity | null>(null);
+  const [moderating, setModerating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const [search, setSearch] = useState("");
@@ -69,6 +88,7 @@ const ActivitiesTab = () => {
 
   const load = async () => {
     setLoading(true);
+    fetchSpecialists().then(setSpecialists);
     const data = await fetchActivities();
     if (data === null) {
       setUnavailable(true);
@@ -157,6 +177,40 @@ const ActivitiesTab = () => {
     setFile(null);
     setForm({ title: "", description: "", subject: "", course: "", courseYear: "" });
     toast({ title: "Material enviado", description: "Obrigado por compartilhar com a comunidade." });
+    load();
+  };
+
+  const moderationError = () =>
+    toast({
+      title: "Não foi possível concluir",
+      description:
+        "Confira se você é especialista desta matéria e se a atualização da Comunidade já foi aplicada.",
+      variant: "destructive",
+    });
+
+  const handleEdit = async () => {
+    if (!editTarget) return;
+    if (editForm.title.trim().length < 3 || !editForm.subject.trim()) {
+      toast({ title: "Complete título e matéria", variant: "destructive" });
+      return;
+    }
+    setModerating(true);
+    const ok = await moderateUpdateActivity({ activityId: editTarget.id, ...editForm });
+    setModerating(false);
+    if (!ok) return moderationError();
+    setEditTarget(null);
+    toast({ title: "Material atualizado" });
+    load();
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setModerating(true);
+    const ok = await moderateDeleteActivity(deleteTarget.id);
+    setModerating(false);
+    if (!ok) return moderationError();
+    setDeleteTarget(null);
+    toast({ title: "Material excluído" });
     load();
   };
 
@@ -306,6 +360,37 @@ const ActivitiesTab = () => {
                     por <span className="font-semibold text-slate-600">{a.authorName}</span> ·{" "}
                     {formatDate(a.created_at)}
                   </p>
+                  {(a.user_id === user?.id ||
+                    canModerateSubject(specialists, user?.id, user?.email, a.subject, isAdmin)) && (
+                    <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                      <button
+                        onClick={() => {
+                          setEditTarget(a);
+                          setEditForm({
+                            title: a.title,
+                            description: a.description || "",
+                            subject: a.subject || "",
+                            course: a.course || "",
+                            courseYear: a.course_year || "",
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-green-50 hover:text-green-700"
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> Editar
+                      </button>
+                      <button
+                        onClick={() => setDeleteTarget(a)}
+                        className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Excluir
+                      </button>
+                      {a.user_id !== user?.id && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-800 ring-1 ring-amber-300">
+                          <ShieldCheck className="h-3 w-3" /> Especialista
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <Button
                     onClick={() => handleOpen(a)}
                     className={`mt-4 w-full rounded-full font-bold ${
@@ -330,6 +415,105 @@ const ActivitiesTab = () => {
           })}
         </div>
       )}
+
+      <Dialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
+        <DialogContent className="rounded-3xl sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-extrabold text-[#0B1F3A]">
+              Editar material
+            </DialogTitle>
+            <DialogDescription>
+              {editTarget && user && editTarget.user_id !== user.id
+                ? "Você está editando como especialista desta matéria. A ação fica registrada para a administração. O arquivo não muda."
+                : "Ajuste os dados do material. O arquivo não muda."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-sm font-bold text-[#0B1F3A]">Título</label>
+              <Input
+                value={editForm.title}
+                onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                className="rounded-2xl"
+                maxLength={200}
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-sm font-bold text-[#0B1F3A]">Matéria</label>
+                <Input
+                  value={editForm.subject}
+                  onChange={(e) => setEditForm({ ...editForm, subject: e.target.value })}
+                  className="rounded-2xl"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-bold text-[#0B1F3A]">Curso</label>
+                <Input
+                  value={editForm.course}
+                  onChange={(e) => setEditForm({ ...editForm, course: e.target.value })}
+                  className="rounded-2xl"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-bold text-[#0B1F3A]">Ano ou período</label>
+              <Input
+                value={editForm.courseYear}
+                onChange={(e) => setEditForm({ ...editForm, courseYear: e.target.value })}
+                className="rounded-2xl"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-bold text-[#0B1F3A]">Descrição</label>
+              <Textarea
+                value={editForm.description}
+                onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                className="min-h-[80px] rounded-2xl"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" className="rounded-full" onClick={() => setEditTarget(null)}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleEdit}
+              disabled={moderating}
+              className="rounded-full bg-green-600 font-bold text-white hover:bg-green-700"
+            >
+              {moderating ? "Salvando..." : "Salvar alterações"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <DialogContent className="rounded-3xl sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl font-extrabold text-[#0B1F3A]">
+              Excluir este material?
+            </DialogTitle>
+            <DialogDescription>
+              {deleteTarget && user && deleteTarget.user_id !== user.id
+                ? "Ação de especialista: o material e o arquivo serão apagados. A exclusão fica registrada para a administração e não dá para desfazer."
+                : "O material e o arquivo serão apagados. Não dá para desfazer."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" className="rounded-full" onClick={() => setDeleteTarget(null)}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleDelete}
+              disabled={moderating}
+              className="rounded-full bg-rose-600 font-bold text-white hover:bg-rose-700"
+            >
+              {moderating ? "Excluindo..." : "Excluir material"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
         <DialogContent className="rounded-3xl sm:max-w-lg">

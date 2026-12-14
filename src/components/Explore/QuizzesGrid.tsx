@@ -1,14 +1,17 @@
 import { SearchX } from "lucide-react";
 import QuizExploreCard from "./QuizExploreCard";
 import { ExtendedQuiz } from "./types";
+import { Specialist } from "@/components/Community/communityApi";
 
 interface QuizzesGridProps {
   quizzes: ExtendedQuiz[];
   loading: boolean;
   onQuizClick: (quizId: string) => void;
+  specialists?: Specialist[];
+  onModerated?: () => void;
 }
 
-const QuizzesGrid = ({ quizzes, loading, onQuizClick }: QuizzesGridProps) => {
+const QuizzesGrid = ({ quizzes, loading, onQuizClick, specialists = [], onModerated }: QuizzesGridProps) => {
   if (loading) {
     return (
       <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label="Carregando quizzes">
@@ -44,7 +47,7 @@ const QuizzesGrid = ({ quizzes, loading, onQuizClick }: QuizzesGridProps) => {
   return (
     <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {quizzes.map((quiz) => (
-        <QuizExploreCard key={quiz.id} quiz={quiz} onQuizClick={onQuizClick} />
+        <QuizExploreCard key={quiz.id} quiz={quiz} onQuizClick={onQuizClick} specialists={specialists} onModerated={onModerated} />
       ))}
     </div>
   );

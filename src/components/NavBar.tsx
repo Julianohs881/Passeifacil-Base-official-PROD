@@ -3,14 +3,15 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Menu, Plus } from "lucide-react";
+import { Menu, Plus, ShieldCheck, Star } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
+import { isCommunityAdmin } from "@/components/Community/communityApi";
 
 const NavBar = () => {
-  const { user, signOut, userProfile, isPro } = useAuth();
+  const { user, signOut, userProfile, isPro, isAdmin, communityPoints } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
@@ -140,6 +141,16 @@ const NavBar = () => {
 
         {/* Mobile menu */}
         <div className="flex items-center gap-2 md:hidden">
+          {user && communityPoints && (
+            <Link
+              to="/explore?aba=perguntas"
+              aria-label={`Meus pontos da Comunidade: ${communityPoints.balance} de ${communityPoints.redeemCost}`}
+              className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1.5 text-[13px] font-extrabold text-[#0B1F3A] ring-1 ring-amber-200"
+            >
+              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+              {communityPoints.balance}/{communityPoints.redeemCost}
+            </Link>
+          )}
           {user && (
             <Link
               to="/explore?aba=perguntas&perguntar=1"
@@ -193,13 +204,39 @@ const NavBar = () => {
                     >
                       Perfil
                     </Link>
-                    <Link 
-                      to="/subscription" 
-                      className={mobileLinkClass("/subscription")}
-                      onClick={() => setOpen(false)}
-                    >
-                      Assinatura
-                    </Link>
+                    {!isAdmin && (
+                      <Link
+                        to="/subscription"
+                        className={mobileLinkClass("/subscription")}
+                        onClick={() => setOpen(false)}
+                      >
+                        Assinatura
+                      </Link>
+                    )}
+                    {isAdmin && (
+                      <span className="flex items-center gap-1.5 px-3 py-2 text-sm font-extrabold text-[#0B1F3A]">
+                        <ShieldCheck className="h-4 w-4 text-green-600" />
+                        Administrador
+                      </span>
+                    )}
+                    {isCommunityAdmin(user?.email) && (
+                      <Link
+                        to="/admin/comunidade"
+                        className={mobileLinkClass("/admin/comunidade")}
+                        onClick={() => setOpen(false)}
+                      >
+                        Administração
+                      </Link>
+                    )}
+                    {isAdmin && (
+                      <Link
+                        to="/admin/importar"
+                        className={mobileLinkClass("/admin/importar")}
+                        onClick={() => setOpen(false)}
+                      >
+                        Importar questões
+                      </Link>
+                    )}
                     <Button 
                       variant="ghost" 
                       size="sm" 
@@ -241,9 +278,40 @@ const NavBar = () => {
             Comunidade
           </Link>
 
-          {user && (
+          {user && !isAdmin && (
             <Link to="/subscription" className={navLinkClass("/subscription")}>
               Assinatura
+            </Link>
+          )}
+
+          {user && isAdmin && (
+            <span className="flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1.5 text-sm font-extrabold text-[#0B1F3A] ring-1 ring-green-200">
+              <ShieldCheck className="h-4 w-4 text-green-600" />
+              Administrador
+            </span>
+          )}
+
+          {isCommunityAdmin(user?.email) && (
+            <Link to="/admin/comunidade" className={navLinkClass("/admin/comunidade")}>
+              Administração
+            </Link>
+          )}
+
+          {user && isAdmin && (
+            <Link to="/admin/importar" className={navLinkClass("/admin/importar")}>
+              Importar questões
+            </Link>
+          )}
+
+          {user && communityPoints && (
+            <Link
+              to="/explore?aba=perguntas"
+              aria-label={`Meus pontos da Comunidade: ${communityPoints.balance} de ${communityPoints.redeemCost}`}
+              title="Pontos da Comunidade: responda e troque por dias de Provas e Atividades"
+              className="ml-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1.5 text-sm font-extrabold text-[#0B1F3A] ring-1 ring-amber-200 transition-colors hover:bg-amber-100"
+            >
+              <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+              {communityPoints.balance}/{communityPoints.redeemCost}
             </Link>
           )}
 

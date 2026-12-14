@@ -3,6 +3,9 @@ import { Session } from '@supabase/supabase-js';
 import { supabase } from '../integrations/supabase/client';
 import { UserProfile, UserPlan } from '../types';
 import { useSubscriptionState } from '../hooks/useSubscriptionState';
+import { fetchAmIAdmin, isOwnerEmail } from '../lib/appAdmin';
+import { currentAIMonthKey, getMonthlyAIUsage } from '../lib/aiUsage';
+import { CommunityPoints, fetchMyCommunityPoints } from '../lib/communityPoints';
 
 // Create the AuthContext
 const AuthContext = createContext<any | undefined>(undefined);
@@ -23,6 +26,12 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [profileError, setProfileError] = useState<Error | null>(null);
   const [isProfileLoaded, setIsProfileLoaded] = useState(false);
+  // Administrador tem acesso total sem assinatura. O dono (Juliano) é
+  // admin permanente pelo e-mail; os outros admins vêm do banco.
+  const [isAdmin, setIsAdmin] = useState(false);
+  // Pontos da Comunidade e liberação temporária trocada por pontos.
+  // Quem decide saldo e prazo é o banco; aqui só guardamos o retorno.
+  const [communityPoints, setCommunityPoints] = useState<CommunityPoints | null>(null);
   const hasInitialized = useRef(false);
   const lastProfileCheck = useRef<number>(0);
   const profileCache = useRef<{ [key: string]: { profile: UserProfile, timestamp: number } }>({});
@@ -48,6 +57,12 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return false;
   };
 
+  const refreshCommunityPoints = async () => {
+    const points = await fetchMyCommunityPoints();
+    setCommunityPoints(points);
+    return points;
+  };
+
   // Atualize a assinatura de loadUserProfile para aceitar email
   const loadUserProfile = async (userId: string, userEmail?: string) => {
     try {
@@ -56,6 +71,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
         setUserProfile(cached.profile);
         setIsProfileLoaded(true);
+        refreshCommunityPoints();
         return;
       }
 
@@ -66,12 +82,26 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
       lastProfileCheck.current = now;
 
-      // Busca apenas os campos necessários
-      const { data, error } = await supabase
+      // Busca apenas os campos necessários. Se a coluna do mês do
+      // limite de IA ainda não existir neste ambiente (migration não
+      // aplicada), busca sem ela e marca o perfil: nesse intervalo
+      // vale o contador antigo, sem travar nem liberar ninguém.
+      let { data, error } = await supabase
         .from('profiles')
-        .select('id, has_access, manual_access, plan, subscription_end_date, name, avatar_url, ai_questions_created, interest_areas, interest_subareas')
+        .select('id, has_access, manual_access, plan, subscription_end_date, name, avatar_url, ai_questions_created, ai_questions_month, interest_areas, interest_subareas')
         .eq('id', userId)
         .single();
+      let aiMonthColumnMissing = false;
+      if (error && /ai_questions_month/.test(error.message || '')) {
+        aiMonthColumnMissing = true;
+        const fallback = await supabase
+          .from('profiles')
+          .select('id, has_access, manual_access, plan, subscription_end_date, name, avatar_url, ai_questions_created, interest_areas, interest_subareas')
+          .eq('id', userId)
+          .single();
+        data = fallback.data as typeof data;
+        error = fallback.error;
+      }
 
       if (error) {
         console.error("Erro ao carregar perfil do usuário:", error);
@@ -79,6 +109,10 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setIsProfileLoaded(true);
         return;
       }
+
+      // Admin não depende de plano nem de data de expiração.
+      setIsAdmin(await fetchAmIAdmin(userEmail));
+      refreshCommunityPoints();
 
       if (data) {
         const planValue = data.plan as string;
@@ -89,6 +123,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         const profileWithEmail: UserProfile = {
           ...data,
           plan: validPlan,
+          ai_month_column_missing: aiMonthColumnMissing,
           email: user?.email || userEmail || ""
         };
         
@@ -160,6 +195,8 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } else {
         setUser(null);
         setUserProfile(null);
+        setIsAdmin(false);
+        setCommunityPoints(null);
         setIsProfileLoaded(true);
         resetState();
         // Limpa o cache ao fazer logout
@@ -212,6 +249,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       await supabase.auth.signOut();
       setUser(null);
       setUserProfile(null);
+      setCommunityPoints(null);
       setIsProfileLoaded(false);
       resetState();
     } catch (error) {
@@ -247,44 +285,92 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   
   // Check if user is a PRO user - OPTIMIZED FUNCTION
   const isPro = () => {
+    // Administrador é Premium sempre, sem pagar assinatura e sem
+    // depender de plano ou data de expiração.
+    if (isAdmin || isOwnerEmail(user?.email)) {
+      return true;
+    }
+    // Premium temporário trocado por pontos da Comunidade: vale igual
+    // ao Premium enquanto o prazo estiver de pé, sem mexer na
+    // assinatura de quem paga.
+    if (
+      communityPoints?.accessUntil &&
+      new Date(communityPoints.accessUntil) > new Date()
+    ) {
+      return true;
+    }
     // Se o perfil não foi carregado ainda, retorna false
     if (!isProfileLoaded || !userProfile) {
       return false;
     }
-    
+
     return checkProStatus(userProfile);
   };
   
   // Check if user has reached AI generation limit
   const hasReachedAILimit = () => {
+    // Administrador cria com IA sem travar no limite de 50.
+    if (isAdmin || isOwnerEmail(user?.email)) return false;
     if (!userProfile) return true;
     
-    const questionsCreated = userProfile.ai_questions_created || 0;
-    const limit = 50;
-    
-    return questionsCreated >= limit;
+    // 50 por mês civil: mês diferente do guardado é ciclo novo,
+    // uso zero, sobra do mês anterior não acumula.
+    return getMonthlyAIUsage(userProfile).remaining <= 0;
   };
   
   // Update AI questions count after creating a new AI question
   const updateAIQuestionsCreated = async (incrementBy: number = 1) => {
     if (!user) return;
-    
+    // Administrador tem IA ilimitada: o contador nem anda, para nunca
+    // travar nem virar problema se um dia o acesso for removido.
+    if (isAdmin || isOwnerEmail(user?.email)) return;
+
     try {
-      const currentCount = userProfile?.ai_questions_created || 0;
-      
-      const { error } = await supabase
+      const monthKey = currentAIMonthKey();
+      const newCount = getMonthlyAIUsage(userProfile).used + incrementBy;
+
+      let { error } = await supabase
         .from('profiles')
         .update({
-          ai_questions_created: currentCount + incrementBy
+          ai_questions_created: newCount,
+          ai_questions_month: monthKey
         })
         .eq('id', user.id);
-        
+
+      // Migration do mês ainda não aplicada neste ambiente: grava só
+      // o contador antigo, do jeito que era, sem quebrar a geração.
+      if (error && /ai_questions_month/.test(error.message || '')) {
+        const legacyCount = (userProfile?.ai_questions_created || 0) + incrementBy;
+        const fallback = await supabase
+          .from('profiles')
+          .update({ ai_questions_created: legacyCount })
+          .eq('id', user.id);
+        error = fallback.error;
+        if (!error && userProfile) {
+          const updatedProfile = {
+            ...userProfile,
+            ai_questions_created: legacyCount,
+            ai_month_column_missing: true
+          };
+          profileCache.current[user.id] = {
+            profile: updatedProfile,
+            timestamp: Date.now()
+          };
+          setUserProfile(updatedProfile);
+        }
+        if (error) throw error;
+        await updateUserProfile();
+        return;
+      }
+
       if (error) throw error;
 
       if (userProfile) {
         const updatedProfile = {
           ...userProfile,
-          ai_questions_created: currentCount + incrementBy
+          ai_questions_created: newCount,
+          ai_questions_month: monthKey,
+          ai_month_column_missing: false
         };
 
         profileCache.current[user.id] = {
@@ -294,50 +380,58 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
         setUserProfile(updatedProfile);
       }
-      
+
       await updateUserProfile();
-      
+
     } catch (error) {
       console.error("Error updating AI questions count:", error);
     }
   };
-  
+
   // Reset AI questions counter
   const resetAIQuestionsCount = async () => {
     if (!user) return;
-    
+
     try {
-      const { error } = await supabase
+      let { error } = await supabase
         .from('profiles')
         .update({
-          ai_questions_created: 0
+          ai_questions_created: 0,
+          ai_questions_month: currentAIMonthKey()
         })
         .eq('id', user.id);
-        
+      if (error && /ai_questions_month/.test(error.message || '')) {
+        const fallback = await supabase
+          .from('profiles')
+          .update({ ai_questions_created: 0 })
+          .eq('id', user.id);
+        error = fallback.error;
+      }
+
       if (error) throw error;
-      
+
       await updateUserProfile();
-      
+
     } catch (error) {
       console.error("Error resetting AI questions count:", error);
     }
   };
-  
+
   // Get AI usage statistics
   const getAIUsageStats = () => {
-    const used = userProfile?.ai_questions_created || 0;
-    const limit = 50;
-    const remaining = Math.max(0, limit - used);
-    const percentUsed = Math.min(100, (used / limit) * 100);
-    
+    if (isAdmin || isOwnerEmail(user?.email)) {
+      return { used: 0, limit: Infinity, remaining: Infinity, percentUsed: 0, renewsAtLabel: '' };
+    }
+    const usage = getMonthlyAIUsage(userProfile);
     return {
-      used,
-      limit,
-      remaining,
-      percentUsed
+      used: usage.used,
+      limit: usage.limit,
+      remaining: usage.remaining,
+      percentUsed: usage.percentUsed,
+      renewsAtLabel: usage.renewsAtLabel
     };
   };
-  
+
   // Update profile data function (name, avatar)
   const updateProfile = async (data: { name?: string, avatarUrl?: string }) => {
     if (!user) return false;
@@ -387,6 +481,14 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         signIn,
         signUp,
         isPro,
+        isAdmin: isAdmin || isOwnerEmail(user?.email),
+        communityPoints,
+        refreshCommunityPoints,
+        hasPointsAccess: !!(
+          communityPoints?.accessUntil &&
+          new Date(communityPoints.accessUntil) > new Date()
+        ),
+        isOwner: isOwnerEmail(user?.email),
         shouldShowUpgradeUI,
         hasReachedAILimit,
         updateAIQuestionsCreated,

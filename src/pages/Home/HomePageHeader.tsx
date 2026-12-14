@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { PlusCircle, Download, Sparkles } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
+import { getMonthlyAIUsage } from "@/lib/aiUsage";
 
 interface HomePageHeaderProps {
   onOpenCreateQuiz: () => void;
@@ -13,13 +14,12 @@ export const HomePageHeader = ({
   onOpenImportDialog
 }: HomePageHeaderProps) => {
   const navigate = useNavigate();
-  const { isPro, userProfile } = useAuth();
+  const { isPro, isAdmin, userProfile } = useAuth();
   const hasPremiumAccess = isPro();
   
   // Calculate AI usage metrics
-  const aiQuestionsCreated = userProfile?.ai_questions_created || 0;
-  const aiQuestionsLimit = 50;
-  const aiQuestionsRemaining = Math.max(0, aiQuestionsLimit - aiQuestionsCreated);
+  const aiUsage = getMonthlyAIUsage(userProfile);
+  const aiQuestionsRemaining = aiUsage.remaining;
   
   const firstName = userProfile?.name?.trim().split(" ")[0];
 
@@ -41,10 +41,13 @@ export const HomePageHeader = ({
           
           {/* AI Usage Indicator for PRO users */}
           {hasPremiumAccess && (
-            <div className="flex h-12 items-center gap-1.5 rounded-full bg-green-50 px-4 text-sm ring-1 ring-green-200">
+            <div
+              className="flex h-12 items-center gap-1.5 rounded-full bg-green-50 px-4 text-sm ring-1 ring-green-200"
+              title={isAdmin ? "IA ilimitada de administrador" : `Restam ${aiQuestionsRemaining} de ${aiUsage.limit} questões com IA neste mês, renova em ${aiUsage.renewsAtLabel}`}
+            >
               <Sparkles className="h-4 w-4 text-green-600" />
               <span className="font-bold text-green-700">
-                {aiQuestionsRemaining} IA
+                {isAdmin ? "IA ilimitada" : `${aiQuestionsRemaining} IA`}
               </span>
             </div>
           )}

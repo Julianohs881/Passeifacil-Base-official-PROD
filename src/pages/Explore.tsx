@@ -9,16 +9,28 @@ import { useRecommendations } from "@/hooks/useRecommendations";
 import { useToast } from "@/hooks/use-toast";
 import { Crown, FileText, HelpCircle, NotebookText, Star, Users } from "lucide-react";
 import ActivitiesTab from "@/components/Community/ActivitiesTab";
+import { Specialist, fetchSpecialists } from "@/components/Community/communityApi";
 import QuestionsTab from "@/components/Community/QuestionsTab";
 import OrientationBanner from "@/components/OrientationBanner";
+import LoginInviteDialog from "@/components/Community/LoginInviteDialog";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 const Explore = () => {
-  const { isPro } = useAuth();
+  const { user, loading: authLoading, isPro } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [loginInvite, setLoginInvite] = useState<string | null>(null);
   const tabParam = searchParams.get("aba");
-  const activeTab = tabParam === "atividades" || tabParam === "perguntas" ? tabParam : "provas";
+  // Visitante sem login cai direto nas perguntas e respostas, que são a
+  // leitura pública. Provas e Atividades continuam pedindo login e Premium.
+  const activeTab =
+    tabParam === "atividades" || tabParam === "perguntas"
+      ? tabParam
+      : !authLoading && !user
+        ? "perguntas"
+        : "provas";
+  const visitorBlockedTab = !authLoading && !user && activeTab !== "perguntas";
   const setActiveTab = (tab: string) => {
     setSearchParams(tab === "provas" ? {} : { aba: tab }, { replace: true });
   };
@@ -34,6 +46,11 @@ const Explore = () => {
   });
 
   const [showRecommendations, setShowRecommendations] = useState(true);
+  const [specialists, setSpecialists] = useState<Specialist[]>([]);
+
+  useEffect(() => {
+    fetchSpecialists().then(setSpecialists);
+  }, []);
 
   const {
     quizzes,
@@ -44,7 +61,8 @@ const Explore = () => {
     courses,
     applyFilters,
     clearFilters,
-    setFilteredQuizzes
+    setFilteredQuizzes,
+    refetch
   } = useExploreQuizzes();
 
   const {
@@ -135,10 +153,42 @@ const Explore = () => {
         ))}
       </div>
 
-      {activeTab === "atividades" && <ActivitiesTab />}
+      {visitorBlockedTab && (
+        <div className="rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+          <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+            <Crown className="h-7 w-7" />
+          </span>
+          <h3 className="font-display text-xl font-extrabold text-[#0B1F3A]">
+            {activeTab === "provas" ? "Provas são para assinantes" : "Atividades são para assinantes"}
+          </h3>
+          <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+            Entre na sua conta para acessar {activeTab === "provas" ? "as provas" : "as atividades"} da
+            Comunidade. As perguntas e respostas você lê de graça, sem conta, na aba ao lado.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <Button
+              onClick={() =>
+                setLoginInvite(activeTab === "provas" ? "ver as provas" : "ver as atividades")
+              }
+              className="rounded-full bg-green-600 px-6 font-bold text-white hover:bg-green-700"
+            >
+              Entrar ou criar conta
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setActiveTab("perguntas")}
+              className="rounded-full font-bold text-[#0B1F3A]"
+            >
+              Ler perguntas e respostas
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {!visitorBlockedTab && activeTab === "atividades" && <ActivitiesTab />}
       {activeTab === "perguntas" && <QuestionsTab />}
 
-      {activeTab === "provas" && (
+      {!visitorBlockedTab && activeTab === "provas" && (
       <div className="space-y-6">
         {/* Seção de Recomendações */}
         {hasInterestAreas && showRecommendations && (
@@ -172,6 +222,8 @@ const Explore = () => {
                       key={quiz.id} 
                       quiz={quiz} 
                       onQuizClick={handleQuizClick}
+                      specialists={specialists}
+                      onModerated={refetch}
                     />
                   ))}
                 </div>
@@ -201,9 +253,13 @@ const Explore = () => {
           quizzes={displayedQuizzes}
           loading={loading}
           onQuizClick={handleQuizClick}
+          specialists={specialists}
+          onModerated={refetch}
         />
       </div>
       )}
+
+      <LoginInviteDialog action={loginInvite} onClose={() => setLoginInvite(null)} />
     </div>
   );
 };

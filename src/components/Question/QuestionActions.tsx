@@ -10,6 +10,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem
 } from "@/components/ui/dropdown-menu";
+import { getMonthlyAIUsage } from "@/lib/aiUsage";
 
 interface QuestionActionsProps {
   question: Question;
@@ -26,13 +27,14 @@ const QuestionActions: React.FC<QuestionActionsProps> = ({
   onOpenDeleteDialog,
   onOpenShareDialog
 }) => {
-  const { isPro, userProfile } = useAuth();
+  const { isPro, isAdmin, userProfile } = useAuth();
   const isPROUser = isPro();
   
   // Calculate AI usage metrics for Pro users
-  const aiQuestionsCreated = userProfile?.ai_questions_created || 0;
-  const aiQuestionsLimit = 50;
-  const aiQuestionsRemaining = Math.max(0, aiQuestionsLimit - aiQuestionsCreated);
+  const aiUsage = getMonthlyAIUsage(userProfile);
+  const aiQuestionsCreated = aiUsage.used;
+  const aiQuestionsLimit = aiUsage.limit;
+  const aiQuestionsRemaining = aiUsage.remaining;
 
   return (
     <div className="action-buttons-container py-[4px] flex items-center gap-2 justify-end w-full">
@@ -47,13 +49,21 @@ const QuestionActions: React.FC<QuestionActionsProps> = ({
             </TooltipTrigger>
             <TooltipContent className="p-4 max-w-xs bg-white">
               <div className="space-y-2">
-                <p className="font-medium">Uso de IA este mês</p>
-                <p className="text-sm text-gray-600">
-                  Você já criou {aiQuestionsCreated} de {aiQuestionsLimit} questões com IA.
-                </p>
-                <p className="text-sm text-gray-600">
-                  Restam {aiQuestionsRemaining} questões para criar este mês.
-                </p>
+                <p className="font-medium">Uso de IA</p>
+                {isAdmin ? (
+                  <p className="text-sm text-gray-600">
+                    Administrador: criação com IA ilimitada, sem limite mensal.
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-sm text-gray-600">
+                      Você já criou {aiQuestionsCreated} de {aiQuestionsLimit} questões com IA neste mês.
+                    </p>
+                    <p className="text-sm text-gray-600">
+                      Restam {aiQuestionsRemaining} de {aiQuestionsLimit} neste mês, renova em {aiUsage.renewsAtLabel}.
+                    </p>
+                  </>
+                )}
               </div>
             </TooltipContent>
           </Tooltip>

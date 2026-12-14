@@ -22,14 +22,25 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { subjectColor } from "@/lib/subjectColor";
-import { CheckCircle2, HelpCircle, MessageCircle, Plus, Search } from "lucide-react";
-import { CommunityQuestion, createQuestion, fetchQuestions, formatDate } from "./communityApi";
+import { CheckCircle2, Crown, HelpCircle, MessageCircle, Plus, Search } from "lucide-react";
+import {
+  CommunityQuestion,
+  createQuestion,
+  fetchCourseSuggestions,
+  fetchQuestions,
+  formatDate,
+  isTitleDerivedFromBody,
+} from "./communityApi";
+import SpecialistInviteBanner from "./SpecialistInviteBanner";
+import ShareQuestionButton from "./ShareQuestionButton";
+import LoginInviteDialog from "./LoginInviteDialog";
+import PointsCard from "./PointsCard";
 
 const chipTrigger =
   "h-11 w-auto min-w-[170px] rounded-full border-slate-200 bg-white px-4 font-semibold text-[#0B1F3A] shadow-[0_2px_8px_rgba(11,31,58,0.05)] hover:border-green-300 focus:ring-green-500";
 
 const QuestionsTab = () => {
-  const { user } = useAuth();
+  const { user, userProfile } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
@@ -41,8 +52,10 @@ const QuestionsTab = () => {
   const [subject, setSubject] = useState("all-subjects");
 
   const [askOpen, setAskOpen] = useState(false);
+  const [loginInvite, setLoginInvite] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ title: "", body: "", subject: "", course: "" });
+  const [form, setForm] = useState({ question: "", subject: "", course: "" });
+  const [courseSuggestions, setCourseSuggestions] = useState<string[]>([]);
 
   const load = async () => {
     setLoading(true);
@@ -61,14 +74,35 @@ const QuestionsTab = () => {
     load();
   }, []);
 
+  // Curso já vem preenchido: primeiro o que a pessoa usou da última vez,
+  // senão o curso do perfil. Ela pode trocar, e outro curso pode ser digitado.
+  useEffect(() => {
+    if (!user) return;
+    let lastCourse = "";
+    try {
+      lastCourse = localStorage.getItem("passeifacil:curso-comunidade") || "";
+    } catch {
+      lastCourse = "";
+    }
+    if (lastCourse) {
+      setForm((current) => (current.course ? current : { ...current, course: lastCourse }));
+    }
+    fetchCourseSuggestions(userProfile?.interest_areas).then(({ suggestions, profileCourse }) => {
+      setCourseSuggestions(suggestions);
+      const prefill = lastCourse || profileCourse;
+      if (prefill) {
+        setForm((current) => (current.course ? current : { ...current, course: prefill }));
+      }
+    });
+  }, [user, userProfile?.interest_areas]);
+
   // Botão "Perguntar" do cabeçalho: abre o formulário direto e limpa o parâmetro.
   useEffect(() => {
     if (searchParams.get("perguntar") === "1") {
       if (user) {
         setAskOpen(true);
       } else {
-        navigate("/login");
-        return;
+        setLoginInvite("perguntar para a comunidade");
       }
       const next = new URLSearchParams(searchParams);
       next.delete("perguntar");
@@ -79,6 +113,54 @@ const QuestionsTab = () => {
   const subjects = useMemo(
     () => [...new Set(questions.map((q) => q.subject).filter(Boolean))].sort(),
     [questions]
+  );
+
+  const subjectSuggestions = useMemo(
+    () =>
+      [
+        ...new Set([
+          ...subjects,
+          "Anatomia",
+          "Bioquímica",
+          "Biologia",
+          "Dietoterapia",
+          "Farmacologia",
+          "Fisiologia",
+          "História",
+          "Inglês",
+          "Matemática",
+          "Microbiologia",
+          "Nutrição Clínica",
+          "Português",
+          "Química",
+          "Saúde Coletiva",
+        ]),
+      ].sort(),
+    [subjects]
+  );
+
+  const allCourseSuggestions = useMemo(
+    () =>
+      [
+        ...new Set([
+          ...courseSuggestions,
+          ...questions.map((q) => q.course).filter(Boolean),
+          "Administração",
+          "Biomedicina",
+          "Direito",
+          "Educação Física",
+          "Enfermagem",
+          "Engenharia",
+          "Farmácia",
+          "Fisioterapia",
+          "Medicina",
+          "Nutrição",
+          "Odontologia",
+          "Pedagogia",
+          "Psicologia",
+        ]),
+      ].sort(),
+    [courseSuggestions, questions]
   );
 
   const filtered = useMemo(() => {
@@ -97,13 +179,17 @@ const QuestionsTab = () => {
 
   const handleAsk = async () => {
     if (!user) {
-      navigate("/login");
+      setLoginInvite("perguntar para a comunidade");
       return;
     }
-    if (form.title.trim().length < 5 || !form.subject.trim()) {
+    const missing: string[] = [];
+    if (form.question.trim().length < 5) missing.push("escreva sua pergunta");
+    if (!form.subject.trim()) missing.push("escolha a matéria");
+    if (!form.course.trim()) missing.push("informe o curso que você está fazendo");
+    if (missing.length > 0) {
       toast({
-        title: "Complete a pergunta",
-        description: "Escreva um título claro e informe a matéria.",
+        title: "Falta pouco para publicar",
+        description: `Para publicar, ${missing.join(", ")}. O que você já escreveu continua aqui.`,
         variant: "destructive",
       });
       return;
@@ -119,14 +205,21 @@ const QuestionsTab = () => {
       });
       return;
     }
+    try {
+      localStorage.setItem("passeifacil:curso-comunidade", form.course.trim());
+    } catch {
+      // sem armazenamento local, o curso do perfil pré-preenche da próxima vez
+    }
     setAskOpen(false);
-    setForm({ title: "", body: "", subject: "", course: "" });
+    setForm({ question: "", subject: "", course: form.course.trim() });
     toast({ title: "Pergunta publicada", description: "A comunidade já pode responder." });
     navigate(`/explore/pergunta/${created.id}`);
   };
 
   return (
     <div className="space-y-5">
+      <SpecialistInviteBanner />
+      <PointsCard />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
@@ -152,7 +245,7 @@ const QuestionsTab = () => {
           </SelectContent>
         </Select>
         <Button
-          onClick={() => (user ? setAskOpen(true) : navigate("/login"))}
+          onClick={() => (user ? setAskOpen(true) : setLoginInvite("perguntar para a comunidade"))}
           className="h-14 shrink-0 rounded-full bg-green-600 px-6 text-base font-bold text-white shadow-[0_10px_24px_rgba(22,163,74,0.30)] hover:bg-green-700"
         >
           <Plus className="mr-2 h-5 w-5" /> Perguntar
@@ -191,7 +284,7 @@ const QuestionsTab = () => {
           </p>
           {!unavailable && (
             <Button
-              onClick={() => (user ? setAskOpen(true) : navigate("/login"))}
+              onClick={() => (user ? setAskOpen(true) : setLoginInvite("perguntar para a comunidade"))}
               className="mt-5 rounded-full bg-green-600 px-6 font-bold text-white hover:bg-green-700"
             >
               Fazer uma pergunta
@@ -203,10 +296,10 @@ const QuestionsTab = () => {
           {filtered.map((q) => {
             const color = subjectColor(q.subject || q.course);
             return (
-              <button
+              <div
                 key={q.id}
                 onClick={() => navigate(`/explore/pergunta/${q.id}`)}
-                className="block w-full rounded-3xl border border-slate-200/80 bg-white p-5 text-left shadow-[0_2px_10px_rgba(11,31,58,0.05)] transition-all hover:-translate-y-0.5 hover:shadow-[0_14px_36px_rgba(11,31,58,0.10)] sm:p-6"
+                className="block w-full cursor-pointer rounded-3xl border border-slate-200/80 bg-white p-5 text-left shadow-[0_2px_10px_rgba(11,31,58,0.05)] transition-all hover:-translate-y-0.5 hover:shadow-[0_14px_36px_rgba(11,31,58,0.10)] sm:p-6"
               >
                 <div className="flex items-start gap-4">
                   <span
@@ -218,7 +311,7 @@ const QuestionsTab = () => {
                     <h3 className="font-display text-lg font-extrabold leading-snug text-[#0B1F3A]">
                       {q.title}
                     </h3>
-                    {q.body && (
+                    {q.body && !isTitleDerivedFromBody(q.title, q.body) && (
                       <p className="mt-1 line-clamp-2 text-sm text-slate-500">{q.body}</p>
                     )}
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
@@ -232,6 +325,11 @@ const QuestionsTab = () => {
                           {q.course}
                         </span>
                       )}
+                      {q.hasSpecialistAnswer && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-1 font-extrabold text-[#0B1F3A] ring-1 ring-amber-500">
+                          <Crown className="h-3.5 w-3.5" /> Respondida por especialista
+                        </span>
+                      )}
                       {q.answersCount > 0 ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-1 text-green-700">
                           <CheckCircle2 className="h-3.5 w-3.5" /> Respondida
@@ -242,78 +340,85 @@ const QuestionsTab = () => {
                         </span>
                       )}
                     </div>
-                    <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
-                      <span>
-                        por <span className="font-semibold text-slate-600">{q.authorName}</span>
-                      </span>
-                      <span>{formatDate(q.created_at)}</span>
-                      <span className="inline-flex items-center gap-1">
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        {q.answersCount} {q.answersCount === 1 ? "resposta" : "respostas"}
-                      </span>
-                    </p>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+                        <span>
+                          por <span className="font-semibold text-slate-600">{q.authorName}</span>
+                        </span>
+                        <span>{formatDate(q.created_at)}</span>
+                        <span className="inline-flex items-center gap-1">
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          {q.answersCount} {q.answersCount === 1 ? "resposta" : "respostas"}
+                        </span>
+                      </p>
+                      <ShareQuestionButton
+                        questionId={q.id}
+                        title={q.title}
+                        className="h-9 px-4 text-sm"
+                      />
+                    </div>
                   </div>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
       )}
 
       <Dialog open={askOpen} onOpenChange={setAskOpen}>
-        <DialogContent className="rounded-3xl sm:max-w-lg">
+        <DialogContent className="rounded-3xl sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="font-display text-xl font-extrabold text-[#0B1F3A]">
-              Perguntar para a comunidade
+            <DialogTitle className="font-display text-2xl font-extrabold text-[#0B1F3A]">
+              Tire sua dúvida
             </DialogTitle>
             <DialogDescription>
-              Descreva sua dúvida com clareza. Outros alunos respondem e a comunidade vota na
-              confiança de cada resposta.
+              Escreva sua pergunta, escolha a matéria e informe seu curso. Outros alunos
+              respondem e a comunidade vota na confiança de cada resposta.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div>
-              <label className="mb-1.5 block text-sm font-bold text-[#0B1F3A]">Título</label>
-              <Input
-                placeholder="Ex.: Qual a diferença entre dieta hipocalórica e restritiva?"
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-                className="rounded-2xl"
-                maxLength={200}
-              />
-            </div>
+            <Textarea
+              placeholder="Escreva sua pergunta aqui. Para conseguir uma ótima resposta, descreva sua dúvida de forma simples e clara."
+              value={form.question}
+              onChange={(e) => setForm({ ...form, question: e.target.value })}
+              className="min-h-[180px] rounded-3xl border-slate-200 bg-slate-50 p-5 text-base leading-relaxed focus-visible:ring-green-500"
+              autoFocus
+            />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-sm font-bold text-[#0B1F3A]">Matéria</label>
+                <label className="mb-1.5 block text-sm font-bold text-[#0B1F3A]">
+                  Escolha a matéria
+                </label>
                 <Input
                   placeholder="Ex.: Dietoterapia"
                   value={form.subject}
                   onChange={(e) => setForm({ ...form, subject: e.target.value })}
-                  className="rounded-2xl"
+                  className="h-12 rounded-full px-5"
+                  list="materias-comunidade"
                 />
+                <datalist id="materias-comunidade">
+                  {subjectSuggestions.map((suggestion) => (
+                    <option key={suggestion} value={suggestion} />
+                  ))}
+                </datalist>
               </div>
               <div>
                 <label className="mb-1.5 block text-sm font-bold text-[#0B1F3A]">
-                  Curso <span className="font-normal text-slate-400">(opcional)</span>
+                  Seu curso
                 </label>
                 <Input
                   placeholder="Ex.: Nutrição"
                   value={form.course}
                   onChange={(e) => setForm({ ...form, course: e.target.value })}
-                  className="rounded-2xl"
+                  className="h-12 rounded-full px-5"
+                  list="cursos-comunidade"
                 />
+                <datalist id="cursos-comunidade">
+                  {allCourseSuggestions.map((suggestion) => (
+                    <option key={suggestion} value={suggestion} />
+                  ))}
+                </datalist>
               </div>
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-bold text-[#0B1F3A]">
-                Detalhes <span className="font-normal text-slate-400">(opcional)</span>
-              </label>
-              <Textarea
-                placeholder="Conte o contexto da dúvida para facilitar a resposta..."
-                value={form.body}
-                onChange={(e) => setForm({ ...form, body: e.target.value })}
-                className="min-h-[110px] rounded-2xl"
-              />
             </div>
           </div>
           <DialogFooter>
@@ -323,13 +428,15 @@ const QuestionsTab = () => {
             <Button
               onClick={handleAsk}
               disabled={saving}
-              className="rounded-full bg-green-600 font-bold text-white hover:bg-green-700"
+              className="rounded-full bg-green-600 px-8 py-6 text-base font-extrabold uppercase tracking-wide text-white hover:bg-green-700"
             >
-              {saving ? "Publicando..." : "Publicar pergunta"}
+              {saving ? "Publicando..." : "Faça sua pergunta"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <LoginInviteDialog action={loginInvite} onClose={() => setLoginInvite(null)} />
     </div>
   );
 };

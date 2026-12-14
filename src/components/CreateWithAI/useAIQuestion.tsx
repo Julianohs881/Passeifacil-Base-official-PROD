@@ -3,6 +3,7 @@ import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { type AIContentType, type AIGenerateOptions, type AIQuestionMode } from "./AIQuestionModal";
+import { getMonthlyAIUsage } from "@/lib/aiUsage";
 
 interface UseAIQuestionProps {
   quizId: string;
@@ -79,10 +80,9 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
   const [isLoading, setIsLoading] = useState(false);
   const [processingStep, setProcessingStep] = useState<string | null>(null);
   const { toast } = useToast();
-  const { isPro, userProfile, updateAIQuestionsCreated } = useAuth();
+  const { isPro, isAdmin, userProfile, updateAIQuestionsCreated } = useAuth();
 
   const QUESTIONS_COUNT = 10;
-  const AI_QUESTIONS_LIMIT = 50;
 
   const createQuestionWithAI = async (
     content: string,
@@ -99,13 +99,18 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
       return false;
     }
 
-    const aiQuestionsCreated = userProfile?.ai_questions_created || 0;
-    const aiQuestionsRemaining = Math.max(0, AI_QUESTIONS_LIMIT - aiQuestionsCreated);
+    // 50 por mês civil, sobra não acumula. Administrador gera com IA
+    // sem limite: nenhum bloqueio abaixo vale para ele.
+    const aiUsage = getMonthlyAIUsage(userProfile);
+    const aiQuestionsCreated = aiUsage.used;
+    const aiQuestionsRemaining = isAdmin
+      ? Number.POSITIVE_INFINITY
+      : aiUsage.remaining;
 
     if (aiQuestionsRemaining <= 0) {
       toast({
         title: "Limite de questões atingido",
-        description: `Você já criou ${aiQuestionsCreated} de ${AI_QUESTIONS_LIMIT} questões com IA este mês. O contador será resetado no próximo mês.`,
+        description: `Você já criou ${aiQuestionsCreated} de ${aiUsage.limit} questões com IA neste mês. Renova em ${aiUsage.renewsAtLabel}.`,
         variant: "destructive",
       });
       return false;
@@ -142,7 +147,7 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
       if (aiQuestionsRemaining < count) {
         toast({
           title: "Limite mensal insuficiente",
-          description: `Você tem ${aiQuestionsRemaining} questão${aiQuestionsRemaining === 1 ? "" : "ões"} restante${aiQuestionsRemaining === 1 ? "" : "s"} neste mês.`,
+          description: `Você tem ${aiQuestionsRemaining} questão${aiQuestionsRemaining === 1 ? "" : "ões"} restante${aiQuestionsRemaining === 1 ? "" : "s"} neste mês. O limite renova em ${aiUsage.renewsAtLabel}.`,
           variant: "destructive",
         });
         return false;
@@ -175,7 +180,7 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
       }
 
       if (generatedQuestionList.length > aiQuestionsRemaining) {
-        throw new Error(`A IA retornou ${generatedQuestionList.length} questões, mas você tem apenas ${aiQuestionsRemaining} restantes no limite mensal.`);
+        throw new Error(`A IA retornou ${generatedQuestionList.length} questões, mas você tem apenas ${aiQuestionsRemaining} restantes neste mês. O limite renova em ${aiUsage.renewsAtLabel}.`);
       }
 
       setProcessingStep(`Comparando ${generatedQuestionList.length} questões com o quiz atual...`);
@@ -254,7 +259,7 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
       await updateAIQuestionsCreated(uniqueQuestions.length);
 
       const newTotal = aiQuestionsCreated + uniqueQuestions.length;
-      const remaining = Math.max(0, AI_QUESTIONS_LIMIT - newTotal);
+      const remaining = Math.max(0, aiUsage.limit - newTotal);
       const summaryParts = [
         summary?.questionsFound !== undefined ? `Encontradas: ${summary.questionsFound}` : `Encontradas: ${generatedQuestionList.length}`,
         `Importadas: ${uniqueQuestions.length}`,
@@ -266,9 +271,13 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
 
       toast({
         title: uniqueQuestions.length === 1 ? "Questão criada com sucesso" : `${uniqueQuestions.length} questões criadas com sucesso`,
-        description: mode === "pdf"
-          ? `${summaryParts.join(" | ")}. Você ainda pode criar ${remaining} questões com IA este mês.`
-          : `${uniqueQuestions.length === 1 ? "A questão foi adicionada" : "As questões foram adicionadas"} ao quiz. Você ainda pode criar ${remaining} questões com IA este mês.`,
+        description: isAdmin
+          ? mode === "pdf"
+            ? `${summaryParts.join(" | ")}. Uso de IA ilimitado de administrador.`
+            : `${uniqueQuestions.length === 1 ? "A questão foi adicionada" : "As questões foram adicionadas"} ao quiz. Uso de IA ilimitado de administrador.`
+          : mode === "pdf"
+            ? `${summaryParts.join(" | ")}. Restam ${remaining} de ${aiUsage.limit} neste mês, renova em ${aiUsage.renewsAtLabel}.`
+            : `${uniqueQuestions.length === 1 ? "A questão foi adicionada" : "As questões foram adicionadas"} ao quiz. Restam ${remaining} de ${aiUsage.limit} neste mês, renova em ${aiUsage.renewsAtLabel}.`,
       });
 
       onSuccess();

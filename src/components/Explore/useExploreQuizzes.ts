@@ -55,7 +55,7 @@ const sortQuizzesByRelevance = (quizzes: ExtendedQuiz[], userProfile: any): Exte
 
 export const useExploreQuizzes = () => {
   const { toast } = useToast();
-  const { userProfile } = useAuth();
+  const { user, loading: authLoading, userProfile } = useAuth();
   
   const [quizzes, setQuizzes] = useState<ExtendedQuiz[]>([]);
   const [filteredQuizzes, setFilteredQuizzes] = useState<ExtendedQuiz[]>([]);
@@ -65,8 +65,15 @@ export const useExploreQuizzes = () => {
   const [courses, setCourses] = useState<string[]>([]);
 
   useEffect(() => {
+    // Provas não são leitura pública: visitante sem login nem busca a lista.
+    if (authLoading) return;
+    if (!user) {
+      setLoading(false);
+      return;
+    }
     fetchPublicQuizzes();
-  }, [userProfile?.interest_areas, userProfile?.interest_subareas]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, authLoading, userProfile?.interest_areas, userProfile?.interest_subareas]);
 
   const fetchPublicQuizzes = async () => {
     try {
@@ -212,6 +219,7 @@ export const useExploreQuizzes = () => {
     courses,
     applyFilters,
     clearFilters,
-    setFilteredQuizzes
+    setFilteredQuizzes,
+    refetch: fetchPublicQuizzes
   };
 };
