@@ -1,182 +1,159 @@
-import { serve } from "https://deno.land/std/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+// Webhook do Mercado Pago: libera e renova o acesso do assinante.
+//
+// Pagamento aprovado sempre estende 30 dias a partir do maior entre agora
+// e a validade atual, inclusive renovação antecipada por Pix com a
+// assinatura ainda ativa (antes esse pagamento era ignorado e o aluno
+// perdia os dias que faltavam). A extensão e o registro idempotente por
+// payment_id acontecem juntos na função apply_mercadopago_payment
+// (migration 20261214000002): aviso repetido do mesmo pagamento não
+// estende de novo.
+//
+// Segurança: a assinatura HMAC do Mercado Pago (x-signature) continua
+// sendo conferida quando o segredo está configurado no ambiente
+// (MERCADOPAGO_WEBHOOK_SECRET). Sem o segredo, segue o comportamento
+// anterior de conferir o pagamento direto na API do Mercado Pago, que é
+// a fonte da verdade do status.
+import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
-serve(async (req)=>{
-  const headers = {
-    "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization, x-client-info, apikey"
-  };
-  if (req.method === "OPTIONS") {
-    return new Response("", {
-      status: 200,
-      headers
-    });
-  }
-  if (req.method === "GET") {
-    return new Response(JSON.stringify({
-      message: "Webhook funcionando!"
-    }), {
-      headers
-    });
-  }
-  if (req.method === "POST") {
-    try {
-      console.log("=== WEBHOOK RECEBIDO ===", new Date().toISOString());
-      const supabase = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
-      const body = await req.json();
-      console.log("Body recebido:", JSON.stringify(body, null, 2));
-      
-      if (body.type === "payment") {
-        const paymentId = body.data.id;
-        console.log("Payment ID:", paymentId);
-        
-        // Buscar detalhes do pagamento no MercadoPago
-        const resp = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
-          headers: {
-            Authorization: `Bearer ${Deno.env.get("MERCADOPAGO_ACCESS_TOKEN")}`
-          }
-        });
-        
-        if (!resp.ok) {
-          console.error("Erro ao buscar pagamento no MercadoPago:", resp.status, resp.statusText);
-          return new Response(JSON.stringify({
-            error: "Erro ao buscar pagamento no MercadoPago"
-          }), {
-            status: 500,
-            headers
-          });
-        }
-        
-        const payment = await resp.json();
-        console.log("Payment status:", payment.status);
-        console.log("Payment external_reference:", payment.external_reference);
-        console.log("Payment payment_method_id:", payment.payment_method_id);
-        console.log("Payment date_approved:", payment.date_approved);
-        console.log("Payment amount:", payment.transaction_amount);
-        
-        // Verificar se o pagamento foi aprovado (incluindo PIX)
-        // Para PIX, verificamos se date_approved não é null (pagamento foi aprovado)
-        // Para outros métodos, verificamos se status é "approved"
-        const isPixPayment = payment.payment_method_id === "pix";
-        const isApproved = isPixPayment 
-          ? payment.date_approved !== null 
-          : payment.status === "approved";
-        
-        console.log("É pagamento PIX:", isPixPayment);
-        console.log("Pagamento aprovado:", isApproved);
-        
-        if (isApproved) {
-          const userId = payment.external_reference;
-          if (!userId) {
-            console.error("external_reference não encontrado no pagamento");
-            return new Response(JSON.stringify({
-              error: "external_reference não encontrado"
-            }), {
-              status: 400,
-              headers
-            });
-          }
-          
-          console.log("Verificando se usuário existe na tabela profiles:", userId);
-          const { data: userData, error: userError } = await supabase
-            .from("profiles")
-            .select("id, plan, has_access, subscription_status, subscription_end_date")
-            .eq("id", userId)
-            .single();
-            
-          if (userError) {
-            console.error("Erro ao buscar usuário:", userError);
-            return new Response(JSON.stringify({
-              error: "Usuário não encontrado: " + userError.message
-            }), {
-              status: 404,
-              headers
-            });
-          }
-          
-          console.log("Usuário encontrado:", userData);
-          
-          // Verificar se já não foi processado (evitar duplicação)
-          if (userData.has_access === true && 
-              (userData.plan === "assinante" || userData.plan === "pro") &&
-              userData.subscription_status === "active") {
-            console.log("Usuário já tem acesso ativo, não processando novamente");
-            return new Response(JSON.stringify({
-              received: true,
-              message: "Usuário já tem acesso ativo"
-            }), {
-              status: 200,
-              headers
-            });
-          }
-          
-          // Calcular data de expiração (30 dias a partir de agora)
-          const expirationDate = new Date();
-          expirationDate.setDate(expirationDate.getDate() + 30);
-          console.log("Data de expiração calculada:", expirationDate.toISOString());
-          
-          console.log("Atualizando usuário:", userId);
-          const { data, error } = await supabase
-            .from("profiles")
-            .update({
-              plan: "assinante",
-              has_access: true,
-              subscription_status: "active",
-              subscription_end_date: expirationDate.toISOString()
-            })
-            .eq("id", userId)
-            .select();
-            
-          if (error) {
-            console.error("Erro ao atualizar usuário:", error);
-            return new Response(JSON.stringify({
-              error: "Erro ao atualizar usuário: " + error.message
-            }), {
-              status: 500,
-              headers
-            });
-          } else {
-            console.log("Usuário atualizado com sucesso:", data);
-            console.log("Pagamento MercadoPago processado:", {
-              paymentId,
-              userId,
-              method: isPixPayment ? "pix" : payment.payment_method_id,
-              amount: payment.transaction_amount,
-              expirationDate: expirationDate.toISOString()
-            });
-          }
-        } else {
-          console.log("Pagamento não aprovado, status:", payment.status);
-          if (isPixPayment) {
-            console.log("Pagamento PIX ainda pendente, date_approved:", payment.date_approved);
-          }
-        }
-      } else {
-        console.log("Tipo de evento não é payment:", body.type);
-      }
-      
-      return new Response(JSON.stringify({
-        received: true
-      }), {
-        status: 200,
-        headers
-      });
-    } catch (error) {
-      console.error("Erro no webhook:", error);
-      return new Response(JSON.stringify({
-        error: error.message
-      }), {
-        status: 500,
-        headers
-      });
-    }
-  }
-  return new Response(JSON.stringify({
-    error: "Method not allowed"
-  }), {
-    status: 405,
-    headers
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+};
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
-}); 
+}
+
+async function verifySignature(req: Request, dataId: string) {
+  const secret = Deno.env.get("MERCADOPAGO_WEBHOOK_SECRET");
+  if (!secret) return true;
+
+  const signature = req.headers.get("x-signature");
+  const requestId = req.headers.get("x-request-id") || "";
+  if (!signature) return false;
+
+  const parts: Record<string, string> = {};
+  for (const piece of signature.split(",")) {
+    const [key, value] = piece.split("=");
+    if (key && value) parts[key.trim()] = value.trim();
+  }
+  if (!parts.ts || !parts.v1) return false;
+
+  const manifest = `id:${dataId};request-id:${requestId};ts:${parts.ts};`;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const digest = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(manifest),
+  );
+  const expected = Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+  return expected === parts.v1;
+}
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { headers: corsHeaders });
+  }
+
+  try {
+    const url = new URL(req.url);
+    let body: Record<string, unknown> = {};
+    try {
+      body = await req.json();
+    } catch {
+      body = {};
+    }
+
+    const data = (body?.data || {}) as Record<string, unknown>;
+    const paymentId = String(
+      data.id || url.searchParams.get("data.id") || url.searchParams.get("id") || "",
+    );
+    const type = String(
+      body?.type || body?.topic || url.searchParams.get("type") || "",
+    );
+
+    console.log("Mercado Pago webhook", { type, paymentId });
+
+    if (!paymentId || (type && type !== "payment")) {
+      return jsonResponse({ received: true });
+    }
+
+    if (!(await verifySignature(req, paymentId))) {
+      console.error("Assinatura do webhook inválida");
+      return jsonResponse({ error: "Assinatura inválida" }, 401);
+    }
+
+    const accessToken = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
+    if (!accessToken) {
+      console.error("MERCADOPAGO_ACCESS_TOKEN não configurado");
+      return jsonResponse({ error: "Configuração ausente" }, 500);
+    }
+
+    const paymentResponse = await fetch(
+      `https://api.mercadopago.com/v1/payments/${paymentId}`,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+    );
+    if (!paymentResponse.ok) {
+      console.error("Falha ao consultar pagamento", paymentResponse.status);
+      return jsonResponse({ error: "Pagamento não encontrado" }, 502);
+    }
+    const payment = await paymentResponse.json();
+
+    if (payment.status !== "approved") {
+      return jsonResponse({ received: true, status: payment.status });
+    }
+
+    const userId = payment.external_reference;
+    if (!userId) {
+      console.error("Pagamento aprovado sem external_reference", paymentId);
+      return jsonResponse({ received: true });
+    }
+
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
+    const { data: result, error } = await supabase.rpc(
+      "apply_mercadopago_payment",
+      {
+        p_payment_id: String(payment.id),
+        p_user_id: userId,
+        p_amount: payment.transaction_amount ?? null,
+        p_payment_method_id: payment.payment_method_id ?? null,
+        p_date_approved: payment.date_approved ?? null,
+        p_days: 30,
+      },
+    );
+
+    if (error) {
+      console.error("Erro ao aplicar pagamento", error);
+      return jsonResponse({ error: error.message }, 500);
+    }
+
+    const row = Array.isArray(result) ? result[0] : result;
+    console.log("Pagamento aplicado", {
+      paymentId: String(payment.id),
+      duplicate: row?.duplicate,
+      newEndDate: row?.new_end_date,
+    });
+
+    return jsonResponse({ received: true, duplicate: !!row?.duplicate });
+  } catch (error) {
+    console.error("Erro no webhook do Mercado Pago", error);
+    return jsonResponse({ error: "Erro interno" }, 500);
+  }
+});
