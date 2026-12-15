@@ -185,15 +185,47 @@ serve(async (req) => {
         });
         
         // Atualizar usuário no Supabase
-        await processSubscriptionForUser(
-          supabaseClient, 
+        const processed = await processSubscriptionForUser(
+          supabaseClient,
           stripe,
-          customer.email as string, 
-          invoice.customer as string, 
+          customer.email as string,
+          invoice.customer as string,
           invoice.subscription as string,
           log
         );
-        
+
+        // Registrar a fatura paga para o histórico de assinantes do dono:
+        // novos, renovações e receita de cartão. invoice_id único, aviso
+        // repetido do Stripe não duplica. Se a tabela ainda não existir
+        // neste ambiente, só registra no log e segue, sem derrubar o
+        // webhook nem travar a assinatura do aluno.
+        const paidAtSeconds =
+          invoice.status_transitions?.paid_at || invoice.created;
+        const { error: invoiceRecordError } = await supabaseClient
+          .from("stripe_processed_invoices")
+          .upsert(
+            {
+              invoice_id: invoice.id,
+              user_id: processed.userId,
+              amount:
+                typeof invoice.amount_paid === "number"
+                  ? invoice.amount_paid / 100
+                  : null,
+              currency: invoice.currency || null,
+              billing_reason: invoice.billing_reason || null,
+              paid_at: paidAtSeconds
+                ? new Date(paidAtSeconds * 1000).toISOString()
+                : null,
+            },
+            { onConflict: "invoice_id", ignoreDuplicates: true }
+          );
+        if (invoiceRecordError) {
+          log("AVISO: não foi possível registrar a fatura no histórico", {
+            invoiceId: invoice.id,
+            error: invoiceRecordError.message,
+          });
+        }
+
         return new Response(JSON.stringify({ success: true, event: "invoice.paid" }), {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" }
