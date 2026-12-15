@@ -6,6 +6,7 @@ import { useSubscriptionState } from '../hooks/useSubscriptionState';
 import { fetchAmIAdmin, isOwnerEmail } from '../lib/appAdmin';
 import { currentAIMonthKey, getMonthlyAIUsage } from '../lib/aiUsage';
 import { CommunityPoints, fetchMyCommunityPoints } from '../lib/communityPoints';
+import { recordUsageEvent } from '../lib/usageTracking';
 
 // Create the AuthContext
 const AuthContext = createContext<any | undefined>(undefined);
@@ -321,7 +322,12 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   // Update AI questions count after creating a new AI question
   const updateAIQuestionsCreated = async (incrementBy: number = 1) => {
     if (!user) return;
-    // Administrador tem IA ilimitada: o contador nem anda, para nunca
+    // Painel de uso do dono: registra a geração inclusive para admin,
+    // sem guardar o conteúdo gerado.
+    void recordUsageEvent(user.id, 'used_ai', 'criar_quiz', {
+      quantity: incrementBy,
+    });
+        // Administrador tem IA ilimitada: o contador nem anda, para nunca
     // travar nem virar problema se um dia o acesso for removido.
     if (isAdmin || isOwnerEmail(user?.email)) return;
 
