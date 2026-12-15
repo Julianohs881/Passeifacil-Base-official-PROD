@@ -1,9 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Menu, Plus, ShieldCheck, Star } from "lucide-react";
+import { BarChart3, ChevronDown, Menu, Plus, Settings, ShieldCheck, Star, Upload } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
@@ -11,10 +11,13 @@ import { useToast } from "@/hooks/use-toast";
 import { isCommunityAdmin } from "@/components/Community/communityApi";
 
 const NavBar = () => {
-  const { user, signOut, userProfile, isPro, isAdmin, communityPoints } = useAuth();
+  const { user, signOut, userProfile, isPro, isAdmin, isOwner, communityPoints } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [mobileAdminOpen, setMobileAdminOpen] = useState(false);
+  const adminMenuRef = useRef<HTMLDivElement>(null);
   const [logoSize, setLogoSize] = useState(124); // Altura da imagem; a logo visível ocupa cerca de 26% dela
   const [showLogoEditor, setShowLogoEditor] = useState(false);
   const { toast } = useToast();
@@ -89,7 +92,7 @@ const NavBar = () => {
   }, [userProfile, toast]);
 
   const navLinkClass = (path: string) =>
-    `rounded-full px-4 py-2 font-semibold transition-colors ${
+    `whitespace-nowrap rounded-full px-4 py-2 font-semibold transition-colors ${
       location.pathname === path
         ? "bg-green-100 text-[#0B1F3A]"
         : "text-slate-600 hover:bg-green-50 hover:text-[#0B1F3A]"
@@ -100,6 +103,40 @@ const NavBar = () => {
         ? "bg-green-100 text-[#0B1F3A]"
         : "text-slate-600 hover:bg-green-50 hover:text-[#0B1F3A]"
     }`;
+
+  const showAdminMenu = Boolean(user && (isAdmin || isOwner || isCommunityAdmin(user?.email)));
+  const adminMenuActive = ["/admin/comunidade", "/admin/uso", "/admin/importar"].includes(location.pathname);
+  const adminItemClass = (path: string) =>
+    `flex w-full items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+      location.pathname === path
+        ? "bg-green-100 text-[#0B1F3A]"
+        : "text-slate-600 hover:bg-green-50 hover:text-[#0B1F3A]"
+    }`;
+
+  // Fecha o menu Admin ao trocar de página, clicar fora ou apertar Esc
+  useEffect(() => {
+    setAdminOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!adminOpen) return;
+    const onPointerDown = (event: MouseEvent | TouchEvent) => {
+      if (adminMenuRef.current && !adminMenuRef.current.contains(event.target as Node)) {
+        setAdminOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setAdminOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("touchstart", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("touchstart", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [adminOpen]);
 
   return (
     <nav className="fixed left-0 top-0 z-50 w-full border-b border-slate-200/70 bg-white shadow-[0_2px_16px_rgba(11,31,58,0.06)]">
@@ -213,29 +250,64 @@ const NavBar = () => {
                         Assinatura
                       </Link>
                     )}
-                    {isAdmin && (
-                      <span className="flex items-center gap-1.5 px-3 py-2 text-sm font-extrabold text-[#0B1F3A]">
-                        <ShieldCheck className="h-4 w-4 text-green-600" />
-                        Administrador
-                      </span>
-                    )}
-                    {isCommunityAdmin(user?.email) && (
-                      <Link
-                        to="/admin/comunidade"
-                        className={mobileLinkClass("/admin/comunidade")}
-                        onClick={() => setOpen(false)}
-                      >
-                        Administração
-                      </Link>
-                    )}
-                    {isAdmin && (
-                      <Link
-                        to="/admin/importar"
-                        className={mobileLinkClass("/admin/importar")}
-                        onClick={() => setOpen(false)}
-                      >
-                        Importar questões
-                      </Link>
+                    {showAdminMenu && (
+                      <div>
+                        <button
+                          type="button"
+                          aria-expanded={mobileAdminOpen}
+                          onClick={() => setMobileAdminOpen((value) => !value)}
+                          className={`flex w-full items-center justify-between rounded-2xl px-4 py-3 font-semibold transition-colors ${
+                            adminMenuActive
+                              ? "bg-green-100 text-[#0B1F3A]"
+                              : "text-slate-600 hover:bg-green-50 hover:text-[#0B1F3A]"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <ShieldCheck className="h-4 w-4 text-green-600" />
+                            Admin
+                          </span>
+                          <ChevronDown
+                            className={`h-4 w-4 transition-transform ${mobileAdminOpen ? "rotate-180" : ""}`}
+                          />
+                        </button>
+                        {mobileAdminOpen && (
+                          <div className="ml-3 mt-1 space-y-1 border-l border-green-100 pl-2">
+                            {isAdmin && (
+                              <span className="flex items-center gap-1.5 px-3 py-2 text-sm font-extrabold text-[#0B1F3A]">
+                                <ShieldCheck className="h-4 w-4 text-green-600" />
+                                Administrador
+                              </span>
+                            )}
+                            {isCommunityAdmin(user?.email) && (
+                              <Link
+                                to="/admin/comunidade"
+                                className={mobileLinkClass("/admin/comunidade")}
+                                onClick={() => setOpen(false)}
+                              >
+                                Administração
+                              </Link>
+                            )}
+                            {isOwner && (
+                              <Link
+                                to="/admin/uso"
+                                className={mobileLinkClass("/admin/uso")}
+                                onClick={() => setOpen(false)}
+                              >
+                                Uso do site
+                              </Link>
+                            )}
+                            {isAdmin && (
+                              <Link
+                                to="/admin/importar"
+                                className={mobileLinkClass("/admin/importar")}
+                                onClick={() => setOpen(false)}
+                              >
+                                Importar questões
+                              </Link>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     )}
                     <Button 
                       variant="ghost" 
@@ -284,23 +356,72 @@ const NavBar = () => {
             </Link>
           )}
 
-          {user && isAdmin && (
-            <span className="flex items-center gap-1.5 rounded-full bg-green-50 px-3 py-1.5 text-sm font-extrabold text-[#0B1F3A] ring-1 ring-green-200">
-              <ShieldCheck className="h-4 w-4 text-green-600" />
-              Administrador
-            </span>
-          )}
-
-          {isCommunityAdmin(user?.email) && (
-            <Link to="/admin/comunidade" className={navLinkClass("/admin/comunidade")}>
-              Administração
-            </Link>
-          )}
-
-          {user && isAdmin && (
-            <Link to="/admin/importar" className={navLinkClass("/admin/importar")}>
-              Importar questões
-            </Link>
+          {showAdminMenu && (
+            <div ref={adminMenuRef} className="relative shrink-0">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={adminOpen}
+                onClick={() => setAdminOpen((value) => !value)}
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2 ${
+                  adminOpen || adminMenuActive
+                    ? "bg-green-100 text-[#0B1F3A]"
+                    : "text-slate-600 hover:bg-green-50 hover:text-[#0B1F3A]"
+                }`}
+              >
+                <ShieldCheck className="h-4 w-4 text-green-600" />
+                Admin
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform ${adminOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+              {adminOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-[calc(100%+8px)] z-50 w-60 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_16px_40px_rgba(11,31,58,0.14)]"
+                >
+                  {isAdmin && (
+                    <span className="mb-1 flex items-center gap-1.5 rounded-xl bg-green-50 px-3.5 py-2.5 text-sm font-extrabold text-[#0B1F3A] ring-1 ring-green-200">
+                      <ShieldCheck className="h-4 w-4 text-green-600" />
+                      Administrador
+                    </span>
+                  )}
+                  {isCommunityAdmin(user?.email) && (
+                    <Link
+                      role="menuitem"
+                      to="/admin/comunidade"
+                      className={adminItemClass("/admin/comunidade")}
+                      onClick={() => setAdminOpen(false)}
+                    >
+                      <Settings className="h-4 w-4 text-green-600" />
+                      Administração
+                    </Link>
+                  )}
+                  {isOwner && (
+                    <Link
+                      role="menuitem"
+                      to="/admin/uso"
+                      className={adminItemClass("/admin/uso")}
+                      onClick={() => setAdminOpen(false)}
+                    >
+                      <BarChart3 className="h-4 w-4 text-green-600" />
+                      Uso do site
+                    </Link>
+                  )}
+                  {isAdmin && (
+                    <Link
+                      role="menuitem"
+                      to="/admin/importar"
+                      className={adminItemClass("/admin/importar")}
+                      onClick={() => setAdminOpen(false)}
+                    >
+                      <Upload className="h-4 w-4 text-green-600" />
+                      Importar questões
+                    </Link>
+                  )}
+                </div>
+              )}
+            </div>
           )}
 
           {user && communityPoints && (
@@ -308,7 +429,7 @@ const NavBar = () => {
               to="/explore?aba=perguntas"
               aria-label={`Meus pontos da Comunidade: ${communityPoints.balance} de ${communityPoints.redeemCost}`}
               title="Pontos da Comunidade: responda e troque por dias de Provas e Atividades"
-              className="ml-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1.5 text-sm font-extrabold text-[#0B1F3A] ring-1 ring-amber-200 transition-colors hover:bg-amber-100"
+              className="ml-1 inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-3 py-1.5 text-sm font-extrabold text-[#0B1F3A] ring-1 ring-amber-200 transition-colors hover:bg-amber-100"
             >
               <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
               {communityPoints.balance}/{communityPoints.redeemCost}
@@ -319,7 +440,7 @@ const NavBar = () => {
             <Link
               to="/explore?aba=perguntas&perguntar=1"
               aria-label="Perguntar para a comunidade"
-              className="ml-2 inline-flex items-center gap-1 rounded-full bg-green-600 px-3.5 py-1.5 text-sm font-bold text-white transition-colors hover:bg-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
+              className="ml-2 inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-green-600 px-3.5 py-1.5 text-sm font-bold text-white transition-colors hover:bg-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
             >
               <Plus className="h-3.5 w-3.5" /> Perguntar
             </Link>
@@ -337,7 +458,7 @@ const NavBar = () => {
                     </AvatarFallback>
                   )}
                 </Avatar>
-                <span className="hidden md:inline font-medium">
+                <span className="hidden max-w-[160px] truncate font-medium lg:inline">
                   {userProfile?.name || "Perfil"}
                 </span>
               </Link>
