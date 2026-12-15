@@ -5,6 +5,7 @@ import { supabase } from '@/utils/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { useQuizAccessLimits } from './useQuizAccessLimits';
 import { Quiz, Question, QuestionStatus, QuizResult } from '@/types';
+import { recordUsageEvent } from '@/lib/usageTracking';
 
 export const useQuiz = (quizId: string | undefined) => {
   const { toast } = useToast();
@@ -506,6 +507,12 @@ export const useQuiz = (quizId: string | undefined) => {
     if (userAnswers[questionId] !== undefined) {
       return;
     }
+    
+        if (user?.id && quizId) {
+                void recordUsageEvent(user.id, 'answered_quiz_question', 'provas', {
+                  quizId,
+                });
+        }
     
     // Atualizar as respostas do usuário
     setUserAnswers(prev => ({
