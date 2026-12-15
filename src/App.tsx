@@ -10,11 +10,13 @@ import Explore from "./pages/Explore";
 import QuestionDetail from "./pages/QuestionDetail";
 import CommunityAdmin from "./pages/CommunityAdmin";
 import AdminImport from "./pages/AdminImport";
+import OwnerUsage from "./pages/OwnerUsage";
 import NotFound from "./pages/NotFound";
 import UserProfile from "./pages/UserProfile";
 import Subscription from "./pages/Subscription"; 
 import ProtectedRoute from "./components/ProtectedRoute";
 import NavBar from "./components/NavBar";
+import UsageTracker from "./components/UsageTracker";
 import CreateQuiz from "./pages/CreateQuiz";
 import AuthCallback from "./pages/AuthCallback";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -142,6 +144,7 @@ function AppContent() {
   return (
     <div className="min-h-screen bg-[#F6F8FB]">
       <NavBar />
+      <UsageTracker />
       <SubscriptionVerifier />
       <ReturnAfterLogin />
       <main className="pt-[72px]">
@@ -239,6 +242,15 @@ function AppContent() {
             element={
               <ProtectedRoute>
                 <AdminImport />
+              </ProtectedRoute>
+            }
+          />
+          {/* Painel de uso: só o dono, trava também no banco. */}
+          <Route
+            path="/admin/uso"
+            element={
+              <ProtectedRoute>
+                <OwnerUsage />
               </ProtectedRoute>
             }
           />
