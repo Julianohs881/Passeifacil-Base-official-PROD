@@ -30,17 +30,23 @@ const QuestionOptions: React.FC<QuestionOptionsProps> = ({
   };
 
   return (
-    <div className="space-y-3 mt-6 w-full">
+    // key por questão: alternativas remontam limpas ao trocar,
+    // sem carregar verde/transição da questão anterior no celular.
+    <div key={question.id} className="space-y-3 mt-6 w-full">
       {question.options.map((option, index) => {
         const optionId = `option-${question.id}-${index}`;
         const isSelected = userAnswer === index;
         const isCorrectOption = question.correct_index === index;
 
         let optionClass =
-          "relative p-4 sm:p-5 border-2 rounded-3xl cursor-pointer transition-colors w-full break-words bg-white border-slate-200 text-[#0B1F3A] font-medium";
+          "relative p-4 sm:p-5 border-2 rounded-3xl cursor-pointer transition-colors w-full break-words bg-white border-slate-200 text-[#0B1F3A] font-medium select-none touch-manipulation [-webkit-tap-highlight-color:transparent]";
 
         if (!isAnswered) {
-          optionClass += " hover:border-green-400 hover:bg-green-50/60 sm:hover:-translate-y-px";
+          // Hover só onde existe mouse de verdade. No celular o
+          // hover do toque fica preso na mesma posição e a próxima
+          // questão já nascia verde, parecendo respondida.
+          optionClass +=
+            " [@media(hover:hover)]:hover:border-green-400 [@media(hover:hover)]:hover:bg-green-50/60 [@media(hover:hover)]:hover:-translate-y-px";
         } else if (isSelected) {
           optionClass += isCorrectOption
             ? " bg-green-50 border-green-500"

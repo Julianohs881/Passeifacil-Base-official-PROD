@@ -51,12 +51,14 @@ export default function Review() {
                 const isCorrect = i === q.correct_index;
                 const show = picked !== null;
                 return (
-                  <button key={i} disabled={show}
-                    onClick={() => { setPicked(i); if (isCorrect) setHits(hits + 1); }}
-                    className={`w-full rounded-xl border p-3 text-left ${
+                  <button key={`${q.id}-${i}`} disabled={show}
+                    onClick={(e) => { e.currentTarget.blur(); setPicked(i); if (isCorrect) setHits(hits + 1); }}
+                    className={`w-full select-none touch-manipulation rounded-xl border p-3 text-left [-webkit-tap-highlight-color:transparent] focus:outline-none ${
                       show && isCorrect ? "border-green-500 bg-green-50" :
                       show && picked === i ? "border-red-400 bg-red-50" :
-                      "border-slate-200 hover:border-green-500"}`}>
+                      // Hover só com mouse: no celular ele fica preso
+                      // e a próxima questão nasce verde.
+                      "border-slate-200 [@media(hover:hover)]:hover:border-green-500"}`}>
                     {opt}
                     {show && isCorrect && <CheckCircle2 className="ml-2 inline h-4 w-4 text-green-600" />}
                     {show && picked === i && !isCorrect && <XCircle className="ml-2 inline h-4 w-4 text-red-500" />}
