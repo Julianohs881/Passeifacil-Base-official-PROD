@@ -1195,7 +1195,8 @@ export default function Duel() {
 
         {/* Resultado / aguardando amigo terminar */}
         {myDone && !callExpired && (
-          <div className={`mt-6 rounded-2xl p-5 text-center ${iWon ? "bg-green-50" : tied ? "bg-amber-50" : "bg-slate-50"}`}>
+          <div className={`text-center ${duel.other_finished ? "mt-3" : `mt-6 rounded-2xl p-5 ${iWon ? "bg-green-50" : tied ? "bg-amber-50" : "bg-slate-50"}`}`}>
+            {!duel.other_finished && (<>
             <Trophy className={`mx-auto h-12 w-12 ${iWon ? "duel-bounce-soft text-amber-500" : "text-slate-400"}`} />
             <div className="mt-2 text-xl font-extrabold text-[#0B1F3A]">
               {duel.other_finished
@@ -1215,6 +1216,7 @@ export default function Duel() {
               {duel.other_finished && duel.other_correct != null &&
                 <> · Amigo: {duel.other_correct}/{totalQuestions} em {formatDuration(duel.other_duration)}</>}
             </p>
+            </>)}
             {duel.other_finished && duel.other_correct != null && myDone.correct === duel.other_correct && (
               <p className="mx-auto mt-3 w-fit rounded-full bg-amber-100 px-4 py-1.5 text-sm font-extrabold text-amber-900">
                 {tied
@@ -1223,47 +1225,9 @@ export default function Duel() {
               </p>
             )}
             {duel.other_finished && series && (
-              <div className="duel-pop mx-auto mt-4 max-w-sm rounded-3xl border-2 border-amber-200 bg-white px-4 py-3 shadow">
-                <p className="text-xs font-black uppercase tracking-wide text-slate-500">🏆 Série melhor de 3</p>
-                <div className="mt-1 flex items-center justify-center gap-3">
-                  <span className="min-w-16 text-right text-sm font-extrabold text-green-700">Você</span>
-                  <span className="text-4xl font-black text-[#0B1F3A]">{series.mine} <span className="text-2xl text-slate-400">-</span> {series.other}</span>
-                  <span className="min-w-16 text-left text-sm font-extrabold text-orange-600">{otherName}</span>
-                </div>
-                <div className="mt-2 flex items-center justify-center gap-4" aria-label={`Vitórias: você ${series.mine}, ${otherName} ${series.other}`}>
-                  <span className="flex gap-1.5">
-                    {[0, 1].map((i) => (
-                      <span key={i} className={`h-3.5 w-3.5 rounded-full border-2 ${i < series.mine ? "border-green-600 bg-green-500" : "border-slate-300 bg-white"}`} />
-                    ))}
-                  </span>
-                  <span className="text-xs font-bold text-slate-400">vitórias</span>
-                  <span className="flex gap-1.5">
-                    {[0, 1].map((i) => (
-                      <span key={i} className={`h-3.5 w-3.5 rounded-full border-2 ${i < series.other ? "border-orange-500 bg-orange-400" : "border-slate-300 bg-white"}`} />
-                    ))}
-                  </span>
-                </div>
-                {series.history.length > 0 && (
-                  <div className="mt-2 flex items-center justify-center gap-1.5" aria-label="Histórico da série">
-                    {series.history.map((h, i) => (
-                      <span key={i} title={h === "mine" ? "Você ganhou" : h === "other" ? `${otherName} ganhou` : "Empate"}
-                            className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black text-white ${
-                              h === "mine" ? "bg-green-500" : h === "other" ? "bg-orange-400" : "bg-slate-400"}`}>
-                        {h === "mine" ? "V" : h === "other" ? "D" : "="}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                <p className="mt-2 text-sm font-extrabold text-[#0B1F3A]">
-                  {series.mine >= 2
-                    ? "🎉 Você fechou a série!"
-                    : series.other >= 2
-                      ? `🏆 ${otherName} fechou a série`
-                      : series.mine === 1 && series.other === 1
-                        ? "🔥 Próxima decide!"
-                        : "Quem fizer 2 vitórias leva a série"}
-                </p>
-              </div>
+              <p className="mx-auto mt-1 w-fit rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-extrabold text-slate-700">
+                🏆 Série {series.mine} - {series.other} · {series.mine >= 2 ? "você fechou a série!" : series.other >= 2 ? `${otherName} fechou a série` : series.mine === 1 && series.other === 1 ? "próxima decide!" : "quem fizer 2 vitórias leva"}
+              </p>
             )}
             {duel.other_finished && otherId && (
               <DuelResultChat
