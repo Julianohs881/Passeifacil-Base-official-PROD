@@ -954,46 +954,43 @@ export default function Duel() {
           combo={combo}
           countdown={counting ? countdown : null}
           rightWaiting={!duel.opponent_id}
+          topContent={isParticipant && (accepted || attemptId || myDone) ? (
+            // Placar compacto acima dos mascotes, dentro da arena
+            // fixa: continua aparecendo ao rolar no celular.
+            <div className="grid grid-cols-2 gap-3 rounded-xl bg-white/90 px-2.5 py-2 shadow-sm ring-1 ring-slate-200/70">
+              <div className="min-w-0">
+                <div className="mb-1 flex items-baseline justify-between gap-1 text-[11px] font-bold text-slate-600">
+                  <span className="truncate">Você{combo >= 2 && <span className="text-orange-600"> · 🔥x{combo}</span>}</span>
+                  <span className="shrink-0">{myDone ? `${myDone.correct}/${totalQuestions} acertos` : `${answeredCount}/${totalQuestions} respondidas`}</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                  <div className={`h-full rounded-full bg-green-500 ${bothDone ? "" : "transition-all duration-500"}`}
+                       style={{ width: `${myDone ? (myDone.correct / totalQuestions) * 100 : myProgressPct}%` }} />
+                </div>
+              </div>
+              <div className="min-w-0">
+                <div className="mb-1 flex items-baseline justify-between gap-1 text-[11px] font-bold text-slate-600">
+                  <span className="truncate">{firstName(isCreator ? duel.opponent_name : duel.creator_name)}</span>
+                  <span className="shrink-0">
+                    {duel.other_finished
+                      ? `terminou · ${duel.other_correct}/${totalQuestions} acertos`
+                      : otherLive
+                        ? `questão ${Math.min(otherLive.current, totalQuestions)} de ${totalQuestions}`
+                        : counting
+                          ? "na contagem 🥊"
+                          : accepted
+                            ? "preparando"
+                            : "aguardando"}
+                  </span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                  <div className={`h-full rounded-full bg-amber-400 ${bothDone ? "" : "transition-all duration-500"}`}
+                       style={{ width: `${duel.other_finished && duel.other_correct != null ? (duel.other_correct / totalQuestions) * 100 : otherProgressPct}%` }} />
+                </div>
+              </div>
+            </div>
+          ) : undefined}
         />
-
-        {/* Placar ao vivo: progresso dos dois, sem gabarito */}
-        {isParticipant && (accepted || attemptId || myDone) && (
-          <div className="mt-4 space-y-3 rounded-2xl bg-slate-50 p-4">
-            <div>
-              <div className="mb-1 flex justify-between text-xs font-bold text-slate-600">
-                <span>Você {combo >= 2 && <span className="text-orange-600">· combo x{combo}</span>}</span>
-                <span>{myDone ? `${myDone.correct}/${totalQuestions} acertos` : `${answeredCount}/${totalQuestions} respondidas`}</span>
-              </div>
-              <div className="h-3 overflow-hidden rounded-full bg-slate-200">
-                <div className={`h-full rounded-full bg-green-500 ${bothDone ? "" : "transition-all duration-500"}`}
-                     style={{ width: `${bothDone && myDone ? (myDone.correct / totalQuestions) * 100 : myDone ? (myDone.correct / totalQuestions) * 100 : myProgressPct}%` }} />
-              </div>
-            </div>
-            <div>
-              <div className="mb-1 flex justify-between text-xs font-bold text-slate-600">
-                <span>{firstName(isCreator ? duel.opponent_name : duel.creator_name)}</span>
-                <span>
-                  {duel.other_finished
-                    ? `terminou · ${duel.other_correct}/${totalQuestions} acertos`
-                    : otherLive
-                      ? `respondendo · questão ${Math.min(otherLive.current, totalQuestions)} de ${totalQuestions}`
-                      : counting
-                        ? "na contagem com você 🥊"
-                        : accepted
-                          ? "preparando para começar"
-                          : "aguardando entrar"}
-                </span>
-              </div>
-              <div className="h-3 overflow-hidden rounded-full bg-slate-200">
-                <div className={`h-full rounded-full bg-amber-400 ${bothDone ? "" : "transition-all duration-500"}`}
-                     style={{ width: `${duel.other_finished && duel.other_correct != null ? (duel.other_correct / totalQuestions) * 100 : otherProgressPct}%` }} />
-              </div>
-            </div>
-            <p className="text-[11px] font-semibold text-slate-400">
-              Barra durante o jogo = questões respondidas · no resultado = acertos de {totalQuestions}.
-            </p>
-          </div>
-        )}
 
         {callExpired && (
           <div className="mt-6 rounded-2xl bg-slate-100 p-5 text-center">

@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 export type MascotMood =
   | "waiting"
   | "countdown"
@@ -21,6 +23,9 @@ interface DuelArenaProps {
   combo?: number;
   countdown?: number | null;
   rightWaiting?: boolean;
+  // Placar compacto acima dos mascotes: fica dentro da arena fixa,
+  // então continua visível ao rolar até a questão no celular.
+  topContent?: ReactNode;
 }
 
 export const duelMascotCss = `
@@ -248,7 +253,7 @@ function speechFor(mood: MascotMood, side: "left" | "right", name = "") {
 /** Ringue do duelo: dois mascotes originais de luva, um de cada lado. */
 export default function DuelArena({
   leftName, rightName, leftMood, rightMood, leftLabel, rightLabel,
-  combo = 0, countdown, rightWaiting,
+  combo = 0, countdown, rightWaiting, topContent,
 }: DuelArenaProps) {
   const effectiveRightMood: MascotMood = rightWaiting ? "ghost" : rightMood;
   const leftSpeech = speechFor(leftMood, "left", leftName);
@@ -262,6 +267,7 @@ export default function DuelArena({
   return (
     <div className={`sticky top-[76px] z-30 mt-4 overflow-hidden rounded-3xl border-2 border-green-200 bg-gradient-to-b from-sky-100 via-emerald-50 to-amber-50 px-2 pb-3 pt-5 shadow-md sm:px-5 ${impact ? "arena-impact" : ""}`}>
       <style>{duelMascotCss}</style>
+      {topContent && <div className="relative z-40 -mt-2 mb-1">{topContent}</div>}
       {/* cordas do ringue */}
       <div className="ring-rope pointer-events-none absolute inset-x-0 top-9 h-1.5 bg-red-400/70" aria-hidden />
       <div className="ring-rope pointer-events-none absolute inset-x-0 top-16 h-1.5 bg-blue-400/60" style={{ animationDelay: ".5s" }} aria-hidden />
