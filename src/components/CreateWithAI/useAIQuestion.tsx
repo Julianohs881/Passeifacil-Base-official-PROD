@@ -35,6 +35,7 @@ interface PDFProcessingSummary {
 interface GenerateQuestionResult {
   questions: GeneratedAIQuestion[];
   summary?: PDFProcessingSummary;
+  quota?: { used: number; remaining: number; limit: number; is_admin: boolean };
 }
 
 interface ExistingQuizQuestion {
@@ -169,7 +170,7 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
 
       if (error) throw error;
 
-      const { questions: generatedQuestionList, summary } = splitGeneratedResult(generatedQuestions);
+      const { questions: generatedQuestionList, summary, quota } = splitGeneratedResult(generatedQuestions);
 
       if (!Array.isArray(generatedQuestionList) || generatedQuestionList.length === 0) {
         throw new Error("A resposta gerada não contém dados válidos");
@@ -258,8 +259,11 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
 
       await updateAIQuestionsCreated(uniqueQuestions.length);
 
-      const newTotal = aiQuestionsCreated + uniqueQuestions.length;
-      const remaining = Math.max(0, aiUsage.limit - newTotal);
+      // Quem conta é o servidor (reserva de 50/mês na Edge Function);
+      // aqui só mostramos o saldo que ele devolveu.
+      const remaining = quota && !quota.is_admin
+        ? Math.max(0, quota.remaining)
+        : Math.max(0, aiUsage.limit - (aiQuestionsCreated + generatedQuestionList.length));
       const summaryParts = [
         summary?.questionsFound !== undefined ? `Encontradas: ${summary.questionsFound}` : `Encontradas: ${generatedQuestionList.length}`,
         `Importadas: ${uniqueQuestions.length}`,

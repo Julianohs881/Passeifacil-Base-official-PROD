@@ -147,7 +147,7 @@ const QuizCard = ({ quiz, onDelete, onEdit, onToggleVisibility, onStartQuiz }: Q
           </div>
 
           <div className="mt-auto pt-5">
-            <span className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-green-600 font-bold text-white shadow-[0_8px_20px_rgba(22,163,74,0.28)] transition-colors group-hover:bg-green-700">
+            <span className="flex h-11 w-full items-center justify-center gap-2 rounded-full border-2 border-green-600 bg-white font-bold text-green-700 transition-colors group-hover:bg-green-600 group-hover:text-white">
               <Play className="h-4 w-4 fill-current" />
               Começar
             </span>

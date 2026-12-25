@@ -6,7 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Crown } from "lucide-react";
+import { Crown, Flame, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import PointsCard from "./PointsCard";
 import {
@@ -14,6 +14,8 @@ import {
   UserCommunityStats,
   badgesForStats,
   emptyStats,
+  fetchEditorRoles,
+  fetchHelpStreak,
   fetchSpecialists,
   fetchUsersStats,
 } from "./communityApi";
@@ -52,6 +54,16 @@ export function AuthorAvatar({
       className={`${cls} flex shrink-0 items-center justify-center rounded-full bg-[#0B1F3A] font-extrabold text-white ring-2 ring-green-100`}
     >
       {initials(name)}
+    </span>
+  );
+}
+
+/** Equipe do Passei Fácil: dono é Admin, quem ele nomeou (luan) é Editor. */
+export function EditorSeal({ role }: { role?: "admin" | "editor" | null }) {
+  if (!role) return null;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-[#0B1F3A] px-2 py-0.5 text-[11px] font-extrabold text-white ring-1 ring-[#0B1F3A]">
+      <ShieldCheck className="h-3 w-3" /> {role === "admin" ? "Admin" : "Editor"}
     </span>
   );
 }
@@ -108,16 +120,25 @@ export function AuthorProfileDialog({
   const { user } = useAuth();
   const [stats, setStats] = useState<UserCommunityStats>(emptyStats());
   const [specialistSubjects, setSpecialistSubjects] = useState<string[]>([]);
+  const [editorRole, setEditorRole] = useState<"admin" | "editor" | null>(null);
+  const [helpStreak, setHelpStreak] = useState(0);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!open || !userId) return;
     setLoading(true);
-    Promise.all([fetchUsersStats([userId]), fetchSpecialists()]).then(([statsMap, specialists]) => {
+    Promise.all([
+      fetchUsersStats([userId]),
+      fetchSpecialists(),
+      fetchEditorRoles([userId]),
+      fetchHelpStreak(userId),
+    ]).then(([statsMap, specialists, roles, streak]) => {
       setStats(statsMap[userId] || emptyStats());
       setSpecialistSubjects(
         specialists.filter((s: Specialist) => s.user_id === userId).map((s) => s.subject)
       );
+      setEditorRole(roles[userId] || null);
+      setHelpStreak(streak?.current_streak || 0);
       setLoading(false);
     });
   }, [open, userId]);
@@ -138,6 +159,14 @@ export function AuthorProfileDialog({
                 {name}
               </DialogTitle>
               <DialogDescription>Perfil na Comunidade Passei Fácil</DialogDescription>
+              <span className="mt-1 flex flex-wrap gap-1.5">
+                <EditorSeal role={editorRole} />
+                {helpStreak > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-extrabold text-orange-800 ring-1 ring-orange-300">
+                    <Flame className="h-3 w-3" /> {helpStreak} {helpStreak === 1 ? "dia" : "dias"} ajudando
+                  </span>
+                )}
+              </span>
             </div>
           </div>
         </DialogHeader>

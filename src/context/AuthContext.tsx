@@ -4,7 +4,7 @@ import { supabase } from '../integrations/supabase/client';
 import { UserProfile, UserPlan } from '../types';
 import { useSubscriptionState } from '../hooks/useSubscriptionState';
 import { fetchAmIAdmin, isOwnerEmail } from '../lib/appAdmin';
-import { currentAIMonthKey, getMonthlyAIUsage } from '../lib/aiUsage';
+import { getMonthlyAIUsage } from '../lib/aiUsage';
 import { CommunityPoints, fetchMyCommunityPoints } from '../lib/communityPoints';
 import { recordUsageEvent } from '../lib/usageTracking';
 
@@ -66,12 +66,17 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   // Atualize a assinatura de loadUserProfile para aceitar email
   const loadUserProfile = async (userId: string, userEmail?: string) => {
+    let completed = false;
     try {
       // Verifica cache primeiro
       const cached = profileCache.current[userId];
       if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+        // Admin/editor (ex.: luan) conta como Premium: confere antes
+        // de liberar a tela, senao os botoes piscam "Premium" e a
+        // trava aparece para quem ja tem acesso total.
+        setIsAdmin(await fetchAmIAdmin(userEmail));
         setUserProfile(cached.profile);
-        setIsProfileLoaded(true);
+        completed = true;
         refreshCommunityPoints();
         return;
       }
@@ -107,7 +112,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       if (error) {
         console.error("Erro ao carregar perfil do usuário:", error);
         setProfileError(error);
-        setIsProfileLoaded(true);
+        completed = true;
         return;
       }
 
@@ -138,11 +143,15 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } else {
         setUserProfile(null);
       }
+      completed = true;
     } catch (error) {
       console.error("Erro ao carregar perfil do usuário:", error);
       setProfileError(error instanceof Error ? error : new Error(String(error)));
     } finally {
-      setIsProfileLoaded(true);
+      // Chamada repetida barrada pelo freio de 2s nao marca como
+      // carregado: perfil/admin ainda estao a caminho e a tela nao
+      // pode decidir Premium antes disso.
+      if (completed) setIsProfileLoaded(true);
     }
   };
 
@@ -319,108 +328,24 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return getMonthlyAIUsage(userProfile).remaining <= 0;
   };
   
-  // Update AI questions count after creating a new AI question
+  // O contador de IA (50/mês) agora é do servidor: a Edge Function
+  // reserva e acerta a cota antes de gerar. Aqui só registramos o uso
+  // no painel e recarregamos o perfil para mostrar o saldo novo, sem
+  // incrementar nada pela tela (senão contaria duas vezes).
   const updateAIQuestionsCreated = async (incrementBy: number = 1) => {
     if (!user) return;
-    // Painel de uso do dono: registra a geração inclusive para admin,
-    // sem guardar o conteúdo gerado.
     void recordUsageEvent(user.id, 'used_ai', 'criar_quiz', {
       quantity: incrementBy,
     });
-        // Administrador tem IA ilimitada: o contador nem anda, para nunca
-    // travar nem virar problema se um dia o acesso for removido.
-    if (isAdmin || isOwnerEmail(user?.email)) return;
-
-    try {
-      const monthKey = currentAIMonthKey();
-      const newCount = getMonthlyAIUsage(userProfile).used + incrementBy;
-
-      let { error } = await supabase
-        .from('profiles')
-        .update({
-          ai_questions_created: newCount,
-          ai_questions_month: monthKey
-        })
-        .eq('id', user.id);
-
-      // Migration do mês ainda não aplicada neste ambiente: grava só
-      // o contador antigo, do jeito que era, sem quebrar a geração.
-      if (error && /ai_questions_month/.test(error.message || '')) {
-        const legacyCount = (userProfile?.ai_questions_created || 0) + incrementBy;
-        const fallback = await supabase
-          .from('profiles')
-          .update({ ai_questions_created: legacyCount })
-          .eq('id', user.id);
-        error = fallback.error;
-        if (!error && userProfile) {
-          const updatedProfile = {
-            ...userProfile,
-            ai_questions_created: legacyCount,
-            ai_month_column_missing: true
-          };
-          profileCache.current[user.id] = {
-            profile: updatedProfile,
-            timestamp: Date.now()
-          };
-          setUserProfile(updatedProfile);
-        }
-        if (error) throw error;
-        await updateUserProfile();
-        return;
-      }
-
-      if (error) throw error;
-
-      if (userProfile) {
-        const updatedProfile = {
-          ...userProfile,
-          ai_questions_created: newCount,
-          ai_questions_month: monthKey,
-          ai_month_column_missing: false
-        };
-
-        profileCache.current[user.id] = {
-          profile: updatedProfile,
-          timestamp: Date.now()
-        };
-
-        setUserProfile(updatedProfile);
-      }
-
-      await updateUserProfile();
-
-    } catch (error) {
-      console.error("Error updating AI questions count:", error);
-    }
+    delete profileCache.current[user.id];
+    lastProfileCheck.current = 0;
+    await loadUserProfile(user.id, user.email);
   };
 
-  // Reset AI questions counter
+  // Reset direto pela tela não existe mais: o contador só muda pelo
+  // servidor e renova sozinho ao virar o mês.
   const resetAIQuestionsCount = async () => {
-    if (!user) return;
-
-    try {
-      let { error } = await supabase
-        .from('profiles')
-        .update({
-          ai_questions_created: 0,
-          ai_questions_month: currentAIMonthKey()
-        })
-        .eq('id', user.id);
-      if (error && /ai_questions_month/.test(error.message || '')) {
-        const fallback = await supabase
-          .from('profiles')
-          .update({ ai_questions_created: 0 })
-          .eq('id', user.id);
-        error = fallback.error;
-      }
-
-      if (error) throw error;
-
-      await updateUserProfile();
-
-    } catch (error) {
-      console.error("Error resetting AI questions count:", error);
-    }
+    return;
   };
 
   // Get AI usage statistics

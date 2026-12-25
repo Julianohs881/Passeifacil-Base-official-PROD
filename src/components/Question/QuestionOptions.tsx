@@ -37,10 +37,10 @@ const QuestionOptions: React.FC<QuestionOptionsProps> = ({
         const isCorrectOption = question.correct_index === index;
 
         let optionClass =
-          "relative p-4 sm:p-5 border-2 rounded-3xl cursor-pointer transition-all w-full break-words bg-white border-slate-200 text-[#0B1F3A] font-medium";
+          "relative p-4 sm:p-5 border-2 rounded-3xl cursor-pointer transition-colors w-full break-words bg-white border-slate-200 text-[#0B1F3A] font-medium";
 
         if (!isAnswered) {
-          optionClass += " hover:border-green-400 hover:bg-green-50/60 hover:-translate-y-px";
+          optionClass += " hover:border-green-400 hover:bg-green-50/60 sm:hover:-translate-y-px";
         } else if (isSelected) {
           optionClass += isCorrectOption
             ? " bg-green-50 border-green-500"
@@ -71,6 +71,11 @@ const QuestionOptions: React.FC<QuestionOptionsProps> = ({
               </div>
               <div className="flex-1 pr-8 pt-1.5 leading-relaxed">
                 {renderFormattedText(option)}
+                {isAnswered && isCorrectOption && (
+                  <span className="ml-2 inline-flex rounded-full bg-green-600 px-2 py-0.5 align-middle text-[11px] font-black text-white">
+                    ✅ certa
+                  </span>
+                )}
               </div>
               {isAnswered && isSelected && isCorrectOption && (
                 <CheckCircle className="h-5 w-5 text-green-600 ml-2 mt-0.5 flex-shrink-0 absolute right-4 top-1/2 -translate-y-1/2" />
@@ -86,6 +91,23 @@ const QuestionOptions: React.FC<QuestionOptionsProps> = ({
         );
       })}
       
+      {/* Feedback imediato: acertou/errou e qual é a certa, antes
+          de mudar sozinho para a próxima questão. */}
+      {isAnswered && (
+        <div
+          role="status"
+          className={`rounded-2xl border-2 px-4 py-3 text-center text-base font-black ${
+            userAnswer === question.correct_index
+              ? "border-green-500 bg-green-50 text-green-800"
+              : "border-red-400 bg-red-50 text-red-700"
+          }`}
+        >
+          {userAnswer === question.correct_index
+            ? "✅ Acertou!"
+            : `❌ Errou. A resposta certa é a ${String.fromCharCode(65 + question.correct_index)}, destacada em verde.`}
+        </div>
+      )}
+
       {/* Exibir estatísticas das respostas após o usuário responder */}
       {isAnswered && (
         <AnswerStatsComponent

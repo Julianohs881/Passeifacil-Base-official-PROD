@@ -15,6 +15,9 @@ import QuestionExplanation from "./Question/QuestionExplanation";
 import DeleteQuestionDialog from "./Question/DeleteQuestionDialog";
 import { useQuestionShare } from "./Question/useQuestionShare";
 import FormattedText from "./Question/FormattedText";
+import { Flag } from "lucide-react";
+import { reportQuestion } from "@/lib/questionBank";
+import { useToast } from "@/hooks/use-toast";
 interface QuestionCardProps {
   question: Question;
   userAnswers: Record<string, number>;
@@ -48,6 +51,8 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
   onUpgradeClick
 }) => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [reported, setReported] = useState(false);
+  const { toast } = useToast();
   const userAnswer = userAnswers[question.id];
   const isAnswered = userAnswer !== undefined;
   const {
@@ -68,7 +73,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
     handleCloseShareDialog
   } = useQuestionShare(question, isPROUser);
   return <div className="flex flex-col h-full">
-      <Card className="mx-auto w-full max-w-3xl flex-1 overflow-auto rounded-[2rem] border-slate-200/70 p-5 shadow-[0_2px_10px_rgba(11,31,58,0.06),0_16px_40px_rgba(11,31,58,0.07)] sm:p-8">
+      <Card className="mx-auto w-full max-w-3xl flex-1 rounded-[2rem] border-slate-200/70 p-5 shadow-none sm:overflow-auto sm:p-8 sm:shadow-[0_2px_10px_rgba(11,31,58,0.06),0_16px_40px_rgba(11,31,58,0.07)]">
         <div className="mb-6">
           <div className="mb-3 flex items-center justify-between gap-3">
             <Badge className="rounded-full bg-green-100 px-3 py-1 text-sm font-bold text-green-700 hover:bg-green-100">
@@ -80,7 +85,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
           </div>
           <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={currentIndex + 1} aria-valuemin={1} aria-valuemax={totalQuestions}>
             <div
-              className="h-full rounded-full bg-gradient-to-r from-green-500 to-emerald-500 transition-all duration-300"
+              className="h-full rounded-full bg-gradient-to-r from-green-500 to-emerald-500 transition-[width] duration-300"
               style={{ width: `${totalQuestions > 0 ? ((currentIndex + 1) / totalQuestions) * 100 : 0}%` }}
             />
           </div>
@@ -129,6 +134,30 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
 
 
         <QuestionExplanation explanation={question.explanation} isVisible={isAnswered} />
+
+        {isAnswered && user && (
+          <div className="mt-4 flex justify-end">
+            <button
+              type="button"
+              disabled={reported}
+              onClick={async () => {
+                const result = await reportQuestion(question.id, "gabarito_errado");
+                if (result.ok) setReported(true);
+                toast({
+                  title: result.ok ? "Reclamação enviada" : "Não deu para enviar",
+                  description: result.ok
+                    ? "A questão entra na fila de revisão do banco."
+                    : result.error || "Tenta de novo em alguns segundos.",
+                  variant: result.ok ? "default" : "destructive",
+                });
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-slate-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-60"
+            >
+              <Flag className="h-3.5 w-3.5" />
+              {reported ? "Gabarito reclamado" : "Reclamar do gabarito"}
+            </button>
+          </div>
+        )}
 
 
 

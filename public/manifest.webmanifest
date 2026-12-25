@@ -1,0 +1,25 @@
+{
+  "name": "Passei Fácil",
+  "short_name": "Passei Fácil",
+  "description": "Quizzes, comunidade e duelos de 10 ou 25 questões para estudar com amigos.",
+  "lang": "pt-BR",
+  "start_url": "/desafios",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0B1F3A",
+  "icons": [
+    {
+      "src": "/icon.png?v=20261224-duelo",
+      "sizes": "750x625",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo.png?v=20261224-duelo",
+      "sizes": "259x113",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

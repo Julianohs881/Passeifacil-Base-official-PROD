@@ -196,70 +196,45 @@ const Landing = () => {
         </div>
       </section>
 
-      {/* Testimonials Section */}
-      <section className="py-20 sm:py-24 bg-white fade-in-element">
+      {/* Testimonials Section - comentários reais de alunos */}
+      <section className="py-20 sm:py-24 bg-[#F6F8FB] fade-in-element">
         <div className="container mx-auto px-6 md:px-8 lg:px-16">
           <h2 className="font-display text-3xl md:text-[40px] font-extrabold text-[#0B1F3A] text-center mb-14 tracking-tight">
-            O que nossos usuários dizem
+            O que os alunos falam do Passei Fácil
           </h2>
-          
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {/* Testimonial 1 */}
-            <div className="bg-[#F6F8FB] border border-slate-200/70 rounded-3xl p-8 transition-transform duration-200 hover:-translate-y-1 hover:bg-white hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]">
-              <p className="text-slate-600 mb-6 leading-relaxed">
-                "O Passei Fácil revolucionou minha forma de estudar para a OAB. Aumentei meu desempenho nos simulados em 30%!"
-              </p>
-              <div className="flex items-center">
-                <div className="bg-green-500 rounded-full p-2.5 mr-3 text-white">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
-                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="12" cy="7" r="4"></circle>
-                  </svg>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {[
+              {
+                text: "Sobre o passei fácil é a segunda vez que compro e sem sombra de dúvidas, foi a melhor escolha que fiz! Ele ajuda agente aprimorar os estudos tudo fica mais fácil e claro! Perfeito para agente poder estudar e bem nas provas 🤩🥰 Com ele agente aprende melhor do que com os professores 🙈🫠",
+              },
+              {
+                text: "O Passei Fácil é incrível! Se não tivéssemos essa ferramenta para auxiliar os estudos seria bem difícil pra mim que trabalho o dia todo, ter conseguido as notas q precisava!",
+              },
+              {
+                text: "Os quizzes do Passei Fácil foram fundamentais na minha preparação para prova. Me ajudaram a fixar o conteúdo com facilidade, o que me fez me sentir mais segura para a prova que fui muito bem. Obrigada equipe.",
+              },
+              {
+                text: "Juliano, seu método do Passei fácil foi incrível!! Me ajudou demais e acredito que tenha ajudado a todos que estavam! Foi a salvação, eu amei! Obrigadaa 👏🫶",
+              },
+              {
+                text: "Olá Juliano, passando pra deixar meu agradecimento pelo suporte que tive através do passei fácil, desde que passei a usar o Quis só tive notas boas nas provas, foi de suma importância, muito obrigada mesmo e parabéns por ter criado esse suporte!!",
+              },
+              {
+                text: "O passei fácil me ajudou muito nas provas pq tem bastante exercícios que ajudam a praticar e a entender melhor o conteúdo.",
+              },
+            ].map((item, index) => (
+              <div
+                key={index}
+                className="bg-white border border-slate-200/70 rounded-3xl p-8 transition-transform duration-200 hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]"
+              >
+                <div className="text-green-600 font-display text-5xl leading-none mb-4" aria-hidden="true">
+                  &ldquo;
                 </div>
-                <div>
-                  <h4 className="font-display font-bold text-[#0B1F3A]">Ana Silva</h4>
-                  <p className="text-sm text-gray-500">Estudante de Direito</p>
-                </div>
+                <p className="text-slate-600 mb-6 leading-relaxed">{item.text}</p>
+                <h4 className="font-display font-bold text-[#0B1F3A]">Aluna do Passei Fácil</h4>
               </div>
-            </div>
-            
-            {/* Testimonial 2 */}
-            <div className="bg-[#F6F8FB] border border-slate-200/70 rounded-3xl p-8 transition-transform duration-200 hover:-translate-y-1 hover:bg-white hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]">
-              <p className="text-slate-600 mb-6 leading-relaxed">
-                "Gerar questões automaticamente a partir dos meus resumos economizou horas de estudo. A ferramenta é incrível!"
-              </p>
-              <div className="flex items-center">
-                <div className="bg-sky-500 rounded-full p-2.5 mr-3 text-white">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
-                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="12" cy="7" r="4"></circle>
-                  </svg>
-                </div>
-                <div>
-                  <h4 className="font-display font-bold text-[#0B1F3A]">Carlos Mendes</h4>
-                  <p className="text-sm text-gray-500">Concurseiro</p>
-                </div>
-              </div>
-            </div>
-            
-            {/* Testimonial 3 */}
-            <div className="bg-[#F6F8FB] border border-slate-200/70 rounded-3xl p-8 transition-transform duration-200 hover:-translate-y-1 hover:bg-white hover:shadow-[0_16px_40px_rgba(11,31,58,0.10)]">
-              <p className="text-slate-600 mb-6 leading-relaxed">
-                "Uso o Passei Fácil para preparar atividades para meus alunos. Os resultados são excelentes!"
-              </p>
-              <div className="flex items-center">
-                <div className="bg-green-500 rounded-full p-2.5 mr-3 text-white">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
-                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="12" cy="7" r="4"></circle>
-                  </svg>
-                </div>
-                <div>
-                  <h4 className="font-display font-bold text-[#0B1F3A]">Mariana Costa</h4>
-                  <p className="text-sm text-gray-500">Professora</p>
-                </div>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </section>

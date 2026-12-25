@@ -88,3 +88,10 @@
   .page-title { @apply text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0B1F3A]; }
   .page-subtitle { @apply text-slate-600 text-base sm:text-lg; }
 }
+
+/* Celular: scroll leve, sem sombra grande repintando a cada rolagem */
+@media (max-width: 640px) {
+  .quiz-card { box-shadow: none; }
+  .glassmorphism { box-shadow: none; }
+  body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+}

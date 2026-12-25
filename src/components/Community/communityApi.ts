@@ -18,6 +18,54 @@ export interface CommunityQuestion {
   accepted_answer_id?: string | null;
   /** algum especialista da matéria já respondeu esta pergunta */
   hasSpecialistAnswer?: boolean;
+  /** editor/admin da equipe (luan é editor; dono é admin) */
+  authorRole?: "admin" | "editor" | null;
+  /** dúvida nasceu de uma questão de prova anexada */
+  hasQuizAttachment?: boolean;
+}
+
+export type CommunityEditorRole = "admin" | "editor";
+
+/** Papel público de equipe, sem expor e-mail. Degrada vazio sem a migration. */
+export async function fetchEditorRoles(
+  userIds: string[]
+): Promise<Record<string, CommunityEditorRole>> {
+  const unique = [...new Set(userIds.filter(Boolean))];
+  if (unique.length === 0) return {};
+  const { data, error } = await db.rpc("public_community_editor_roles", { p_ids: unique });
+  if (error || !data) return {};
+  const map: Record<string, CommunityEditorRole> = {};
+  data.forEach((row: any) => {
+    if (row.role === "admin" || row.role === "editor") map[row.user_id] = row.role;
+  });
+  return map;
+}
+
+export function normalizeCommunityText(value: string): string {
+  return (value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const STOP_WORDS = new Set(["a","o","e","de","da","do","das","dos","em","no","na","nos","nas","um","uma","que","qual","quais","como","por","para","pra","com","sem","se","ao","aos","eu","me","minha","meu","isso","essa","esse","esta","este","sao","é","foi","ser","tem","mais","muito"]);
+export function questionSimilarity(a: string, b: string): number {
+  const tokens = (value: string) => new Set(normalizeCommunityText(value).split(" ").filter((w) => w.length > 2 && !STOP_WORDS.has(w)));
+  const left = tokens(a); const right = tokens(b);
+  if (left.size === 0 || right.size === 0) return 0;
+  let common = 0; left.forEach((w) => { if (right.has(w)) common += 1; });
+  return common / Math.max(left.size, right.size);
+}
+export function findSimilarQuestions(text: string, questions: CommunityQuestion[], limit = 3) {
+  if (normalizeCommunityText(text).length < 12) return [];
+  return questions
+    .map((q) => ({ question: q, score: Math.max(questionSimilarity(text, q.title), questionSimilarity(text, q.body)) }))
+    .filter((item) => item.score >= 0.45)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
 }
 
 export interface CommunityAnswer {
@@ -38,6 +86,7 @@ export interface CommunityAnswer {
   myReaction: string | null;
   isAccepted: boolean;
   authorStats: UserCommunityStats;
+  authorRole?: "admin" | "editor" | null;
 }
 
 export interface Activity {
@@ -116,26 +165,40 @@ export async function fetchQuestions(): Promise<CommunityQuestion[] | null> {
   if (error) return null;
 
   const questions = data || [];
-  const profiles = await authorProfiles(questions.map((q: any) => q.user_id));
+  const [profiles, editorRoles] = await Promise.all([
+    authorProfiles(questions.map((q: any) => q.user_id)),
+    fetchEditorRoles(questions.map((q: any) => q.user_id)),
+  ]);
 
   let counts: Record<string, number> = {};
   const specialistAnswered = new Set<string>();
+  const attached = new Set<string>();
   if (questions.length > 0) {
-    const [{ data: answers }, specialists] = await Promise.all([
+    const [{ data: answers }, specialists, attachments] = await Promise.all([
       db
         .from("community_answers")
         .select("question_id, user_id")
         .in("question_id", questions.map((q: any) => q.id)),
       fetchSpecialists(),
+      db
+        .from("community_question_quiz_attachments")
+        .select("question_id")
+        .in("question_id", questions.map((q: any) => q.id)),
     ]);
     const subjectByQuestion: Record<string, string> = {};
-    questions.forEach((q: any) => (subjectByQuestion[q.id] = q.subject));
+    const authorByQuestion: Record<string, string> = {};
+    questions.forEach((q: any) => {
+      subjectByQuestion[q.id] = q.subject;
+      authorByQuestion[q.id] = q.user_id;
+    });
     (answers || []).forEach((a: any) => {
       counts[a.question_id] = (counts[a.question_id] || 0) + 1;
-      if (isSpecialistIn(specialists, a.user_id, subjectByQuestion[a.question_id])) {
+      // Autorresposta de especialista não vira selo no feed.
+      if (a.user_id !== authorByQuestion[a.question_id] && isSpecialistIn(specialists, a.user_id, subjectByQuestion[a.question_id])) {
         specialistAnswered.add(a.question_id);
       }
     });
+    (attachments.data || []).forEach((row: any) => attached.add(row.question_id));
   }
 
   return questions.map((q: any) => ({
@@ -144,6 +207,8 @@ export async function fetchQuestions(): Promise<CommunityQuestion[] | null> {
     authorAvatar: profiles[q.user_id]?.avatar || null,
     answersCount: counts[q.id] || 0,
     hasSpecialistAnswer: specialistAnswered.has(q.id),
+    authorRole: editorRoles[q.user_id] || null,
+    hasQuizAttachment: attached.has(q.id),
   }));
 }
 
@@ -154,11 +219,17 @@ export async function fetchQuestion(id: string): Promise<CommunityQuestion | nul
     .eq("id", id)
     .single();
   if (error || !data) return null;
-  const profiles = await authorProfiles([data.user_id]);
+  const [profiles, editorRoles, attachment] = await Promise.all([
+    authorProfiles([data.user_id]),
+    fetchEditorRoles([data.user_id]),
+    db.from("community_question_quiz_attachments").select("question_id").eq("question_id", id).maybeSingle(),
+  ]);
   return {
     ...data,
     authorName: profiles[data.user_id]?.name || "Aluno",
     authorAvatar: profiles[data.user_id]?.avatar || null,
+    authorRole: editorRoles[data.user_id] || null,
+    hasQuizAttachment: !!attachment.data,
     answersCount: 0,
   };
 }
@@ -203,21 +274,63 @@ export async function createQuestion(input: {
   question: string;
   subject: string;
   course: string;
-}): Promise<{ id: string } | null> {
+  quizId?: string | null;
+  quizQuestionId?: string | null;
+}): Promise<{ id: string; error?: string } | null> {
   const question = input.question.trim();
+  const payload = {
+    user_id: input.userId,
+    title: deriveQuestionTitle(question),
+    body: question,
+    subject: input.subject.trim().replace(/\s+/g, " "),
+    course: input.course.trim().replace(/\s+/g, " "),
+  };
+  if (input.quizId && input.quizQuestionId) {
+    const { data, error } = await db.rpc("create_community_question_with_attachment", {
+      p_title: payload.title,
+      p_body: payload.body,
+      p_subject: payload.subject,
+      p_course: payload.course,
+      p_quiz_id: input.quizId,
+      p_quiz_question_id: input.quizQuestionId,
+    });
+    if (!error && data) return { id: data as string };
+    if (error && /duplicad/i.test(error.message || "")) return { id: "", error: error.message };
+    // Sem a migration nova, publica a dúvida e tenta anexar depois.
+  }
   const { data, error } = await db
     .from("community_questions")
-    .insert({
-      user_id: input.userId,
-      title: deriveQuestionTitle(question),
-      body: question,
-      subject: input.subject.trim(),
-      course: input.course.trim(),
-    })
+    .insert(payload)
     .select("id")
     .single();
-  if (error) return null;
+  if (error) return { id: "", error: error.message || "Não foi possível publicar" };
+  if (input.quizId && input.quizQuestionId) {
+    await db.from("community_question_quiz_attachments").insert({
+      question_id: data.id,
+      quiz_id: input.quizId,
+      quiz_question_id: input.quizQuestionId,
+      attached_by: input.userId,
+    });
+  }
   return data;
+}
+
+export interface QuizQuestionAttachment {
+  quiz_id: string;
+  quiz_question_id: string;
+  quiz_title: string;
+  subject: string;
+  can_view_statement: boolean;
+  statement: string | null;
+  options: string[] | null;
+  image_url: string | null;
+}
+
+/** Questão de prova anexada. Enunciado só volta para quem pode ver a prova. */
+export async function fetchQuizAttachment(questionId: string): Promise<QuizQuestionAttachment | null> {
+  const { data, error } = await db.rpc("get_community_quiz_attachment", { p_question_id: questionId });
+  if (error || !data?.[0]) return null;
+  return data[0] as QuizQuestionAttachment;
 }
 
 /** Respostas de uma pergunta, já com votos agregados e reputação dos autores. */
@@ -233,14 +346,18 @@ export async function fetchAnswers(
   if (error) return null;
 
   const answers = data || [];
-  const profiles = await authorProfiles(answers.map((a: any) => a.user_id));
+  const [profiles, editorRoles] = await Promise.all([
+    authorProfiles(answers.map((a: any) => a.user_id)),
+    fetchEditorRoles(answers.map((a: any) => a.user_id)),
+  ]);
 
   const { data: questionRow } = await db
     .from("community_questions")
-    .select("accepted_answer_id")
+    .select("user_id, accepted_answer_id")
     .eq("id", questionId)
     .single();
   const acceptedAnswerId = questionRow?.accepted_answer_id || null;
+  const questionAuthorId = questionRow?.user_id || null;
 
   const reactionsByAnswer: Record<string, Record<string, number>> = {};
   const myReactionByAnswer: Record<string, string | null> = {};
@@ -314,12 +431,19 @@ export async function fetchAnswers(
     myReaction: myReactionByAnswer[a.id] ?? null,
     isAccepted: a.id === acceptedAnswerId,
     authorStats: statsByAuthor[a.user_id] || emptyStats(),
+    authorRole: editorRoles[a.user_id] || null,
   }));
 
-  // Conversa em ordem cronológica, com a resposta aceita fixada no topo.
+  // Melhor resposta primeiro: aceita no topo, depois maior saldo de
+  // confiança ("Confio" - "Não confio"), depois cronológica.
   enriched.sort((a, b) => {
-    if (a.isAccepted && !b.isAccepted) return -1;
-    if (!a.isAccepted && b.isAccepted) return 1;
+    const aAccepted = a.isAccepted && a.user_id !== questionAuthorId;
+    const bAccepted = b.isAccepted && b.user_id !== questionAuthorId;
+    if (aAccepted && !bAccepted) return -1;
+    if (!aAccepted && bAccepted) return 1;
+    const netA = a.trustVotes - a.distrustVotes;
+    const netB = b.trustVotes - b.distrustVotes;
+    if (netB !== netA) return netB - netA;
     return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
   });
 
@@ -509,7 +633,7 @@ export async function fetchUsersStats(
 
   const [{ data: questions }, { data: answers }] = await Promise.all([
     db.from("community_questions").select("user_id, accepted_answer_id").in("user_id", unique),
-    db.from("community_answers").select("id, user_id").in("user_id", unique),
+    db.from("community_answers").select("id, user_id, question_id").in("user_id", unique),
   ]);
   (questions || []).forEach((q: any) => {
     if (map[q.user_id]) map[q.user_id].questions += 1;
@@ -523,16 +647,17 @@ export async function fetchUsersStats(
   if (answers && answers.length > 0) {
     const answerIds = answers.map((a: any) => a.id);
     const [{ data: acceptedRows }, { data: votes }] = await Promise.all([
-      db.from("community_questions").select("accepted_answer_id").in("accepted_answer_id", answerIds),
-      db.from("community_answer_votes").select("answer_id, trust").in("answer_id", answerIds),
+      db.from("community_questions").select("user_id, accepted_answer_id").in("accepted_answer_id", answerIds),
+      db.from("community_answer_votes").select("answer_id, user_id, trust").in("answer_id", answerIds),
     ]);
     (acceptedRows || []).forEach((row: any) => {
       const author = answerAuthor[row.accepted_answer_id];
-      if (author && map[author]) map[author].accepted += 1;
+      // Autorresposta marcada não conta como resolveu nem rende selo.
+      if (author && author !== row.user_id && map[author]) map[author].accepted += 1;
     });
     (votes || []).forEach((v: any) => {
       const author = answerAuthor[v.answer_id];
-      if (!author || !map[author]) return;
+      if (!author || author === v.user_id || !map[author]) return;
       if (v.trust) map[author].trustReceived += 1;
       else map[author].distrustReceived += 1;
     });
@@ -570,7 +695,7 @@ export function isSpecialistIn(
 ): boolean {
   if (!subject) return false;
   return specialists.some(
-    (s) => s.user_id === userId && s.subject.trim().toLowerCase() === subject.trim().toLowerCase()
+    (s) => s.user_id === userId && normalizeCommunityText(s.subject) === normalizeCommunityText(subject)
   );
 }
 
@@ -874,4 +999,17 @@ export async function fetchModerationLog(limit = 50): Promise<ModerationLogEntry
   const { data, error } = await db.rpc("admin_moderation_log", { p_limit: limit });
   if (error) return null;
   return data || [];
+}
+
+export interface HelpStreak {
+  current_streak: number;
+  helped_today: boolean;
+  helped_last_7_days: number;
+}
+
+/** Sequência de dias ajudando colegas (autorresposta não conta). */
+export async function fetchHelpStreak(userId?: string | null): Promise<HelpStreak | null> {
+  const { data, error } = await db.rpc("community_help_streak", { p_user: userId || null });
+  if (error || !data?.[0]) return null;
+  return data[0] as HelpStreak;
 }

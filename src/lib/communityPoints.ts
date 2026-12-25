@@ -13,6 +13,7 @@ export interface CommunityPoints {
   redeemDays: number;
   dailyEarned: number;
   dailyCap: number;
+  weeklyEarned: number;
   answerPoints: number;
   acceptedPoints: number;
   trustPoints: number;
@@ -32,6 +33,7 @@ export async function fetchMyCommunityPoints(): Promise<CommunityPoints | null> 
     redeemDays: row.redeem_days ?? 1,
     dailyEarned: row.daily_earned ?? 0,
     dailyCap: row.daily_cap ?? 25,
+    weeklyEarned: row.weekly_earned ?? 0,
     answerPoints: row.answer_points ?? 5,
     acceptedPoints: row.accepted_points ?? 15,
     trustPoints: row.trust_points ?? 2,

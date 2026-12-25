@@ -7,25 +7,39 @@ import QuizExploreCard from "@/components/Explore/QuizExploreCard";
 import { useExploreQuizzes } from "@/components/Explore/useExploreQuizzes";
 import { useRecommendations } from "@/hooks/useRecommendations";
 import { useToast } from "@/hooks/use-toast";
-import { Crown, FileText, HelpCircle, NotebookText, Star, Users } from "lucide-react";
+import { Crown, Database, FileUp, FileText, HelpCircle, NotebookText, Star, Users } from "lucide-react";
 import ActivitiesTab from "@/components/Community/ActivitiesTab";
 import { Specialist, fetchSpecialists } from "@/components/Community/communityApi";
 import QuestionsTab from "@/components/Community/QuestionsTab";
+import QuestionBankTab from "@/components/QuestionBank/QuestionBankTab";
+import ExamSubmissionTab from "@/components/QuestionBank/ExamSubmissionTab";
 import OrientationBanner from "@/components/OrientationBanner";
 import LoginInviteDialog from "@/components/Community/LoginInviteDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 const Explore = () => {
-  const { user, loading: authLoading, isPro } = useAuth();
+  const { user, loading: authLoading, isPro, isAdmin } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [loginInvite, setLoginInvite] = useState<string | null>(null);
+  const [examSubmissionOpen, setExamSubmissionOpen] = useState(false);
   const tabParam = searchParams.get("aba");
   // Visitante sem login cai direto nas perguntas e respostas, que são a
   // leitura pública. Provas e Atividades continuam pedindo login e Premium.
+  // Banco de questões OFF para aluno por enquanto (acervo pequeno e
+  // etiquetas em curadoria). Só admin/editor vê a aba; o banco segue
+  // por trás e o painel /admin/banco-questoes continua aberto à equipe.
+  const showQuestionBank = isAdmin;
   const activeTab =
-    tabParam === "atividades" || tabParam === "perguntas"
+    tabParam === "atividades" || tabParam === "perguntas" || (tabParam === "banco" && showQuestionBank)
       ? tabParam
       : !authLoading && !user
         ? "perguntas"
@@ -34,6 +48,26 @@ const Explore = () => {
   const setActiveTab = (tab: string) => {
     setSearchParams(tab === "provas" ? {} : { aba: tab }, { replace: true });
   };
+  const openExamSubmission = () => {
+    if (!user) {
+      setLoginInvite("mandar questão");
+      return;
+    }
+    setExamSubmissionOpen(true);
+  };
+
+  // Link antigo da aba e link novo abrem a mesma janela, sem trocar de
+  // página. O envio continua caindo na fila de aprovação da equipe.
+  useEffect(() => {
+    if (authLoading) return;
+    if (tabParam !== "mandar-prova" && tabParam !== "mandar-questao") return;
+    if (user) {
+      setExamSubmissionOpen(true);
+    } else {
+      setLoginInvite("mandar questão");
+    }
+    setSearchParams({}, { replace: true });
+  }, [authLoading, setSearchParams, tabParam, user]);
   const { toast } = useToast();
 
   const [filters, setFilters] = useState<FilterValues>({
@@ -126,12 +160,18 @@ const Explore = () => {
           { id: "provas", label: "Provas", icon: NotebookText, premium: true },
           { id: "atividades", label: "Atividades", icon: FileText, premium: true },
           { id: "perguntas", label: "Perguntas e respostas", icon: HelpCircle, premium: false },
+          ...(showQuestionBank ? [{ id: "banco", label: "Banco de questões", icon: Database, premium: true }] : []),
+          { id: "mandar-questao", label: "Mandar questão", icon: FileUp, premium: false },
         ].map(({ id, label, icon: Icon, premium }) => (
           <button
             key={id}
-            role="tab"
-            aria-selected={activeTab === id}
-            onClick={() => setActiveTab(id)}
+            type="button"
+            role={id === "mandar-questao" ? undefined : "tab"}
+            aria-selected={id === "mandar-questao" ? undefined : activeTab === id}
+            aria-haspopup={id === "mandar-questao" ? "dialog" : undefined}
+            onClick={() =>
+              id === "mandar-questao" ? openExamSubmission() : setActiveTab(id)
+            }
             className={`inline-flex h-12 items-center gap-2 rounded-full px-5 text-sm font-extrabold transition-all sm:text-base ${
               activeTab === id
                 ? "bg-[#0B1F3A] text-white shadow-[0_10px_24px_rgba(11,31,58,0.25)]"
@@ -159,16 +199,16 @@ const Explore = () => {
             <Crown className="h-7 w-7" />
           </span>
           <h3 className="font-display text-xl font-extrabold text-[#0B1F3A]">
-            {activeTab === "provas" ? "Provas são para assinantes" : "Atividades são para assinantes"}
+            {activeTab === "provas" ? "Provas são para assinantes" : activeTab === "banco" ? "Banco de questões é para assinantes" : "Atividades são para assinantes"}
           </h3>
           <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
-            Entre na sua conta para acessar {activeTab === "provas" ? "as provas" : "as atividades"} da
+            Entre na sua conta para acessar {activeTab === "provas" ? "as provas" : activeTab === "banco" ? "o banco de questões" : "as atividades"} da
             Comunidade. As perguntas e respostas você lê de graça, sem conta, na aba ao lado.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <Button
               onClick={() =>
-                setLoginInvite(activeTab === "provas" ? "ver as provas" : "ver as atividades")
+                setLoginInvite(activeTab === "provas" ? "ver as provas" : activeTab === "banco" ? "ver o banco de questões" : "ver as atividades")
               }
               className="rounded-full bg-green-600 px-6 font-bold text-white hover:bg-green-700"
             >
@@ -187,6 +227,7 @@ const Explore = () => {
 
       {!visitorBlockedTab && activeTab === "atividades" && <ActivitiesTab />}
       {activeTab === "perguntas" && <QuestionsTab />}
+      {!visitorBlockedTab && activeTab === "banco" && <QuestionBankTab />}
 
       {!visitorBlockedTab && activeTab === "provas" && (
       <div className="space-y-6">
@@ -258,6 +299,23 @@ const Explore = () => {
         />
       </div>
       )}
+
+      <Dialog open={examSubmissionOpen} onOpenChange={setExamSubmissionOpen}>
+        <DialogContent className="max-h-[92vh] overflow-y-auto rounded-[2rem] p-0 sm:max-w-3xl">
+          <DialogHeader className="px-5 pt-6 text-left sm:px-7">
+            <DialogTitle className="flex items-center gap-2 font-display text-2xl font-extrabold text-[#0B1F3A]">
+              <FileUp className="h-6 w-6 text-green-700" /> Mandar questão
+            </DialogTitle>
+            <DialogDescription className="text-sm leading-relaxed text-slate-600">
+              Envie foto ou PDF da questão. Ela cai na fila de aprovação e só
+              entra no banco depois que a equipe conferir.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="px-5 pb-6 sm:px-7">
+            <ExamSubmissionTab inModal />
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <LoginInviteDialog action={loginInvite} onClose={() => setLoginInvite(null)} />
     </div>

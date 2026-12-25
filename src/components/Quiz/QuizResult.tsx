@@ -15,6 +15,7 @@ import {
   Zap
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import MoreQuestions from '@/components/QuestionBank/TrainingTab';
 
 interface QuizResultProps {
   correctAnswers: number;
@@ -23,6 +24,7 @@ interface QuizResultProps {
   onRetryIncorrect: () => void;
   onRetryAll: () => void;
   isRetry?: boolean;
+  quizId?: string;
   previousResult?: {
     correctAnswers: number;
     totalQuestions: number;
@@ -37,6 +39,7 @@ const QuizResult: React.FC<QuizResultProps> = ({
   onRetryIncorrect,
   onRetryAll,
   isRetry = false,
+  quizId,
   previousResult
 }) => {
   const navigate = useNavigate();
@@ -209,6 +212,9 @@ const QuizResult: React.FC<QuizResultProps> = ({
           </CardContent>
         </Card>
       )}
+
+      {/* Gerar mais 25 questões novas da mesma matéria, dentro do quiz */}
+      <MoreQuestions quizId={quizId} />
 
       {/* Botões de ação */}
       <div className="space-y-4">

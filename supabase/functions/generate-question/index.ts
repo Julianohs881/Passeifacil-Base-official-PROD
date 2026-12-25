@@ -6,99 +6,200 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+// Mesma IA no Criar com IA e no Mandar questão (foto e texto).
+const AI_MODEL = "gpt-5-mini";
+const AI_MONTHLY_LIMIT = 50;
+
+class HttpError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+interface AIQuota {
+  reservation_id: string | null;
+  is_admin: boolean;
+  used: number;
+  remaining: number;
+  limit: number;
+}
+
+// Limite de 50 questões/mês conferido no servidor, antes de gastar
+// token: a RPC reserva a cota de forma atômica (admin ilimitado,
+// Premium obrigatório) e o acerto devolve o que não foi gerado.
+async function callQuotaRpc(req: Request, name: string, body: Record<string, unknown>) {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const authorization = req.headers.get("Authorization") || "";
+  if (!supabaseUrl || !anonKey) {
+    throw new HttpError("IA indisponível: configuração do servidor incompleta.", 500);
+  }
+  if (!authorization.toLowerCase().startsWith("bearer ")) {
+    throw new HttpError("login necessario", 401);
+  }
+  const response = await fetch(`${supabaseUrl}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: anonKey,
+      Authorization: authorization,
+    },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message = String(data?.message || data?.hint || "Não deu para conferir o limite de IA.");
+    if (/limite_ia_50_mes/.test(message)) {
+      throw new HttpError(
+        `Limite de IA atingido: ${AI_MONTHLY_LIMIT} questões neste mês. Renova no dia 1º.`,
+        429,
+      );
+    }
+    if (/premium necessario/.test(message)) {
+      throw new HttpError("Recurso exclusivo Premium: assine para usar a IA.", 403);
+    }
+    if (/login necessario/.test(message)) throw new HttpError("login necessario", 401);
+    throw new HttpError(message, response.status >= 400 && response.status < 500 ? response.status : 500);
+  }
+  return Array.isArray(data) ? data[0] : data;
+}
+
+async function reserveAIQuota(req: Request, count: number): Promise<AIQuota> {
+  const row = await callQuotaRpc(req, "reserve_ai_question_quota", { p_count: count });
+  return {
+    reservation_id: row?.reservation_id || null,
+    is_admin: Boolean(row?.is_admin),
+    used: Number(row?.used || 0),
+    remaining: Number(row?.remaining ?? AI_MONTHLY_LIMIT),
+    limit: Number(row?.limit || AI_MONTHLY_LIMIT),
+  };
+}
+
+async function settleAIQuota(req: Request, quota: AIQuota | null, actualCount: number) {
+  if (!quota?.reservation_id) return quota;
+  try {
+    const row = await callQuotaRpc(req, "settle_ai_question_quota", {
+      p_reservation_id: quota.reservation_id,
+      p_actual_count: actualCount,
+    });
+    return {
+      ...quota,
+      used: Number(row?.used ?? quota.used),
+      remaining: Number(row?.remaining ?? quota.remaining),
+    };
+  } catch (error) {
+    // A reserva já contou no teto; falhar o acerto nunca libera uso
+    // além do limite, só pode contar questão não gerada neste mês.
+    console.error("settle_ai_question_quota falhou:", error);
+    return quota;
+  }
+}
+
 serve(async (req) => {
-  // Handle CORS preflight requests
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
+  let quota: AIQuota | null = null;
   try {
     const { content, contentType, count, mode, pdfOptions } = await req.json();
-
-    if (!content) {
-      throw new Error("Nenhum conteúdo fornecido");
-    }
-
-    let extractedText = "";
-
-    // Process based on content type
-    if (contentType === "image") {
-      // For images, use OCR to extract text
-      console.log("Processando imagem com OCR...");
-      extractedText = await performOCR(content);
-    } else if (contentType === "pdf") {
-      console.log("Processando texto extraído de PDF...");
-      extractedText = content;
-    } else {
-      // For direct text input
-      console.log("Processando texto direto...");
-      extractedText = content;
-    }
-
-    if (!extractedText || extractedText.trim() === "") {
-      if (contentType === "pdf") {
-        throw new Error("Não foi possível extrair texto do PDF. Envie um PDF com texto selecionável ou envie as páginas como imagem.");
+    // PDF escaneado: o navegador renderiza as páginas como imagem e
+    // manda o lote aqui para a IA de visão transcrever (pdf_images).
+    const isPdfImages = contentType === "pdf_images";
+    if (isPdfImages) {
+      if (
+        !Array.isArray(content) || content.length === 0 || content.length > 10 ||
+        !content.every((x: unknown) => typeof x === "string" && x.startsWith("data:image/"))
+      ) {
+        throw new Error("Lote de páginas do PDF inválido");
       }
-
-      throw new Error("Não foi possível extrair texto do conteúdo fornecido");
+      if (mode !== "pdf") throw new Error("Páginas de PDF escaneado usam o modo pdf");
+    } else if (!content || typeof content !== "string") {
+      throw new Error("Nenhum conteúdo fornecido");
     }
 
     const requestedCount = Number(count || 1);
     const questionMode = mode === "pdf" ? "pdf" : mode === "batch" || requestedCount === 10 ? "batch" : "single";
     const expectedCount = questionMode === "batch" ? 10 : 1;
-
     if (questionMode !== "pdf" && requestedCount !== expectedCount) {
       throw new Error(`O modo selecionado deve solicitar exatamente ${expectedCount} questão${expectedCount === 1 ? "" : "ões"}`);
     }
+    const generationCount = questionMode === "pdf"
+      ? Number(pdfOptions?.generationCount || requestedCount || 10)
+      : expectedCount;
+    if (questionMode === "pdf" && ![10, 20, 30].includes(generationCount)) {
+      throw new Error("PDF de conteúdo permite gerar apenas 10, 20 ou 30 questões por vez");
+    }
+
+    // Reserva ANTES do OCR/geração: sem Premium ou sem cota, nenhum
+    // token é gasto, mesmo chamando a função direto.
+    quota = await reserveAIQuota(req, generationCount);
+
+    let extractedText = "";
+    if (contentType === "image") {
+      console.log("Processando imagem com OCR...");
+      extractedText = await performOCR(content);
+    } else if (isPdfImages) {
+      // Visão página a página, na ordem, e o texto junto entra no
+      // mesmo fluxo de PDF (questões prontas em lotes de 10).
+      const pageStart = Math.max(1, Number(pdfOptions?.pageStart || 1));
+      const pageTexts: string[] = [];
+      for (let i = 0; i < content.length; i++) {
+        console.log(`Processando página escaneada ${pageStart + i} com OCR...`);
+        pageTexts.push(`--- Página ${pageStart + i} ---\n${await performOCR(content[i])}`);
+      }
+      extractedText = pageTexts.join("\n\n");
+    } else {
+      extractedText = content;
+    }
+    if (!extractedText || extractedText.trim() === "") {
+      if (contentType === "pdf" || isPdfImages) {
+        throw new Error("Não consegui ler este PDF. Tenta de novo.");
+      }
+      throw new Error("Não foi possível extrair texto do conteúdo fornecido");
+    }
 
     if (questionMode === "pdf") {
-      const generationCount = Number(pdfOptions?.generationCount || requestedCount || 10);
-
-      if (![10, 20, 30].includes(generationCount)) {
-        throw new Error("PDF de conteúdo permite gerar apenas 10, 20 ou 30 questões por vez");
-      }
-
       const questionStart = Math.max(1, Number(pdfOptions?.questionStart || 1));
-      const importBatchSize = 10;
       const pdfResult = await processPDFWithOpenAI(extractedText, {
         generationCount,
         questionStart,
-        importBatchSize,
+        importBatchSize: 10,
       });
-
-      return new Response(JSON.stringify(pdfResult), {
+      const settled = await settleAIQuota(req, quota, pdfResult.questions.length);
+      quota = null;
+      return new Response(JSON.stringify({ ...pdfResult, quota: settled }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    console.log(`Texto extraído com sucesso, gerando ${expectedCount} questão(ões)...`);
-
-    // Generate question using OpenAI
-    const generatedQuestion = await generateQuestionWithOpenAI(extractedText, questionMode, expectedCount);
-    
-    console.log("Questão gerada com sucesso");
-
-    return new Response(JSON.stringify(generatedQuestion), {
+    const questions = await generateQuestionWithOpenAI(extractedText, questionMode, expectedCount);
+    const settled = await settleAIQuota(req, quota, questions.length);
+    quota = null;
+    return new Response(JSON.stringify({ questions, quota: settled }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
+    if (quota) await settleAIQuota(req, quota, 0);
     console.error("Error in generate-question function:", error);
     return new Response(
       JSON.stringify({ error: error.message || "Erro ao processar a solicitação" }),
       {
-        status: 500,
+        status: error instanceof HttpError ? error.status : 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
-      }
+      },
     );
   }
 });
 
 async function performOCR(base64Image: string) {
   try {
-    // Remove data URL prefix if present
-    const base64Data = base64Image.includes("base64,") 
-      ? base64Image.split("base64,")[1] 
-      : base64Image;
+    // Remove data URL prefix if present, mantendo o tipo da imagem
+    const match = base64Image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([\s\S]*)$/);
+    const mimeType = match?.[1] || "image/jpeg";
+    const base64Data = match?.[2] || base64Image;
 
     console.log("Enviando imagem para processamento OCR...");
     
@@ -110,7 +211,7 @@ async function performOCR(base64Image: string) {
         "Authorization": `Bearer ${Deno.env.get("OPENAI_API_KEY")}`,
       },
       body: JSON.stringify({
-        model: "gpt-4o",
+        model: AI_MODEL,
         messages: [
           {
             role: "system", 
@@ -122,12 +223,13 @@ async function performOCR(base64Image: string) {
               { type: "text", text: "Extraia todo o texto desta imagem:" },
               { 
                 type: "image_url", 
-                image_url: { url: `data:image/jpeg;base64,${base64Data}` } 
+                image_url: { url: `data:${mimeType};base64,${base64Data}`, detail: "high" } 
               }
             ]
           }
         ],
-        max_tokens: 4000
+        reasoning_effort: "minimal",
+        max_completion_tokens: 6000
       }),
     });
 
@@ -209,6 +311,15 @@ function normalizeQuestions(questionData: unknown, expectedCount: number, allowU
       explanation: typeof data.explanation === "string" ? data.explanation : "",
       theme: typeof data.theme === "string" ? data.theme : "",
       difficulty: typeof data.difficulty === "string" ? data.difficulty : "",
+      ai_completed_fields: Array.isArray(data.ai_completed_fields)
+        ? data.ai_completed_fields.filter((x) => typeof x === "string")
+        : [],
+      missing_fields: Array.isArray(data.missing_fields)
+        ? data.missing_fields.filter((x) => typeof x === "string")
+        : [],
+      completeness_notes: typeof data.completeness_notes === "string"
+        ? data.completeness_notes
+        : "",
       origin: "importado_via_ia",
       createdAt: new Date().toISOString(),
     };
@@ -222,7 +333,10 @@ function buildSystemPrompt(mode: "single" | "batch", count: number) {
    - correct_index: índice da alternativa correta, começando em 0
    - explanation: justificativa da resposta correta
    - theme: tema principal da questão
-   - difficulty: "facil", "medio" ou "dificil"`;
+   - difficulty: "facil", "medio" ou "dificil"
+   - ai_completed_fields: campos que você completou porque faltavam na origem, dentre "enunciado", "alternativas", "gabarito", "explicacao"; vazio se nada faltava
+   - missing_fields: campos que faltavam na origem, dentre "enunciado", "alternativas", "gabarito", "explicacao", "imagem"; vazio se nada faltava
+   - completeness_notes: nota curta do que faltava e foi completado`;
 
   if (mode === "single") {
     return `Você é um assistente especializado em estruturar questões de múltipla escolha.
@@ -264,6 +378,8 @@ Sua tarefa é detectar automaticamente se o texto extraído do PDF contém:
 1. questões prontas; ou
 2. conteúdo de estudo, apostila, resumo ou ebook.
 
+O texto pode vir da leitura de páginas escaneadas, com marcadores "--- Página N ---": ignore os marcadores e junte a questão que continua na página seguinte.
+
 Regras para PDF com questões prontas:
 - Importe e organize apenas questões existentes no PDF.
 - Mantenha o sentido original das questões.
@@ -285,6 +401,11 @@ Cada questão deve ter:
 - explanation: justificativa
 - theme: tema
 - difficulty: "facil", "medio" ou "dificil"
+- ai_completed_fields: campos completados porque faltavam no PDF, dentre "enunciado", "alternativas", "gabarito", "explicacao"
+- missing_fields: campos que faltavam no PDF, dentre "enunciado", "alternativas", "gabarito", "explicacao", "imagem"
+- completeness_notes: nota curta do que faltava e foi completado
+
+Questão de prova quase nunca vem completa: se faltar alternativa, gabarito ou pedaço do enunciado, complete pelo contexto para o aluno estudar e marque nos campos acima. Nunca invente questão nova no modo de questões prontas.
 
 Retorne APENAS um objeto JSON válido neste formato:
 {
@@ -312,7 +433,7 @@ async function processPDFWithOpenAI(text: string, options: {
       "Authorization": `Bearer ${Deno.env.get("OPENAI_API_KEY")}`,
     },
     body: JSON.stringify({
-      model: "gpt-4o-mini",
+      model: AI_MODEL,
       messages: [
         {
           role: "system",
@@ -323,8 +444,8 @@ async function processPDFWithOpenAI(text: string, options: {
           content: text,
         },
       ],
-      temperature: 0.2,
-      max_tokens: options.generationCount === 30 ? 14000 : 9000,
+      reasoning_effort: "low",
+      max_completion_tokens: options.generationCount === 30 ? 24000 : 16000,
     }),
   });
 
@@ -391,7 +512,7 @@ async function generateQuestionWithOpenAI(text: string, mode: "single" | "batch"
         "Authorization": `Bearer ${Deno.env.get("OPENAI_API_KEY")}`,
       },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
+        model: AI_MODEL,
         messages: [
           {
             role: "system",
@@ -402,8 +523,8 @@ async function generateQuestionWithOpenAI(text: string, mode: "single" | "batch"
             content: text
           }
         ],
-        temperature: mode === "single" ? 0.2 : 0.7,
-        max_tokens: mode === "single" ? 4000 : 9000
+        reasoning_effort: "low",
+        max_completion_tokens: mode === "single" ? 6000 : 16000
       }),
     });
 

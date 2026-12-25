@@ -10,13 +10,20 @@ import Explore from "./pages/Explore";
 import QuestionDetail from "./pages/QuestionDetail";
 import CommunityAdmin from "./pages/CommunityAdmin";
 import AdminImport from "./pages/AdminImport";
+import AdminQuestionBank from "./pages/AdminQuestionBank";
+import AdminExamSubmissions from "./pages/AdminExamSubmissions";
 import OwnerUsage from "./pages/OwnerUsage";
+import Desafios from "./pages/Desafios";
+import Duel from "./pages/Duel";
+import DuelSpectator from "./pages/DuelSpectator";
+import Review from "./pages/Review";
 import NotFound from "./pages/NotFound";
 import UserProfile from "./pages/UserProfile";
 import Subscription from "./pages/Subscription"; 
 import ProtectedRoute from "./components/ProtectedRoute";
 import NavBar from "./components/NavBar";
 import UsageTracker from "./components/UsageTracker";
+import DuelChallengeNotice from "./components/Gamification/DuelChallengeNotice";
 import CreateQuiz from "./pages/CreateQuiz";
 import AuthCallback from "./pages/AuthCallback";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -53,7 +60,12 @@ const SubscriptionVerifier = () => {
     const authPages = ['/login', '/register', '/', '/subscription', '/success', '/cancel', '/sobre', '/contato', '/termos', '/privacidade'];
     // Comunidade é leitura pública: visitante e aluno gratuito leem as
     // perguntas sem serem empurrados para a assinatura.
-    if (authPages.includes(location.pathname) || location.pathname.startsWith('/explore')) {
+    // Desafios/arquibancada: todo aluno logado assiste, torce e palpita.
+    // Jogar duelo é Premium e a trava fica na tela/RPC, sem empurrar
+    // quem só veio assistir para a assinatura.
+    if (authPages.includes(location.pathname) || location.pathname.startsWith('/explore')
+        || location.pathname === '/admin/provas-enviadas'
+        || location.pathname === '/desafios' || location.pathname.startsWith('/duelo/')) {
       return;
     }
 
@@ -140,13 +152,59 @@ const ReturnAfterLogin = () => {
   return null;
 };
 
+/** Título da aba do navegador por página. */
+const PageTitle = () => {
+  const location = useLocation();
+  useEffect(() => {
+    const path = location.pathname;
+    const tab = new URLSearchParams(location.search).get("aba");
+    const titles: Record<string, string> = {
+      "/": "Passei Fácil · Estude com quizzes da comunidade",
+      "/login": "Entrar · Passei Fácil",
+      "/register": "Criar conta · Passei Fácil",
+      "/quizzes": "Meus Quizzes · Passei Fácil",
+      "/quizzes/new": "Criar quiz · Passei Fácil",
+      "/desafios": "Desafios e duelos · Passei Fácil",
+      "/revisao": "Revisão das erradas · Passei Fácil",
+      "/admin/banco-questoes": "Banco de questões · Admin Passei Fácil",
+      "/admin/provas-enviadas": "Provas enviadas · Admin Passei Fácil",
+      "/profile": "Meu perfil · Passei Fácil",
+      "/subscription": "Assinatura Premium · Passei Fácil",
+      "/sobre": "Sobre · Passei Fácil",
+      "/contato": "Contato · Passei Fácil",
+      "/termos": "Termos de uso · Passei Fácil",
+      "/privacidade": "Privacidade · Passei Fácil",
+    };
+    let title = titles[path];
+    if (!title && path === "/explore") {
+      title = tab === "perguntas"
+        ? "Perguntas e respostas · Comunidade Passei Fácil"
+         : tab === "banco"
+          ? "Banco de questões · Passei Fácil"
+          : tab === "mandar-questao" || tab === "mandar-prova"
+            ? "Mandar questão · Passei Fácil"
+          : tab === "atividades"
+          ? "Atividades · Comunidade Passei Fácil"
+          : "Provas da comunidade · Passei Fácil";
+    }
+    if (!title && path.startsWith("/explore/pergunta/")) title = "Dúvida da comunidade · Passei Fácil";
+    if (!title && path.startsWith("/quiz/")) title = "Prova · Passei Fácil";
+    if (!title && path.includes("/assistir")) title = "Arquibancada do duelo · Passei Fácil";
+    if (!title && path.startsWith("/duelo/")) title = "Duelo · Passei Fácil";
+    document.title = title || "Passei Fácil";
+  }, [location.pathname, location.search]);
+  return null;
+};
+
 function AppContent() {
   return (
     <div className="min-h-screen bg-[#F6F8FB]">
       <NavBar />
+      <PageTitle />
       <UsageTracker />
       <SubscriptionVerifier />
       <ReturnAfterLogin />
+      <DuelChallengeNotice />
       <main className="pt-[72px]">
         <Routes>
           {/* Rotas públicas */}
@@ -197,6 +255,19 @@ function AppContent() {
               </ProtectedRoute>
             }
           />
+          {/* Gerar mais 25: outro quiz em tela cheia com as 25 sorteadas */}
+          <Route
+            path="/quiz/:id/mais-25/:sessionId"
+            element={
+              <ProtectedRoute>
+                <Quiz />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/desafios" element={<ProtectedRoute><Desafios /></ProtectedRoute>} />
+          <Route path="/duelo/:id" element={<ProtectedRoute><Duel /></ProtectedRoute>} />
+          <Route path="/duelo/:id/assistir" element={<ProtectedRoute><DuelSpectator /></ProtectedRoute>} />
+          <Route path="/revisao" element={<ProtectedRoute><Review /></ProtectedRoute>} />
           <Route 
             path="/quizzes/new" 
             element={
@@ -242,6 +313,24 @@ function AppContent() {
             element={
               <ProtectedRoute>
                 <AdminImport />
+              </ProtectedRoute>
+            }
+          />
+          {/* Banco forte: fila de revisão, etiquetas e duplicadas, só admin/editor. */}
+          <Route
+            path="/admin/banco-questoes"
+            element={
+              <ProtectedRoute>
+                <AdminQuestionBank />
+              </ProtectedRoute>
+            }
+          />
+          {/* Provas enviadas pelos alunos: fila de revisão, só admin/editor. */}
+          <Route
+            path="/admin/provas-enviadas"
+            element={
+              <ProtectedRoute>
+                <AdminExamSubmissions />
               </ProtectedRoute>
             }
           />

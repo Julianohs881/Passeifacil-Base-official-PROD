@@ -18,9 +18,11 @@ import {
   ArrowLeft,
   Award,
   CheckCircle2,
+  Crown,
   Flag,
   HelpCircle,
   MessageCircle,
+  Paperclip,
   Pencil,
   Send,
   ShieldCheck,
@@ -38,6 +40,7 @@ import {
   createAnswer,
   fetchAnswers,
   fetchQuestion,
+  fetchQuizAttachment,
   fetchSpecialists,
   isSpecialistIn,
   isTitleDerivedFromBody,
@@ -45,10 +48,13 @@ import {
   moderateDeleteQuestion,
   moderateUpdateAnswer,
   moderateUpdateQuestion,
+  normalizeCommunityText,
+  QuizQuestionAttachment,
   reactAnswer,
   relativeTime,
   reportContent,
   setAcceptedAnswer,
+  specialistSubjectsOf,
   trustPercent,
   voteAnswer,
 } from "@/components/Community/communityApi";
@@ -57,15 +63,17 @@ import {
   AuthorAvatar,
   AuthorProfileDialog,
   BadgeChips,
+  EditorSeal,
   SpecialistSeal,
 } from "@/components/Community/AuthorBadges";
+import { useSpecialistPresence } from "@/lib/communityPresence";
 import SpecialistInviteBanner from "@/components/Community/SpecialistInviteBanner";
 import ShareQuestionButton from "@/components/Community/ShareQuestionButton";
 import LoginInviteDialog from "@/components/Community/LoginInviteDialog";
 
 const QuestionDetail = () => {
   const { id } = useParams<{ id: string }>();
-  const { user, isAdmin } = useAuth();
+  const { user, userProfile, isAdmin, refreshCommunityPoints } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -73,6 +81,7 @@ const QuestionDetail = () => {
   const [question, setQuestion] = useState<CommunityQuestion | null>(null);
   const [answers, setAnswers] = useState<CommunityAnswer[]>([]);
   const [specialists, setSpecialists] = useState<Specialist[]>([]);
+  const [attachment, setAttachment] = useState<QuizQuestionAttachment | null>(null);
   const [loading, setLoading] = useState(true);
   const [answerBody, setAnswerBody] = useState("");
   const [saving, setSaving] = useState(false);
@@ -101,17 +110,20 @@ const QuestionDetail = () => {
   const [reportReason, setReportReason] = useState("");
   const [reporting, setReporting] = useState(false);
 
+  const isQuestionAuthor = !!user && !!question && user.id === question.user_id;
   const load = async (showSkeleton = true) => {
     if (!id) return;
     if (showSkeleton) setLoading(true);
-    const [q, a, s] = await Promise.all([
+    const [q, a, s, attached] = await Promise.all([
       fetchQuestion(id),
       fetchAnswers(id, user?.id),
       fetchSpecialists(),
+      fetchQuizAttachment(id),
     ]);
     setQuestion(q);
     setAnswers(a || []);
     setSpecialists(s);
+    setAttachment(attached);
     setLoading(false);
   };
 
@@ -120,6 +132,34 @@ const QuestionDetail = () => {
     // Recarrega quando o usuário é identificado, para marcar votos e reações dele
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, user?.id]);
+
+  // Respostas novas aparecem sem recarregar a página.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") load(false);
+    }, 15000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load(false);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, user?.id]);
+
+  useEffect(() => {
+    if (question?.title) document.title = `${question.title} · Passei Fácil`;
+  }, [question?.title]);
+
+  const onlineSpecialists = useSpecialistPresence({
+    userId: user?.id,
+    name: userProfile?.name,
+    mySubjects: user ? specialistSubjectsOf(specialists, user.id) : [],
+  });
 
   const handleAnswer = async () => {
     if (!user) {
@@ -146,8 +186,14 @@ const QuestionDetail = () => {
       return;
     }
     setAnswerBody("");
-    toast({ title: "Resposta publicada", description: "Obrigado por ajudar a comunidade." });
+    toast({
+      title: "Resposta publicada",
+      description: isQuestionAuthor
+        ? "Sua resposta na própria pergunta não rende pontos nem selo."
+        : "Obrigado por ajudar a comunidade. Pontos e bônus de missão, se valer, já entram no saldo.",
+    });
     await load(false);
+    refreshCommunityPoints?.();
   };
 
   const handleVote = async (answer: CommunityAnswer, trust: boolean) => {
@@ -159,6 +205,21 @@ const QuestionDetail = () => {
       toast({ title: "Essa resposta é sua", description: "Você não pode votar na própria resposta." });
       return;
     }
+    const previous = answers;
+    // Contador e estado mudam na hora, sem esperar recarregar a lista.
+    setAnswers((current) =>
+      current.map((item) => {
+        if (item.id !== answer.id) return item;
+        let trustVotes = item.trustVotes;
+        let distrustVotes = item.distrustVotes;
+        if (item.myVote === true) trustVotes = Math.max(0, trustVotes - 1);
+        if (item.myVote === false) distrustVotes = Math.max(0, distrustVotes - 1);
+        const myVote = item.myVote === trust ? null : trust;
+        if (myVote === true) trustVotes += 1;
+        if (myVote === false) distrustVotes += 1;
+        return { ...item, trustVotes, distrustVotes, myVote };
+      })
+    );
     setVotingId(answer.id);
     const ok = await voteAnswer({
       answerId: answer.id,
@@ -168,6 +229,7 @@ const QuestionDetail = () => {
     });
     setVotingId(null);
     if (!ok) {
+      setAnswers(previous);
       toast({
         title: "Não foi possível votar",
         description: "Tente novamente em instantes.",
@@ -175,7 +237,7 @@ const QuestionDetail = () => {
       });
       return;
     }
-    load(false);
+    refreshCommunityPoints?.();
   };
 
   const handleReaction = async (answer: CommunityAnswer, emoji: string) => {
@@ -183,6 +245,20 @@ const QuestionDetail = () => {
       setLoginInvite("reagir às respostas");
       return;
     }
+    const previous = answers;
+    setAnswers((current) =>
+      current.map((item) => {
+        if (item.id !== answer.id) return item;
+        const reactions = { ...item.reactions };
+        if (item.myReaction) {
+          reactions[item.myReaction] = Math.max(0, (reactions[item.myReaction] || 0) - 1);
+          if (reactions[item.myReaction] === 0) delete reactions[item.myReaction];
+        }
+        const myReaction = item.myReaction === emoji ? null : emoji;
+        if (myReaction) reactions[myReaction] = (reactions[myReaction] || 0) + 1;
+        return { ...item, reactions, myReaction };
+      })
+    );
     setReactingId(answer.id);
     const ok = await reactAnswer({
       answerId: answer.id,
@@ -192,14 +268,13 @@ const QuestionDetail = () => {
     });
     setReactingId(null);
     if (!ok) {
+      setAnswers(previous);
       toast({
         title: "Não foi possível reagir",
         description: "Tente novamente em instantes.",
         variant: "destructive",
       });
-      return;
     }
-    load(false);
   };
 
   const handleAccepted = async (answer: CommunityAnswer) => {
@@ -233,7 +308,7 @@ const QuestionDetail = () => {
     toast({
       title: "Não foi possível concluir",
       description:
-        "Confira se você é especialista desta matéria e se a atualização da Comunidade já foi aplicada.",
+        "Aluno comum só edita o próprio conteúdo. Equipe e especialista da matéria moderam o dos outros.",
       variant: "destructive",
     });
 
@@ -347,15 +422,21 @@ const QuestionDetail = () => {
   }
 
   const color = subjectColor(question.subject || question.course);
-  const isQuestionAuthor = !!user && user.id === question.user_id;
   const canModerate = canModerateSubject(specialists, user?.id, user?.email, question.subject, isAdmin);
   const canEditQuestion = isQuestionAuthor || canModerate;
+  const eligibleAnswers = answers.filter((a) => a.user_id !== question.user_id);
   const bestAnswerId =
-    answers.length > 0 && answers.some((a) => a.trustVotes > 0)
-      ? [...answers].sort(
+    eligibleAnswers.length > 0 && eligibleAnswers.some((a) => a.trustVotes > 0)
+      ? [...eligibleAnswers].sort(
           (a, b) => b.trustVotes - b.distrustVotes - (a.trustVotes - a.distrustVotes)
         )[0].id
       : null;
+  const acceptedAnswer = eligibleAnswers.find((a) => a.isAccepted) || null;
+  const onlineInSubject = onlineSpecialists.filter((specialist) =>
+    specialist.subjects.some(
+      (subject) => normalizeCommunityText(subject) === normalizeCommunityText(question.subject)
+    )
+  );
 
   return (
     <div className="container max-w-3xl py-8 sm:py-12">
@@ -387,9 +468,14 @@ const QuestionDetail = () => {
                   {question.subject}
                 </span>
               )}
-              {question.course && (
+              {question.course && normalizeCommunityText(question.course) !== normalizeCommunityText(question.subject) && (
                 <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">
                   {question.course}
+                </span>
+              )}
+              {attachment && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-1 text-violet-700">
+                  <Paperclip className="h-3.5 w-3.5" /> Questão de prova anexada
                 </span>
               )}
               <span className="rounded-full bg-green-100 px-2.5 py-1 text-green-700">Gratuito</span>
@@ -408,6 +494,7 @@ const QuestionDetail = () => {
                 <AuthorAvatar name={question.authorName} avatar={question.authorAvatar} size="sm" />
                 {question.authorName}
               </button>
+              <EditorSeal role={question.authorRole} />
               {isSpecialistIn(specialists, question.user_id, question.subject) && (
                 <SpecialistSeal subject={question.subject} />
               )}
@@ -442,7 +529,7 @@ const QuestionDetail = () => {
                 </button>
                 {canModerate && !isQuestionAuthor && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-800 ring-1 ring-amber-300">
-                    <ShieldCheck className="h-3 w-3" /> Moderação do especialista
+                    <ShieldCheck className="h-3 w-3" /> {isAdmin ? "Moderação da equipe" : "Moderação do especialista"}
                   </span>
                 )}
               </>
@@ -461,6 +548,50 @@ const QuestionDetail = () => {
           )}
       </article>
 
+      {attachment && (
+        <section className="mt-5 rounded-3xl border border-violet-200 bg-violet-50/70 p-5">
+          <p className="flex flex-wrap items-center gap-2 font-display font-extrabold text-[#0B1F3A]">
+            <Paperclip className="h-5 w-5 text-violet-600" />
+            Questão anexada{attachment.quiz_title ? ` de “${attachment.quiz_title}”` : " da prova"}
+          </p>
+          {attachment.can_view_statement && attachment.statement ? (
+            <>
+              <p className="mt-3 whitespace-pre-wrap leading-relaxed text-slate-700">{attachment.statement}</p>
+              {attachment.image_url && (
+                <img src={attachment.image_url} alt="Imagem da questão anexada" className="mt-3 max-h-80 w-full rounded-2xl object-contain" />
+              )}
+              {attachment.options && attachment.options.length > 0 && (
+                <ol className="mt-3 space-y-1.5 text-sm text-slate-700">
+                  {attachment.options.map((option, index) => (
+                    <li key={index} className="rounded-xl bg-white px-3 py-2 ring-1 ring-violet-100">
+                      <span className="font-extrabold text-violet-700">{String.fromCharCode(65 + index)})</span> {option}
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <p className="mt-3 text-xs font-semibold text-violet-700">
+                Gabarito não é mostrado aqui. A dúvida é para entender a questão.
+              </p>
+            </>
+          ) : (
+            <p className="mt-2 text-sm text-slate-600">
+              O enunciado fica dentro da prova para quem tem acesso. A dúvida escrita acima é o que a comunidade responde.
+            </p>
+          )}
+          <Button asChild variant="outline" className="mt-3 rounded-full font-bold">
+            <Link to={`/quiz/${attachment.quiz_id}`}>Abrir a prova</Link>
+          </Button>
+        </section>
+      )}
+
+      {onlineInSubject.length > 0 && (
+        <p className="mt-5 flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-[#0B1F3A]">
+          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-green-500" />
+          <Crown className="h-4 w-4 text-amber-500" />
+          Especialista online em {question.subject}: {onlineInSubject.map((s) => s.name).join(", ")}
+        </p>
+      )}
+
       <h2 className="mb-4 mt-8 flex items-center gap-2 font-display text-xl font-extrabold text-[#0B1F3A]">
         <MessageCircle className="h-5 w-5 text-green-600" />
         {answers.length} {answers.length === 1 ? "resposta" : "respostas"} da comunidade
@@ -477,6 +608,11 @@ const QuestionDetail = () => {
         </div>
       ) : (
         <div className="space-y-5">
+          {acceptedAnswer && (
+            <p className="rounded-2xl bg-green-600 px-4 py-3 font-display font-extrabold text-white shadow-[0_10px_24px_rgba(22,163,74,0.25)]">
+              🏆 Melhor resposta em destaque: {acceptedAnswer.authorName} resolveu a dúvida.
+            </p>
+          )}
           {answers.map((answer) => {
             const percent = trustPercent(answer);
             const totalVotes = answer.trustVotes + answer.distrustVotes;
@@ -520,18 +656,24 @@ const QuestionDetail = () => {
                     >
                       {mine ? "Você" : answer.authorName}
                     </button>
+                    <EditorSeal role={answer.authorRole} />
                     <BadgeChips stats={answer.authorStats} max={2} />
                     <span className={`text-xs ${mine && !answer.isAccepted ? "text-green-100" : "text-slate-400"}`}>
                       {relativeTime(answer.created_at)}
                     </span>
                   </div>
 
-                  {answer.isAccepted && (
+                  {answer.isAccepted && answer.user_id !== question.user_id && (
                     <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-green-600 px-3 py-1 text-xs font-extrabold text-white">
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Resolveu a dúvida
+                      <CheckCircle2 className="h-3.5 w-3.5" /> 🏆 Melhor resposta · Resolveu a dúvida
                     </span>
                   )}
-                  {isSpecialistIn(specialists, answer.user_id, question.subject) && (
+                  {answer.user_id === question.user_id && (
+                    <span className="mt-2 inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-extrabold text-slate-600">
+                      Resposta do autor da pergunta · sem pontos nem selo
+                    </span>
+                  )}
+                  {answer.user_id !== question.user_id && isSpecialistIn(specialists, answer.user_id, question.subject) && (
                     <span className="mt-2 block">
                       <AnsweredBySpecialistSeal />
                     </span>
@@ -563,7 +705,9 @@ const QuestionDetail = () => {
                           key={emoji}
                           onClick={() => handleReaction(answer, emoji)}
                           disabled={reactingId === answer.id}
-                          aria-label={`Reagir com ${emoji}`}
+                          aria-label={`Reagir com ${emoji}${active ? " (sua reação)" : ""}`}
+                          aria-pressed={active}
+                          title={active ? "Você reagiu. Toque de novo para tirar." : `Reagir com ${emoji}`}
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm transition-transform hover:scale-110 ${
                             active
                               ? "bg-amber-100 ring-2 ring-amber-400"
@@ -573,7 +717,7 @@ const QuestionDetail = () => {
                           }`}
                         >
                           <span aria-hidden>{emoji}</span>
-                          {count > 0 && (
+                          {(
                             <span
                               className={`text-xs font-bold ${
                                 mine && !answer.isAccepted && !active ? "text-white" : "text-slate-600"
@@ -604,7 +748,7 @@ const QuestionDetail = () => {
                       }`}
                     >
                       <ThumbsUp className="h-3.5 w-3.5" /> Confio
-                      {answer.trustVotes > 0 && <span>({answer.trustVotes})</span>}
+                      <span>({answer.trustVotes})</span>
                     </button>
                     <button
                       onClick={() => handleVote(answer, false)}
@@ -618,7 +762,7 @@ const QuestionDetail = () => {
                       }`}
                     >
                       <ThumbsDown className="h-3.5 w-3.5" /> Não confio
-                      {answer.distrustVotes > 0 && <span>({answer.distrustVotes})</span>}
+                      <span>({answer.distrustVotes})</span>
                     </button>
 
                     {percent !== null && (
@@ -727,8 +871,10 @@ const QuestionDetail = () => {
           </Button>
         </div>
         <p className="px-2 pt-2 text-xs text-slate-400">
-          Enter envia, Shift + Enter quebra a linha. Respostas que ajudam rendem reações, votos de
-          confiança e emblemas.
+          Enter envia, Shift + Enter quebra a linha.{" "}
+          {isQuestionAuthor
+            ? "Responder a própria pergunta não rende pontos nem selo. Marque a resposta de um colega quando ela resolver."
+            : "Responder colega rende pontos; primeira resposta em até 2h ganha bônus de missão."}
         </p>
       </section>
 
@@ -748,7 +894,7 @@ const QuestionDetail = () => {
             </DialogTitle>
             <DialogDescription>
               {canModerate && !isQuestionAuthor
-                ? "Você está editando como especialista desta matéria. A ação fica registrada para a administração."
+                ? "Você está editando conteúdo de outra pessoa como equipe ou especialista. A ação fica registrada."
                 : "Ajuste o título e os detalhes da sua pergunta."}
             </DialogDescription>
           </DialogHeader>
@@ -794,7 +940,7 @@ const QuestionDetail = () => {
             </DialogTitle>
             <DialogDescription>
               {canModerate && !isQuestionAuthor
-                ? "Ação de especialista: a pergunta e todas as respostas dela serão apagadas. A exclusão fica registrada para a administração e não dá para desfazer."
+                ? "Ação de equipe/especialista: a pergunta e todas as respostas dela serão apagadas. A exclusão fica registrada para a administração e não dá para desfazer."
                 : "A pergunta e todas as respostas dela serão apagadas. Não dá para desfazer."}
             </DialogDescription>
           </DialogHeader>
@@ -824,7 +970,7 @@ const QuestionDetail = () => {
             </DialogTitle>
             <DialogDescription>
               {editAnswerTarget && user && editAnswerTarget.user_id !== user.id
-                ? "Você está editando como especialista desta matéria. A ação fica registrada para a administração."
+                ? "Você está editando conteúdo de outra pessoa como equipe ou especialista. A ação fica registrada."
                 : "Ajuste o texto da sua resposta."}
             </DialogDescription>
           </DialogHeader>
@@ -860,7 +1006,7 @@ const QuestionDetail = () => {
             </DialogTitle>
             <DialogDescription>
               {deleteAnswerTarget && user && deleteAnswerTarget.user_id !== user.id
-                ? "Ação de especialista: a resposta será apagada da conversa. A exclusão fica registrada para a administração e não dá para desfazer."
+                ? "Ação de equipe/especialista: a resposta será apagada da conversa. A exclusão fica registrada para a administração e não dá para desfazer."
                 : "A resposta será apagada da conversa. Não dá para desfazer."}
             </DialogDescription>
           </DialogHeader>

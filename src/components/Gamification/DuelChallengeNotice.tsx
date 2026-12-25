@@ -1,0 +1,418 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/AuthContext";
+import { acceptDuel, declineDuel, duelCallExpired, duelDeclinedLocally, fetchDuel, fetchMyDuels, fetchOpenDuelChallenges } from "@/lib/gamification";
+import { normalizeSubject } from "@/lib/duelPresence";
+import { DuelMascot, duelMascotCss } from "./DuelMascots";
+
+interface PendingDuel {
+  id: string;
+  subject: string | null;
+  status: string;
+  created_at: string;
+  creator_name: string;
+  opponent_name: string | null;
+  i_am_creator: boolean;
+  accepted_at: string | null;
+  question_count?: number | null;
+}
+
+/** Revanche detectada sem migration: existe duelo anterior concluído
+ * entre os mesmos dois, mesma matéria, criado antes desta chamada.
+ * Quem ganhou aquela aparece de troféu chamando, quem perdeu aparece
+ * machucado (curativo e olho roxo). */
+interface RematchInfo {
+  creatorWon: boolean;
+}
+
+const POLL_MS = 8000;
+// "Não aceitar agora" esconde o mascotinho até começar outro quiz:
+// guarda em qual quiz a pessoa estava (ou nenhum) e se já saiu dele.
+const SNOOZE_KEY = "pf_duel_notice_snooze_until_quiz";
+interface SnoozeState { quizPath: string; leftQuiz: boolean; duelIds?: string[] }
+function readSnooze(): SnoozeState | null {
+  try {
+    const raw = localStorage.getItem(SNOOZE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SnoozeState;
+    // Adiamento antigo era global e escondia convite NOVO no quiz:
+    // sem duelIds, descarta para o mascotinho voltar a aparecer.
+    if (!Array.isArray(parsed.duelIds) || parsed.duelIds.length === 0) {
+      localStorage.removeItem(SNOOZE_KEY);
+      return null;
+    }
+    return parsed;
+  } catch { return null; }
+}
+function writeSnooze(state: SnoozeState | null) {
+  try {
+    if (state) localStorage.setItem(SNOOZE_KEY, JSON.stringify(state));
+    else localStorage.removeItem(SNOOZE_KEY);
+  } catch { /* segue sem guardar */ }
+}
+/** Mesmo amigo + mesma matéria + mesmo tamanho = mesmo convite na
+ * tela, mesmo com ids diferentes (direto + aberto, ou vários
+ * abertos). Sem juntar, "Não aceitar agora" fechava um e o gêmeo
+ * aparecia na hora, parecendo que o botão não fechava. */
+function callKey(d: Pick<PendingDuel, "creator_name" | "subject" | "question_count">) {
+  return `${normalizeSubject(d.creator_name)}|${normalizeSubject(d.subject || "")}|${d.question_count || 10}`;
+}
+
+const noticeCss = `
+@keyframes duel-notice-in { 0%{transform:translateY(28px) scale(.92) rotate(2deg);opacity:0} 60%{transform:translateY(-6px) scale(1.02) rotate(-1deg);opacity:1} 100%{transform:translateY(0) scale(1) rotate(0);opacity:1} }
+@keyframes duel-notice-wiggle { 0%,100%{transform:rotate(0)} 25%{transform:rotate(-1.2deg)} 75%{transform:rotate(1.2deg)} }
+.duel-notice{animation:duel-notice-in .45s cubic-bezier(.2,1.4,.4,1) both}
+.duel-notice-card{animation:duel-notice-wiggle 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.duel-notice,.duel-notice-card{animation:none!important}}
+`;
+
+
+/**
+ * Mascotinho global do desafiado: quando existe duelo aguardando o
+ * aceite do usuário logado, ele aparece pulando em qualquer tela
+ * (home, quiz, Desafios...) chamando "Eu te desafio!".
+ * Aceitar grava o aceite no servidor e entra no duelo já na
+ * contagem sincronizada. "Não aceitar agora" esconde o mascotinho
+ * e ele só volta quando começar outro quiz, sem apagar o desafio.
+ * Também mostra convite aberto da comunidade (botão Desafiar de
+ * dentro do quiz) e avisa o criador quando alguém aceita o dele.
+ * Polling leve de 8s.
+ */
+export default function DuelChallengeNotice() {
+  const { user, isPro, isAdmin, isProfileLoaded, userProfile } = useAuth() as any;
+  const canPlayDuel = Boolean(isPro?.() || isAdmin);
+  const premiumGate = Boolean(isProfileLoaded && userProfile && !canPlayDuel);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [pending, setPending] = useState<PendingDuel[]>([]);
+  const [acceptedMine, setAcceptedMine] = useState<PendingDuel | null>(null);
+  const [rematches, setRematches] = useState<Record<string, RematchInfo | null>>({});
+  const rematchCache = useRef<Record<string, RematchInfo | null>>({});
+  const [accepting, setAccepting] = useState(false);
+  const [declining, setDeclining] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Adiados em estado do React (não só localStorage lido no render):
+  // clicar "Não aceitar agora" fecha na hora mesmo se o navegador
+  // barrar localStorage.
+  const [snoozedIds, setSnoozedIds] = useState<string[]>(() => readSnooze()?.duelIds || []);
+  const acceptingRef = useRef(false);
+
+  const onDuelPage = location.pathname.startsWith("/duelo/");
+  // Em Desafios as chamadas já são cards na tela: popup duplicaria.
+  const onDesafiosPage = location.pathname === "/desafios";
+  const onAuthPage = ["/login", "/register", "/auth/callback", "/forgot-password", "/reset-password"]
+    .includes(location.pathname);
+
+  const refresh = useCallback(async () => {
+    if (!user) {
+      setPending([]);
+      return;
+    }
+    // Diretos e abertos em paralelo: convite aberto lançado de
+    // dentro do quiz aparece no mascotinho do recebedor mesmo se
+    // my_duels demorar ou falhar.
+    const [duels, openChallenges] = await Promise.all([
+      fetchMyDuels() as Promise<PendingDuel[]>,
+      fetchOpenDuelChallenges(5),
+    ]);
+    const now = Date.now();
+    const pendingRaw = duels.filter(
+      (d) =>
+        !d.i_am_creator &&
+        !duelDeclinedLocally(d.id) &&
+        !d.accepted_at &&
+        d.status === "open" &&
+        // Chamada direta velha expira em 24h e não fica chamando
+        // para sempre (banco também expira em my_duels).
+        !duelCallExpired(d)
+    );
+    // Chamadas repetidas do mesmo amigo/matéria viram uma só, a mais
+    // recente (my_duels vem do mais novo para o mais antigo).
+    const seenCalls = new Set<string>();
+    const pendingList = pendingRaw.filter((d) => {
+      if (seenCalls.has(callKey(d))) return false;
+      seenCalls.add(callKey(d));
+      return true;
+    });
+    // Convite aberto da comunidade (Desafiar de dentro do quiz):
+    // entra na mesma fila do mascotinho, depois dos diretos.
+    const openAsPending: PendingDuel[] = openChallenges
+      .filter((o) => !o.is_mine && !duelDeclinedLocally(o.id))
+      .map((o) => ({
+        id: o.id, subject: o.subject, status: "open",
+        created_at: o.created_at, creator_name: o.creator_name,
+        opponent_name: null, i_am_creator: false, accepted_at: null,
+        question_count: o.question_count,
+      }));
+    // Junta direto + aberto e abertos repetidos do mesmo amigo:
+    // um card só por amigo/matéria/tamanho.
+    const seenAll = new Set(pendingList.map(callKey));
+    const openUnique = openAsPending.filter((o) => {
+      if (seenAll.has(callKey(o))) return false;
+      seenAll.add(callKey(o));
+      return true;
+    });
+    setPending([...pendingList, ...openUnique]);
+
+    // Alguém aceitou o meu duelo (direto ou aberto): mascotinho
+    // chama para entrar, mesmo no meio de um quiz, mas só por
+    // 2 minutos. Demorou, o servidor expira (migration 32),
+    // devolve as moedas dos dois e o mascotinho some sozinho,
+    // liberando o próximo convite da fila. Quem estava com o
+    // app fechado não volta e encontra convite velho chamando.
+    const mineAccepted = duels.find(
+      (d) =>
+        d.accepted_at && d.status === "open" &&
+        Date.now() - new Date(d.accepted_at).getTime() < 2 * 60 * 1000 &&
+        !duelDeclinedLocally(`accepted_${d.id}`)
+    );
+    setAcceptedMine(mineAccepted || null);
+
+    // Revanche? Procura duelo anterior aceito entre os mesmos dois,
+    // mesma matéria, até 7 dias antes desta chamada, e confere o
+    // resultado dele uma vez por chamada (cache). Sem migration:
+    // my_duels + get_duel que já existem.
+    for (const call of pendingList.slice(0, 3)) {
+      if (call.id in rematchCache.current) continue;
+      const previous = duels.find(
+        (d) =>
+          d.id !== call.id &&
+          d.accepted_at &&
+          (d.question_count || 10) === (call.question_count || 10) &&
+          (d.subject || "") === (call.subject || "") &&
+          new Date(d.created_at).getTime() < new Date(call.created_at).getTime() &&
+          new Date(call.created_at).getTime() - new Date(d.created_at).getTime() <
+            7 * 24 * 60 * 60 * 1000 &&
+          ((d.creator_name === call.creator_name && d.opponent_name === call.opponent_name) ||
+            (d.creator_name === call.opponent_name && d.opponent_name === call.creator_name))
+      );
+      if (!previous) {
+        rematchCache.current[call.id] = null;
+        continue;
+      }
+      const info = await fetchDuel(previous.id);
+      if (!info || info.my_correct == null || !info.other_finished || info.other_correct == null) {
+        // Anterior ainda não terminou para os dois: tenta de novo no
+        // próximo polling, sem gravar no cache.
+        continue;
+      }
+      const creatorScore = info.other_correct;
+      const myScore = info.my_correct;
+      const creatorDuration = info.other_duration ?? Infinity;
+      const myDuration = info.my_duration ?? Infinity;
+      if (creatorScore === myScore && creatorDuration === myDuration) {
+        rematchCache.current[call.id] = null; // empate: chamada comum
+      } else {
+        rematchCache.current[call.id] = {
+          creatorWon:
+            creatorScore > myScore ||
+            (creatorScore === myScore && creatorDuration < myDuration),
+        };
+      }
+    }
+    setRematches({ ...rematchCache.current });
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    refresh();
+    const timer = window.setInterval(refresh, POLL_MS);
+    const onFocus = () => refresh();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [user, refresh, location.pathname]);
+
+  // Adiamento até o próximo quiz: saiu do quiz em que adiou, o
+  // próximo quiz que abrir libera o mascotinho de novo.
+  const quizPath = location.pathname.startsWith("/quiz/") ? location.pathname : "";
+  useEffect(() => {
+    const snooze = readSnooze();
+    if (!snooze) return;
+    if (!quizPath && snooze.quizPath) {
+      writeSnooze({ ...snooze, leftQuiz: true });
+    } else if (quizPath && (snooze.leftQuiz || snooze.quizPath !== quizPath)) {
+      writeSnooze(null);
+      setSnoozedIds([]);
+    }
+  }, [quizPath]);
+
+  if (!user || onDuelPage || onDesafiosPage || onAuthPage) return null;
+
+  // Adiamento vale só para o convite adiado: convite novo que chega
+  // com a pessoa fazendo quiz aparece na hora no mascotinho.
+  const snoozedSet = new Set(snoozedIds);
+  // Um convite por vez na tela: o aceito aguardando entrada vem
+  // primeiro; decidiu (aceitou, recusou, adiou ou expirou em
+  // 2 minutos), o próximo da fila aparece no lugar.
+  const duel =
+    (acceptedMine && !snoozedSet.has(acceptedMine.id) ? acceptedMine : null) ||
+    pending.find((d) => !snoozedSet.has(d.id));
+  if (!duel) return null;
+  const isAcceptedMine = Boolean(acceptedMine && duel.id === acceptedMine.id);
+
+  const firstName = ((isAcceptedMine
+    ? (duel.i_am_creator ? duel.opponent_name : duel.creator_name)
+    : duel.creator_name) || "Um amigo").split(" ")[0];
+  const rematch = isAcceptedMine ? null : rematches[duel.id] || null;
+
+  const accept = async () => {
+    if (isAcceptedMine) { navigate(`/duelo/${duel.id}`); return; }
+    if (!canPlayDuel) { navigate("/subscription"); return; }
+    if (acceptingRef.current) return;
+    acceptingRef.current = true;
+    setAccepting(true);
+    setError(null);
+    const accepted = await acceptDuel(duel.id);
+    acceptingRef.current = false;
+    setAccepting(false);
+    if (accepted) {
+      // Entra no duelo já aceito: a tela mostra a contagem
+      // sincronizada e os dois começam juntos.
+      navigate(`/duelo/${duel.id}`);
+    } else {
+      setError("Não deu para aceitar agora. Confira suas moedas (entrada de 20) e tenta de novo.");
+      refresh();
+    }
+  };
+
+  const decline = async () => {
+    if (declining) return;
+    setDeclining(true);
+    await declineDuel(duel.id);
+    setDeclining(false);
+    // Recusou: some a fila inteira desse amigo, sem pipocar o próximo.
+    setPending((list) => list.filter((d) => d.creator_name !== duel.creator_name));
+    refresh();
+  };
+
+  const snooze = () => {
+    // Não aceitou agora: este convite some na hora e só volta no
+    // próximo quiz. Esconde também os gêmeos (mesmo amigo/matéria/
+    // tamanho com outro id), senão o próximo da fila parece o
+    // mesmo card e o botão parece não fechar. Convite de outro
+    // amigo continua aparecendo neste quiz.
+    const twins = pending.filter((d) => callKey(d) === callKey(duel)).map((d) => d.id);
+    const nextIds = [...new Set([...snoozedIds, duel.id, ...twins])];
+    setSnoozedIds(nextIds);
+    writeSnooze({ quizPath, leftQuiz: false, duelIds: nextIds });
+    if (isAcceptedMine) {
+      try { localStorage.setItem(`pf_duel_declined_accepted_${duel.id}`, "1"); } catch { /* segue */ }
+      setAcceptedMine(null);
+    }
+    setError(null);
+  };
+
+  return (
+    <div className="duel-notice fixed bottom-4 left-4 right-4 z-50 mx-auto w-auto max-w-sm sm:left-auto sm:mx-0" role="alert">
+      <style>{duelMascotCss + noticeCss}</style>
+      <div className="duel-notice-card relative overflow-hidden rounded-3xl border-2 border-green-300 bg-white p-4 shadow-2xl">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-2 bg-gradient-to-r from-green-500 via-yellow-400 to-orange-500" aria-hidden />
+        {rematch ? (
+          <div>
+            <div className="speech-bubble relative rounded-2xl rounded-bl-sm bg-green-600 px-3 py-2 text-white shadow">
+              <p className="text-base font-black leading-tight">
+                {rematch.creatorWon
+                  ? `🏆 ${firstName} ganhou a última e quer revanche!`
+                  : `🩹 ${firstName} saiu machucado e quer revanche!`}
+              </p>
+              <p className="mt-0.5 text-sm font-semibold text-green-50">
+                {rematch.creatorWon
+                  ? "Você saiu machucado... vai deixar assim?"
+                  : "Você é o vencedor. Defende o troféu?"}{" "}
+                {duel.subject ? `Revanche de ${duel.subject}` : "Revanche"} · {duel.question_count || 10} questões · entrada 20 🪙 · pote fecha em 40 no aceite
+              </p>
+            </div>
+            <div className="mt-1 flex items-end justify-center gap-1" aria-hidden>
+              <div className="-mb-4 origin-bottom scale-[0.62]">
+                <DuelMascot mood={rematch.creatorWon ? "win" : "bruised"} variant="orange" flip />
+              </div>
+              <span className="mb-8 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-4 border-white bg-[#0B1F3A] text-xs font-black text-white shadow-lg">
+                VS
+              </span>
+              <div className="-mb-4 origin-bottom scale-[0.62]">
+                <DuelMascot mood={rematch.creatorWon ? "bruised" : "win"} variant="green" />
+              </div>
+            </div>
+            <div className="flex justify-between px-4 text-xs font-extrabold text-slate-600">
+              <span className="max-w-[45%] truncate">{firstName} {rematch.creatorWon ? "🏆" : "🩹"}</span>
+              <span>Você {rematch.creatorWon ? "🩹" : "🏆"}</span>
+            </div>
+            {pending.length > 1 && (
+              <p className="mt-1.5 text-xs font-bold text-slate-500">
+                +{pending.length - 1} outro{pending.length > 2 ? "s" : ""} desafio{pending.length > 2 ? "s" : ""} esperando
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-end gap-2">
+            <div className="-mb-3 -ml-2 shrink-0 origin-bottom-left scale-[0.72]">
+              <DuelMascot mood="waiting" variant="orange" flip />
+            </div>
+            <div className="min-w-0 flex-1 pb-1">
+              <div className="speech-bubble relative rounded-2xl rounded-bl-sm bg-green-600 px-3 py-2 text-white shadow">
+                <p className="text-base font-black leading-tight">
+                  {isAcceptedMine
+                    ? (duel.i_am_creator
+                      ? `${firstName} aceitou seu desafio! 🥊`
+                      : `Seu duelo com ${firstName} já foi aceito! 🥊`)
+                    : `${firstName}: Eu te desafio! 🥊`}
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-green-50">
+                  {duel.subject ? `Duelo de ${duel.subject}` : "Duelo"} · {duel.question_count || 10} questões · entrada 20 🪙 · {isAcceptedMine ? "entra em até 2 minutos, senão expira e devolve as moedas" : "pote fecha em 40 no aceite"}
+                </p>
+              </div>
+              {pending.length > 1 && (
+                <p className="mt-1.5 text-xs font-bold text-slate-500">
+                  +{pending.length - 1} outro{pending.length > 2 ? "s" : ""} desafio{pending.length > 2 ? "s" : ""} esperando
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+        {premiumGate && (
+          <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-bold text-amber-800">
+            Jogar duelo é Premium 👑 As questões vêm das provas da comunidade.
+            Assistir, torcer e palpitar continua liberado.
+          </p>
+        )}
+        {error && <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Button
+            onClick={accept}
+            disabled={accepting}
+            className="col-span-2 h-11 bg-green-600 text-base font-black shadow-[0_4px_0_#166534] transition hover:bg-green-500 active:translate-y-0.5 active:shadow-none"
+          >
+            {accepting ? "Entrando..." : isAcceptedMine ? "Entrar no duelo agora 🥊" : premiumGate ? "👑 Assinar Premium para jogar" : rematch ? "Aceitar revanche · 20 🪙" : "Aceitar desafio · 20 🪙"}
+          </Button>
+          {!isAcceptedMine && (
+          <Button
+            onClick={decline}
+            disabled={accepting || declining}
+            variant="outline"
+            className="h-11 border-2 border-red-200 font-bold text-red-600 hover:bg-red-50"
+          >
+            {declining ? "Recusando..." : "Recusar"}
+          </Button>
+          )}
+          <Button
+            onClick={snooze}
+            disabled={accepting}
+            variant="outline"
+            className={`h-11 border-2 font-bold text-slate-600 ${isAcceptedMine ? "col-span-2" : ""}`}
+          >
+            Não aceitar agora
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

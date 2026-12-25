@@ -3,7 +3,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { BarChart3, ChevronDown, Menu, Plus, Settings, ShieldCheck, Star, Upload } from "lucide-react";
+import { BarChart3, ChevronDown, Database, Menu, Settings, ShieldCheck, Star, Upload } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
@@ -11,7 +11,23 @@ import { useToast } from "@/hooks/use-toast";
 import { isCommunityAdmin } from "@/components/Community/communityApi";
 
 const NavBar = () => {
-  const { user, signOut, userProfile, isPro, isAdmin, isOwner, communityPoints } = useAuth();
+  const { user, signOut, userProfile, isPro, isAdmin, isOwner, communityPoints, loading, isProfileLoaded } = useAuth();
+  // Topo sem piscar deslogado: enquanto a sessão/perfil carrega, mostra
+  // esqueleto neutro em vez de Entrar/Criar conta/Assinatura/avatar U.
+  const authPending = loading || (Boolean(user) && !userProfile && !isProfileLoaded);
+  // Skeleton dos pontos: segura o lugar da pílula enquanto o saldo
+  // carrega (máx. 6s; se a busca falhar, some em vez de pulsar p/ sempre).
+  const [pointsGrace, setPointsGrace] = useState(true);
+  useEffect(() => {
+    if (!user || communityPoints) { setPointsGrace(Boolean(user) && !communityPoints); return; }
+    setPointsGrace(true);
+    const t = window.setTimeout(() => setPointsGrace(false), 6000);
+    return () => window.clearTimeout(t);
+  }, [user?.id, Boolean(communityPoints)]);
+  const pointsPending = Boolean(user) && !communityPoints && pointsGrace;
+  const displayName = userProfile?.name || user?.user_metadata?.name || user?.user_metadata?.full_name || "";
+  const firstName = displayName.trim().split(" ")[0] || "Perfil";
+  const avatarInitial = (displayName.trim()[0] || user?.email?.[0] || "P").toUpperCase();
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
@@ -92,20 +108,22 @@ const NavBar = () => {
   }, [userProfile, toast]);
 
   const navLinkClass = (path: string) =>
-    `whitespace-nowrap rounded-full px-4 py-2 font-semibold transition-colors ${
-      location.pathname === path
-        ? "bg-green-100 text-[#0B1F3A]"
-        : "text-slate-600 hover:bg-green-50 hover:text-[#0B1F3A]"
+    `whitespace-nowrap border-b-[3px] px-2 pb-1.5 pt-2 font-semibold transition-colors ${
+      location.pathname === path ||
+      (path === "/desafios" && location.pathname.startsWith("/duelo/"))
+        ? "border-green-600 text-[#0B1F3A]"
+        : "border-transparent text-slate-600 hover:text-[#0B1F3A]"
     }`;
   const mobileLinkClass = (path: string) =>
     `block rounded-2xl px-4 py-3 font-semibold transition-colors ${
-      location.pathname === path
+      location.pathname === path ||
+      (path === "/desafios" && location.pathname.startsWith("/duelo/"))
         ? "bg-green-100 text-[#0B1F3A]"
         : "text-slate-600 hover:bg-green-50 hover:text-[#0B1F3A]"
     }`;
 
   const showAdminMenu = Boolean(user && (isAdmin || isOwner || isCommunityAdmin(user?.email)));
-  const adminMenuActive = ["/admin/comunidade", "/admin/uso", "/admin/importar"].includes(location.pathname);
+  const adminMenuActive = ["/admin/comunidade", "/admin/uso", "/admin/importar", "/admin/banco-questoes", "/admin/provas-enviadas"].includes(location.pathname);
   const adminItemClass = (path: string) =>
     `flex w-full items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
       location.pathname === path
@@ -139,7 +157,7 @@ const NavBar = () => {
   }, [adminOpen]);
 
   return (
-    <nav className="fixed left-0 top-0 z-50 w-full border-b border-slate-200/70 bg-white shadow-[0_2px_16px_rgba(11,31,58,0.06)]">
+    <nav className="fixed left-0 top-0 z-50 w-full border-b border-slate-200/70 bg-white shadow-none sm:shadow-[0_2px_16px_rgba(11,31,58,0.06)]">
       <div className="container mx-auto flex h-[72px] max-w-[1280px] items-center justify-between px-4">
         <div className="flex items-center">
           <Link to="/" aria-label="Passei Fácil - início" className="flex h-[72px] w-[118px] shrink-0 items-center justify-center overflow-hidden sm:w-[132px]">
@@ -178,7 +196,13 @@ const NavBar = () => {
 
         {/* Mobile menu */}
         <div className="flex items-center gap-2 md:hidden">
-          {user && communityPoints && (
+          {pointsPending && (
+            <span className="inline-flex h-7 w-[68px] animate-pulse items-center gap-1 rounded-full bg-amber-50 px-2.5 ring-1 ring-amber-200" aria-hidden>
+              <Star className="h-3.5 w-3.5 fill-amber-200 text-amber-200" />
+              <span className="h-3 w-8 rounded-full bg-amber-100" />
+            </span>
+          )}
+          {user && !authPending && communityPoints && (
             <Link
               to="/explore?aba=perguntas"
               aria-label={`Meus pontos da Comunidade: ${communityPoints.balance} de ${communityPoints.redeemCost}`}
@@ -186,15 +210,6 @@ const NavBar = () => {
             >
               <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
               {communityPoints.balance}/{communityPoints.redeemCost}
-            </Link>
-          )}
-          {user && (
-            <Link
-              to="/explore?aba=perguntas&perguntar=1"
-              aria-label="Perguntar para a comunidade"
-              className="inline-flex items-center gap-1 rounded-full bg-green-600 px-3 py-1.5 text-[13px] font-bold text-white transition-colors hover:bg-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
-            >
-              <Plus className="h-3.5 w-3.5" /> Perguntar
             </Link>
           )}
           <Sheet open={open} onOpenChange={setOpen}>
@@ -225,15 +240,17 @@ const NavBar = () => {
                 >
                   Comunidade
                 </Link>
-                {user ? (
+                <Link to="/desafios" className={mobileLinkClass("/desafios")} onClick={() => setOpen(false)}>
+                  Desafios
+                </Link>
+                {authPending ? (
+                  <div className="space-y-2" aria-hidden>
+                    <span className="block h-11 animate-pulse rounded-2xl bg-slate-100" />
+                    <span className="block h-11 animate-pulse rounded-2xl bg-slate-100" />
+                    <span className="block h-11 w-24 animate-pulse rounded-full bg-slate-100" />
+                  </div>
+                ) : user ? (
                   <>
-                    <Link
-                      to="/explore?aba=perguntas&perguntar=1"
-                      className="block rounded-full bg-green-600 px-4 py-2 text-center text-sm font-bold text-white transition-colors hover:bg-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
-                      onClick={() => setOpen(false)}
-                    >
-                      Perguntar
-                    </Link>
                     <Link 
                       to="/profile" 
                       className={mobileLinkClass("/profile")}
@@ -241,7 +258,7 @@ const NavBar = () => {
                     >
                       Perfil
                     </Link>
-                    {!isAdmin && (
+                    {isProfileLoaded && userProfile && !isAdmin && (
                       <Link
                         to="/subscription"
                         className={mobileLinkClass("/subscription")}
@@ -305,6 +322,26 @@ const NavBar = () => {
                                 Importar questões
                               </Link>
                             )}
+                            {isAdmin && (
+                              <Link
+                                to="/admin/banco-questoes"
+                                className={mobileLinkClass("/admin/banco-questoes")}
+                                onClick={() => setOpen(false)}
+                              >
+                                <Database className="mr-2 inline h-4 w-4 text-green-600" />
+                                Banco de questões
+                              </Link>
+                            )}
+                            {isAdmin && (
+                              <Link
+                                to="/admin/provas-enviadas"
+                                className={mobileLinkClass("/admin/provas-enviadas")}
+                                onClick={() => setOpen(false)}
+                              >
+                                <Upload className="mr-2 inline h-4 w-4 text-green-600" />
+                                Provas enviadas
+                              </Link>
+                            )}
                           </div>
                         )}
                       </div>
@@ -349,8 +386,11 @@ const NavBar = () => {
           <Link to="/explore" className={navLinkClass("/explore")}>
             Comunidade
           </Link>
+          <Link to="/desafios" className={navLinkClass("/desafios")}>
+            Desafios
+          </Link>
 
-          {user && !isAdmin && (
+          {user && !authPending && isProfileLoaded && userProfile && !isAdmin && (
             <Link to="/subscription" className={navLinkClass("/subscription")}>
               Assinatura
             </Link>
@@ -419,61 +459,87 @@ const NavBar = () => {
                       Importar questões
                     </Link>
                   )}
+                  {isAdmin && (
+                    <Link
+                      role="menuitem"
+                      to="/admin/banco-questoes"
+                      className={adminItemClass("/admin/banco-questoes")}
+                      onClick={() => setAdminOpen(false)}
+                    >
+                      <Database className="h-4 w-4 text-green-600" />
+                      Banco de questões
+                    </Link>
+                  )}
+                  {isAdmin && (
+                    <Link
+                      role="menuitem"
+                      to="/admin/provas-enviadas"
+                      className={adminItemClass("/admin/provas-enviadas")}
+                      onClick={() => setAdminOpen(false)}
+                    >
+                      <Upload className="h-4 w-4 text-green-600" />
+                      Provas enviadas
+                    </Link>
+                  )}
                 </div>
               )}
             </div>
           )}
 
-          {user && communityPoints && (
+          {pointsPending && (
+            <span className="ml-1 hidden h-8 w-[92px] shrink-0 animate-pulse items-center gap-1.5 rounded-full bg-amber-50 px-3 ring-1 ring-amber-200 2xl:inline-flex" aria-hidden>
+              <Star className="h-4 w-4 fill-amber-200 text-amber-200" />
+              <span className="h-3.5 w-10 rounded-full bg-amber-100" />
+            </span>
+          )}
+          {user && !authPending && communityPoints && (
             <Link
               to="/explore?aba=perguntas"
               aria-label={`Meus pontos da Comunidade: ${communityPoints.balance} de ${communityPoints.redeemCost}`}
               title="Pontos da Comunidade: responda e troque por dias de Provas e Atividades"
-              className="ml-1 inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-3 py-1.5 text-sm font-extrabold text-[#0B1F3A] ring-1 ring-amber-200 transition-colors hover:bg-amber-100"
+              className="ml-1 hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-3 py-1.5 text-sm font-extrabold text-[#0B1F3A] ring-1 ring-amber-200 transition-colors hover:bg-amber-100 2xl:inline-flex"
             >
               <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
               {communityPoints.balance}/{communityPoints.redeemCost}
             </Link>
           )}
 
-          {user && (
-            <Link
-              to="/explore?aba=perguntas&perguntar=1"
-              aria-label="Perguntar para a comunidade"
-              className="ml-2 inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-green-600 px-3.5 py-1.5 text-sm font-bold text-white transition-colors hover:bg-green-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600 focus-visible:ring-offset-2"
-            >
-              <Plus className="h-3.5 w-3.5" /> Perguntar
-            </Link>
+
+          {authPending && (
+            <div className="flex w-[150px] shrink-0 items-center justify-end gap-3" aria-hidden>
+              <span className="h-9 w-9 animate-pulse rounded-full bg-slate-200" />
+              <span className="h-9 w-16 animate-pulse rounded-full bg-slate-200" />
+            </div>
           )}
 
-          {user && (
-            <div className="flex items-center gap-4">
+          {user && !authPending && (
+            <div className="flex shrink-0 items-center gap-3">
               <Link to="/profile" className="flex items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-3 font-semibold text-[#0B1F3A] transition-colors hover:bg-green-50">
                 <Avatar className="h-9 w-9 ring-2 ring-green-200">
                   {userProfile?.avatar_url ? (
                     <AvatarImage src={userProfile.avatar_url} alt={userProfile.name || "User"} />
                   ) : (
                     <AvatarFallback className="bg-green-600 font-bold text-white">
-                      {userProfile?.name ? userProfile.name[0].toUpperCase() : "U"}
+                      {avatarInitial}
                     </AvatarFallback>
                   )}
                 </Avatar>
-                <span className="hidden max-w-[160px] truncate font-medium lg:inline">
-                  {userProfile?.name || "Perfil"}
+                <span className="hidden font-medium xl:inline" title={displayName || undefined}>
+                  {firstName}
                 </span>
               </Link>
               <Button 
                 variant="outline" 
                 size="sm" 
                 onClick={handleSignOut}
-                className="rounded-full border-slate-200 font-semibold text-slate-600 hover:border-green-300 hover:bg-green-50 hover:text-[#0B1F3A]"
+                className="shrink-0 rounded-full border-slate-200 font-semibold text-slate-600 hover:border-green-300 hover:bg-green-50 hover:text-[#0B1F3A]"
               >
                 Sair
               </Button>
             </div>
           )}
 
-          {!user && (
+          {!user && !authPending && (
             <div className="flex items-center gap-4">
               <Link to="/login" className={navLinkClass("/login")}>
                 Entrar

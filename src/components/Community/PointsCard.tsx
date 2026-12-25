@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, Coins, Crown, Star } from "lucide-react";
+import { CheckCircle2, Coins, Crown, Flame, Star } from "lucide-react";
 import { redeemCommunityPoints } from "@/lib/communityPoints";
+import { fetchHelpStreak, HelpStreak } from "./communityApi";
 
 /**
  * Saldo de pontos da Comunidade, com progresso até a troca.
@@ -14,6 +15,10 @@ const PointsCard = ({ compact = false }: { compact?: boolean }) => {
   const { user, communityPoints, refreshCommunityPoints, isAdmin } = useAuth();
   const { toast } = useToast();
   const [redeeming, setRedeeming] = useState(false);
+  const [streak, setStreak] = useState<HelpStreak | null>(null);
+  useEffect(() => {
+    if (user) fetchHelpStreak(user.id).then(setStreak);
+  }, [user, communityPoints?.balance]);
 
   if (!user || !communityPoints) return null;
 
@@ -69,8 +74,9 @@ const PointsCard = ({ compact = false }: { compact?: boolean }) => {
             <Coins className="h-5 w-5 text-amber-500" /> Meus pontos da Comunidade
           </p>
           <p className="mt-1 max-w-xl text-sm text-slate-600">
-            Responder rende {points.answerPoints} pontos, resolver a dúvida rende mais{" "}
-            {points.acceptedPoints} e cada Confio rende {points.trustPoints}. Juntando{" "}
+            Responder colega rende {points.answerPoints} pontos, resolver a dúvida rende mais{" "}
+            {points.acceptedPoints}, cada Confio rende {points.trustPoints} e responder
+            dúvida sem resposta em até 2h rende bônus de missão. Juntando{" "}
             {points.redeemCost} pontos, você libera {redeemDaysLabel} de acesso integral a
             Provas e Atividades.
           </p>
@@ -80,7 +86,7 @@ const PointsCard = ({ compact = false }: { compact?: boolean }) => {
             <Star className="h-5 w-5 fill-amber-400 text-amber-400" /> {points.balance}
           </p>
           <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
-            de {points.redeemCost} pontos
+            saldo atual · meta {points.redeemCost}
           </p>
         </div>
       </div>
@@ -117,11 +123,21 @@ const PointsCard = ({ compact = false }: { compact?: boolean }) => {
             </span>
           ) : (
             <>
-              Faltam {Math.max(points.redeemCost - points.balance, 0)} pontos. Hoje você já
-              ganhou {points.dailyEarned} de {points.dailyCap} possíveis.
+              Faltam {Math.max(points.redeemCost - points.balance, 0)} pontos para trocar.
+              Hoje: {points.dailyEarned} de {points.dailyCap} possíveis · Últimos 7 dias:{" "}
+              {points.weeklyEarned} pontos ajudando.
             </>
           )}
         </p>
+        {streak && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1.5 text-sm font-extrabold text-orange-800 ring-1 ring-orange-300">
+            <Flame className="h-4 w-4" />
+            {streak.current_streak > 0
+              ? `${streak.current_streak} ${streak.current_streak === 1 ? "dia" : "dias"} ajudando`
+              : "Ajude hoje e acenda o foguinho"}
+            {streak.helped_today ? " · hoje já ajudou" : ""}
+          </span>
+        )}
         {!compact && canRedeem && (
           <Button
             onClick={handleRedeem}

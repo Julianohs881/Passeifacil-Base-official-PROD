@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowLeft, Download, Plus } from "lucide-react";
+import { ArrowLeft, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
@@ -27,7 +27,7 @@ const QuizHeader: React.FC<QuizHeaderProps> = ({
   const isPROUser = isPro();
 
   return (
-    <div className="border-b border-slate-200/70 bg-white/90 px-4 py-4 backdrop-blur-md">
+    <div className="border-b border-slate-200/70 bg-white px-4 py-4 sm:bg-white/90 sm:backdrop-blur-md">
       <div className="container mx-auto">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
@@ -58,19 +58,6 @@ const QuizHeader: React.FC<QuizHeaderProps> = ({
                 <Plus className="h-4 w-4 mr-2" />
                 Adicionar Questão
               </Button>
-              {/* Botão Importar Questão - só para PRO */}
-              {isPROUser && quizId && onImportQuestion && (
-                <Button
-                  onClick={onImportQuestion}
-                  size="sm"
-                  variant="outline"
-                  className="rounded-full border-green-300 px-5 font-bold text-green-700 hover:bg-green-50"
-                  type="button"
-                >
-                  <Download className="h-4 w-4 mr-2" />
-                  Importar questão
-                </Button>
-              )}
               {/* Only render the CreateWithAIButton for PRO users */}
               {isPROUser && quizId && onQuestionCreated && (
                 <CreateWithAIButton 
