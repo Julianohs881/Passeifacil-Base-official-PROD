@@ -68,6 +68,9 @@ const QuizScreen = ({ id, sessionId }: { id?: string; sessionId?: string }) => {
   // para a próxima, sem precisar clicar na seta.
   const autoAdvanceTimer = useRef<number | null>(null);
   const justAnsweredAt = useRef(0);
+  // Tempo do acertou/errou na tela antes de mudar sozinho:
+  // curto no acerto, um pouco maior no erro para ver a certa.
+  const justAnsweredWaitMs = useRef(0);
   
   // Use our custom hook to manage quiz state
   const {
@@ -162,7 +165,8 @@ const QuizScreen = ({ id, sessionId }: { id?: string; sessionId?: string }) => {
 
     if (complete && !showResult) {
       const sinceAnswer = Date.now() - justAnsweredAt.current;
-      const wait = sinceAnswer < 1800 ? 1800 - sinceAnswer : 0;
+      const feedbackMs = justAnsweredWaitMs.current;
+      const wait = sinceAnswer < feedbackMs ? feedbackMs - sinceAnswer : 0;
       if (wait <= 0) { finishQuiz(); return; }
       const timer = window.setTimeout(finishQuiz, wait);
       return () => window.clearTimeout(timer);
@@ -187,17 +191,18 @@ const QuizScreen = ({ id, sessionId }: { id?: string; sessionId?: string }) => {
     if (!freshAnswer || !question) return;
     if (!isQuestionAccessible(currentQuestionIndex)) return;
     justAnsweredAt.current = Date.now();
+    const correct = optionIndex === question.correct_index;
+    justAnsweredWaitMs.current = correct ? 800 : 1400;
     // Refazer só as erradas já avança pelo hook ao acertar.
     if (retryIncorrectOnly) return;
     const nextIndex = currentQuestionIndex + 1;
     if (nextIndex >= questions.length) return;
     if (!isQuestionAccessible(nextIndex)) return;
     if (autoAdvanceTimer.current) window.clearTimeout(autoAdvanceTimer.current);
-    const correct = optionIndex === question.correct_index;
     autoAdvanceTimer.current = window.setTimeout(() => {
       autoAdvanceTimer.current = null;
       setCurrentQuestionIndex(nextIndex);
-    }, correct ? 1200 : 1900);
+    }, justAnsweredWaitMs.current);
   };
 
   const handleOpenAddModal = () => {
