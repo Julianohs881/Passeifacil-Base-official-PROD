@@ -957,6 +957,7 @@ export default function Duel() {
           topContent={isParticipant && (accepted || attemptId || myDone) ? (
             // Placar compacto acima dos mascotes, dentro da arena
             // fixa: continua aparecendo ao rolar no celular.
+            <>
             <div className="grid grid-cols-2 gap-3 rounded-xl bg-white/90 px-2.5 py-2 shadow-sm ring-1 ring-slate-200/70">
               <div className="min-w-0">
                 <div className="mb-1 flex items-baseline justify-between gap-1 text-[11px] font-bold text-slate-600">
@@ -989,6 +990,36 @@ export default function Duel() {
                 </div>
               </div>
             </div>
+            {attemptId && !result && !callExpired && questions[index] && (
+              <div className="mt-2 rounded-xl bg-white/90 px-2.5 py-2 shadow-sm ring-1 ring-slate-200/70">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold text-slate-700 sm:text-xs">
+                  <span>Questão {index + 1} de {questions.length}</span>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <span className={`flex items-center gap-1 ${questionLeft <= 5 ? "text-red-600" : ""}`}>
+                      <Timer className="h-3.5 w-3.5" /> questão: {questionLeft}s
+                    </span>
+                    <span className="text-slate-400">total: {formatDuration(elapsed)}</span>
+                  </span>
+                </div>
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200">
+                  <div className={`h-full rounded-full transition-all duration-200 ${
+                         questionLeft <= 5 ? "bg-red-500" : questionLeft <= 10 ? "bg-amber-400" : "bg-green-500"}`}
+                       style={{ width: `${timerPct}%` }} />
+                </div>
+                <div className="mt-1.5 flex items-center gap-2" aria-label={`Energia ${hearts} de 3`}>
+                  <span className="text-[10px] font-extrabold uppercase tracking-wide text-slate-500">Energia</span>
+                  <div className="h-2.5 flex-1 overflow-hidden rounded-full border border-red-100 bg-red-50">
+                    <div className={`h-full rounded-full transition-all duration-700 ${
+                           hearts === 3 ? "bg-gradient-to-r from-red-500 to-rose-400"
+                             : hearts === 2 ? "bg-gradient-to-r from-orange-500 to-amber-400"
+                               : "animate-pulse bg-gradient-to-r from-red-700 to-red-500"}`}
+                         style={{ width: `${(hearts / 3) * 100}%` }} />
+                  </div>
+                  <span className="text-[11px] font-black text-red-500">{hearts}/3 ❤️</span>
+                </div>
+              </div>
+            )}
+            </>
           ) : undefined}
         />
 
@@ -1107,36 +1138,6 @@ export default function Duel() {
         {/* Jogo */}
         {attemptId && !result && !callExpired && questions[index] && (
           <div className="mt-6">
-            <div className="mb-2 flex items-center justify-between text-sm font-bold text-slate-600">
-              <span>Questão {index + 1} de {questions.length}</span>
-              <span className="flex items-center gap-2">
-                {combo >= 2 && (
-                  <span className="duel-pop flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-orange-700">
-                    <Flame className="duel-flame h-4 w-4 fill-orange-400 text-orange-500" /> x{combo}
-                  </span>
-                )}
-                <span className={`flex items-center gap-1 ${questionLeft <= 5 ? "text-red-600" : ""}`}>
-                  <Timer className="h-4 w-4" /> questão: {questionLeft}s
-                </span>
-                <span className="text-slate-400">total: {formatDuration(elapsed)}</span>
-              </span>
-            </div>
-            <div className="mb-2 h-2.5 overflow-hidden rounded-full bg-slate-200">
-              <div className={`h-full rounded-full transition-all duration-200 ${
-                     questionLeft <= 5 ? "bg-red-500" : questionLeft <= 10 ? "bg-amber-400" : "bg-green-500"}`}
-                   style={{ width: `${timerPct}%` }} />
-            </div>
-            <div className="mb-4 flex items-center gap-2" aria-label={`Energia ${hearts} de 3`}>
-              <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Energia</span>
-              <div className="h-3 flex-1 overflow-hidden rounded-full border border-red-100 bg-red-50">
-                <div className={`h-full rounded-full transition-all duration-700 ${
-                       hearts === 3 ? "bg-gradient-to-r from-red-500 to-rose-400"
-                         : hearts === 2 ? "bg-gradient-to-r from-orange-500 to-amber-400"
-                           : "animate-pulse bg-gradient-to-r from-red-700 to-red-500"}`}
-                     style={{ width: `${(hearts / 3) * 100}%` }} />
-              </div>
-              <span className="text-xs font-black text-red-500">{hearts}/3 ❤️{combo >= 2 ? " · combo recupera" : ""}</span>
-            </div>
 
             <div className={currentFeedback === "wrong" || currentFeedback === "timeout" ? "duel-shake" : ""}>
               <p className="whitespace-pre-wrap font-semibold text-[#0B1F3A]">{questions[index].statement}</p>

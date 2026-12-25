@@ -74,8 +74,9 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
   } = useQuestionShare(question, isPROUser);
   return <div className="flex flex-col h-full">
       <Card className="mx-auto w-full max-w-3xl flex-1 rounded-[2rem] border-slate-200/70 p-5 shadow-none sm:overflow-auto sm:p-8 sm:shadow-[0_2px_10px_rgba(11,31,58,0.06),0_16px_40px_rgba(11,31,58,0.07)]">
-        <div className="mb-6">
-          <div className="mb-3 flex items-center justify-between gap-3">
+        {/* No celular, questão e progresso ficam fixos no topo ao rolar. */}
+        <div className="sticky top-[76px] z-20 -mx-2 mb-6 rounded-2xl bg-white px-2 py-2 shadow-[0_6px_18px_rgba(11,31,58,0.10)] ring-1 ring-slate-200/70 sm:static sm:mx-0 sm:rounded-none sm:p-0 sm:shadow-none sm:ring-0">
+          <div className="mb-2 flex items-center justify-between gap-3 sm:mb-3">
             <Badge className="rounded-full bg-green-100 px-3 py-1 text-sm font-bold text-green-700 hover:bg-green-100">
               Questão {currentIndex + 1} de {totalQuestions}
             </Badge>
