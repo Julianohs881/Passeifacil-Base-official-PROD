@@ -270,35 +270,9 @@ export const PixPaymentModal = ({ isOpen, onClose, onSuccess }: PixPaymentModalP
                   >
                     {loading ? "Gerando..." : "Gerar novo QR Code"}
                   </Button>
-                  
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={downloadQRCode}
-                    className="w-full"
-                  >
-                    <Download className="h-4 w-4 mr-2" />
-                    Baixar QR Code
-                  </Button>
                 </div>
               </div>
 
-              <div className="flex space-x-2">
-                <Button
-                  onClick={checkPaymentStatus}
-                  className="flex-1"
-                  variant="outline"
-                  disabled={activatingPremium}
-                >
-                  {activatingPremium ? "Liberando Premium..." : "Verificar Pagamento"}
-                </Button>
-                <Button
-                  onClick={handleClose}
-                  variant="outline"
-                >
-                  Fechar
-                </Button>
-              </div>
 
               {paymentStatus === 'pending' && (
                 <p className="text-center text-sm text-gray-500">
@@ -315,7 +289,7 @@ export const PixPaymentModal = ({ isOpen, onClose, onSuccess }: PixPaymentModalP
                       : activatingPremium
                         ? "Pagamento aprovado! Liberando seu Premium..."
                         : premiumPending
-                          ? "Pagamento aprovado! Premium ainda está liberando. Aguarde um pouco e toque em Verificar Pagamento de novo. Se não aparecer, atualize a página."
+                          ? "Pagamento aprovado! Premium ainda está liberando. Se não aparecer, atualize a página."
                           : "Pagamento aprovado!"}
                   </p>
                 </div>
