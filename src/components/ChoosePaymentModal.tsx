@@ -36,7 +36,7 @@ const ChoosePaymentModal: React.FC<ChoosePaymentModalProps> = ({ open, onOpenCha
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-[calc(100vw-2rem)] min-w-0 overflow-x-hidden">
+        <DialogContent className="mx-auto w-[calc(100vw-2rem)] max-w-[420px] min-w-0 overflow-x-hidden sm:max-w-[420px]">
           <DialogTitle className="pr-8 leading-snug">Escolha a forma de pagamento</DialogTitle>
           <DialogDescription>
             {plan === 'annual' ? 'Premium anual no cartão: cobrança de R$ 118,80 hoje, equivalente a R$ 9,90/mês. Renova uma vez por ano. Cancele quando quiser.' : 'Premium mensal: R$ 19,90/mês.'}
