@@ -83,10 +83,10 @@ export default {
 				},
 			},
 			fontFamily: {
-				inter: ['Inter', 'sans-serif'],
-				display: ['Poppins', 'Inter', 'sans-serif'],
-				// Add more modern fonts for the Apple-inspired design
-				sf: ['SF Pro Display', 'system-ui', 'sans-serif'],
+				sans: ['Nunito', 'system-ui', 'sans-serif'],
+				inter: ['Nunito', 'system-ui', 'sans-serif'],
+				display: ['Nunito', 'system-ui', 'sans-serif'],
+				sf: ['Nunito', 'system-ui', 'sans-serif'],
 			},
 			borderRadius: {
 				lg: 'var(--radius)', // 16px

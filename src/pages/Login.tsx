@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { signInWithGoogle, signInWithEmail, supabase } from "@/integrations/supabase/client";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff } from "lucide-react";
+import PasseiCharacter from "@/components/PasseiCharacters";
 
 const Login = () => {
   const [email, setEmail] = useState("");
@@ -28,10 +29,11 @@ const Login = () => {
       await signInWithGoogle();
     } catch (error: any) {
       console.error("Erro no login com Google:", error);
-      setError(error.message || "Falha no login com Google");
+      const mensagem = "Não foi possível entrar com Google. Tente de novo.";
+      setError(mensagem);
       toast({
         title: "Erro ao entrar com Google",
-        description: error.message || "Erro inesperado",
+        description: mensagem,
         variant: "destructive",
       });
     } finally {
@@ -52,10 +54,15 @@ const Login = () => {
       navigate('/quizzes');
     } catch (error: any) {
       console.error("Erro no login:", error);
-      setError(error.message || "Falha no login");
+      const mensagem = error.message?.includes("Invalid login credentials")
+        ? "E-mail ou senha incorretos. Confira e tente de novo."
+        : error.message?.includes("Email not confirmed")
+          ? "Confirme seu e-mail para entrar."
+          : "Não foi possível entrar. Tente de novo.";
+      setError(mensagem);
       toast({
         title: "Erro ao entrar",
-        description: error.message || "Erro inesperado",
+        description: mensagem,
         variant: "destructive",
       });
     } finally {
@@ -64,26 +71,25 @@ const Login = () => {
   };
 
   return (
-    <div className="flex min-h-screen bg-[#F6F8FB]">
+    <div className="flex min-h-screen bg-white">
       {/* Lado esquerdo - Logo e frase */}
-      <div className="brand-hero relative hidden overflow-hidden lg:flex lg:w-1/2 items-center p-12 xl:p-16">
+      <div className="relative hidden overflow-hidden bg-[#f7fff0] lg:flex lg:w-1/2 items-center p-12 xl:p-16">
         <div className="max-w-lg w-full">
           {/* Logo alinhada à esquerda dentro do max-w-lg */}
           <div className="flex justify-start mb-8">
             <img 
-              src="/logo.png" 
+              src="/logo-nunito.svg" 
               alt="Passei Fácil Logo"
-              className="w-64 rounded-3xl bg-white/95 px-4 py-3 shadow-[0_16px_40px_rgba(0,0,0,0.25)]"
+              className="w-56"
             />
           </div>
           {/* Frase e parágrafo alinhados à esquerda */}
           <div className="text-left">
-            <h1 className="font-display text-[44px] font-extrabold text-white mb-4 leading-[1.08]">
-              O jeito mais fácil de estudar e criar questões!
+            <h1 className="pf-type-display text-[44px] leading-[1.02] text-[#58cc02] mb-4">
+              estude sem estudar sozinho
             </h1>
-            <p className="text-slate-200 text-lg leading-relaxed">
-              Transforme textos e imagens em quizzes interativos em
-              segundos. Prepare-se melhor para provas, concursos e OAB.
+            <p className="text-lg font-semibold leading-relaxed text-[#777777]">
+              Crie quiz com IA, desafie um colega e revise seus erros antes da prova.
             </p>
           </div>
         </div>
@@ -91,11 +97,12 @@ const Login = () => {
 
       {/* Lado direito - Formulário de login */}
       <div className="w-full lg:w-1/2 flex items-center justify-center p-5 sm:p-8">
-        <Card className="w-full max-w-md rounded-[2rem] border-slate-200/70 shadow-[0_16px_48px_rgba(11,31,58,0.12)]">
+        <Card className="w-full max-w-md rounded-[24px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#e5e5e5]">
           <CardHeader>
-            <CardTitle className="font-display text-[28px] font-extrabold text-center text-[#0B1F3A]">Bem-vindo de volta!</CardTitle>
-            <CardDescription className="text-center">
-              Entre para acessar seus quizzes
+            <div className="mb-2 flex justify-center"><PasseiCharacter variant="wave" className="h-20 w-20" label="" /></div>
+            <CardTitle className="pf-type-display text-center text-[32px] leading-none text-[#58cc02]">bem-vindo de volta</CardTitle>
+            <CardDescription className="text-center font-semibold text-[#777777]">
+              Entre para continuar seus quizzes
             </CardDescription>
           </CardHeader>
           
@@ -105,7 +112,7 @@ const Login = () => {
               <Button
                 type="button"
                 variant="outline"
-                className="w-full rounded-full h-12 border-slate-300 bg-white text-[#0B1F3A] font-bold shadow-sm hover:bg-green-50 hover:border-green-300"
+                className="pf-type-button w-full h-12 rounded-2xl border-2 border-[#e5e5e5] bg-white text-[#4b4b4b] shadow-[0_4px_0_#e5e5e5] transition-transform hover:bg-[#f7f7f7] hover:text-[#4b4b4b] active:translate-y-1 active:shadow-none disabled:opacity-60"
                 onClick={handleGoogleLogin}
                 disabled={loading}
               >
@@ -133,17 +140,17 @@ const Login = () => {
 
             <div className="relative mb-6">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-gray-300"></div>
+                <div className="w-full border-t border-[#e5e5e5]"></div>
               </div>
               <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-white text-gray-500">ou</span>
+                <span className="bg-white px-2 font-semibold text-[#afafaf]">ou</span>
               </div>
             </div>
 
             {/* Formulário de login com email/senha */}
             <form onSubmit={handleEmailLogin} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="login-email">E-mail</Label>
+                <Label htmlFor="login-email" className="font-extrabold text-[#4b4b4b]">E-mail</Label>
                 <Input
                   id="login-email"
                   type="email"
@@ -152,11 +159,11 @@ const Login = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="w-full rounded-2xl h-12"
+                  className="w-full h-12 rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 font-semibold text-[#4b4b4b] placeholder:text-[#afafaf] focus-visible:border-[#58cc02] focus-visible:ring-2 focus-visible:ring-[#58cc02]/25 focus-visible:ring-offset-0"
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="login-password">Senha</Label>
+                <Label htmlFor="login-password" className="font-extrabold text-[#4b4b4b]">Senha</Label>
                 <div className="relative">
                   <Input
                     id="login-password"
@@ -166,12 +173,12 @@ const Login = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    className="w-full rounded-2xl h-12 pr-11"
+                    className="w-full h-12 rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 font-semibold text-[#4b4b4b] placeholder:text-[#afafaf] focus-visible:border-[#58cc02] focus-visible:ring-2 focus-visible:ring-[#58cc02]/25 focus-visible:ring-offset-0 pr-11"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-800"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#afafaf] hover:text-[#58cc02]"
                     aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                   >
                     {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -183,7 +190,7 @@ const Login = () => {
               <div className="text-right">
                 <Link 
                   to="/forgot-password" 
-                  className="text-sm text-green-700 hover:underline"
+                  className="text-sm font-extrabold text-[#46a302] hover:underline"
                 >
                   Esqueceu sua senha?
                 </Link>
@@ -191,7 +198,7 @@ const Login = () => {
               
               <Button
                 type="submit"
-                className="w-full rounded-full h-12 bg-green-600 hover:bg-green-700 text-white font-bold shadow-[0_10px_24px_rgba(22,163,74,0.30)]"
+                className="pf-type-button w-full h-12 rounded-2xl bg-[#58cc02] text-white shadow-[0_4px_0_#46a302] transition-transform hover:bg-[#61e002] active:translate-y-1 active:shadow-none disabled:opacity-60"
                 disabled={loading}
               >
                 {loading ? "Entrando..." : "Entrar"}
@@ -199,16 +206,16 @@ const Login = () => {
             </form>
 
             {error && (
-              <div className="mt-4 p-3 bg-red-50 text-red-500 rounded-2xl text-sm">
+              <div className="mt-4 rounded-2xl border-2 border-[#ffc1c1] bg-[#fff1f1] p-3 text-sm font-semibold text-[#d33131]">
                 {error}
               </div>
             )}
           </CardContent>
           
           <CardFooter className="flex justify-center">
-            <div className="text-sm text-gray-500">
+            <div className="text-sm font-semibold text-[#777777]">
               Não tem uma conta?{" "}
-              <Link to="/register" className="text-green-700 hover:underline font-medium">
+              <Link to="/register" className="font-extrabold text-[#46a302] hover:underline">
                 Criar conta
               </Link>
             </div>

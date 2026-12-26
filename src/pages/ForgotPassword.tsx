@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Mail, CheckCircle } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import PasseiCharacter from '@/components/PasseiCharacters';
 import { usePasswordRecovery } from '@/hooks/usePasswordRecovery';
 
 const ForgotPassword = () => {
@@ -22,22 +23,20 @@ const ForgotPassword = () => {
 
   if (success) {
     return (
-      <div className="brand-hero min-h-screen flex items-center justify-center px-4 py-10">
-        <Card className="w-full max-w-md rounded-[2rem] border-0 shadow-[0_24px_64px_rgba(0,0,0,0.35)]">
+      <div className="min-h-screen bg-white flex items-center justify-center px-4 py-10">
+        <Card className="w-full max-w-md rounded-[24px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#e5e5e5]">
           <CardHeader className="text-center">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-green-100">
-              <CheckCircle className="h-6 w-6 text-green-600" />
-            </div>
-            <CardTitle className="font-display text-[28px] font-extrabold text-[#0B1F3A]">E-mail enviado!</CardTitle>
-            <CardDescription>
+            <div className="mb-1 flex justify-center"><PasseiCharacter variant="wave" className="h-20 w-20" label="" /></div>
+            <CardTitle className="pf-type-display text-center text-[32px] leading-none text-[#58cc02]">e-mail enviado</CardTitle>
+            <CardDescription className="text-center font-semibold text-[#777777]">
               Verifique sua caixa de entrada e clique no link para redefinir sua senha.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="text-center text-sm text-gray-600">
+            <div className="text-center text-sm font-semibold text-[#777777]">
               <p>Não recebeu o e-mail? Verifique sua pasta de spam.</p>
             </div>
-            <Button asChild className="w-full" variant="outline">
+            <Button asChild className="pf-type-button w-full h-12 rounded-2xl border-2 border-[#e5e5e5] bg-white text-[#4b4b4b] shadow-[0_4px_0_#e5e5e5] transition-transform hover:bg-[#f7f7f7] hover:text-[#4b4b4b] active:translate-y-1 active:shadow-none disabled:opacity-60" variant="outline">
               <Link to="/login">
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 Voltar para entrar
@@ -50,21 +49,19 @@ const ForgotPassword = () => {
   }
 
   return (
-    <div className="brand-hero min-h-screen flex items-center justify-center px-4 py-10">
-      <Card className="w-full max-w-md rounded-[2rem] border-0 shadow-[0_24px_64px_rgba(0,0,0,0.35)]">
+    <div className="min-h-screen bg-white flex items-center justify-center px-4 py-10">
+      <Card className="w-full max-w-md rounded-[24px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#e5e5e5]">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-green-100">
-            <Mail className="h-6 w-6 text-green-700" />
-          </div>
-          <CardTitle className="font-display text-[28px] font-extrabold text-[#0B1F3A]">Esqueceu sua senha?</CardTitle>
-          <CardDescription>
+          <div className="mb-1 flex justify-center"><PasseiCharacter variant="wave" className="h-20 w-20" label="" /></div>
+          <CardTitle className="pf-type-display text-center text-[32px] leading-none text-[#58cc02]">recuperar senha</CardTitle>
+          <CardDescription className="text-center font-semibold text-[#777777]">
             Digite seu e-mail e enviaremos um link para redefinir sua senha.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">E-mail</Label>
+              <Label htmlFor="email" className="font-extrabold text-[#4b4b4b]">E-mail</Label>
               <Input
                 id="email"
                 type="email"
@@ -73,19 +70,20 @@ const ForgotPassword = () => {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 disabled={loading}
+                className="w-full h-12 rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 font-semibold text-[#4b4b4b] placeholder:text-[#afafaf] focus-visible:border-[#58cc02] focus-visible:ring-2 focus-visible:ring-[#58cc02]/25 focus-visible:ring-offset-0"
               />
             </div>
             
             <Button 
               type="submit" 
-              className="w-full h-12 rounded-full bg-green-600 hover:bg-green-700 text-white font-bold shadow-[0_10px_24px_rgba(22,163,74,0.30)]" 
+              className="pf-type-button w-full h-12 rounded-2xl bg-[#58cc02] text-white shadow-[0_4px_0_#46a302] transition-transform hover:bg-[#61e002] active:translate-y-1 active:shadow-none disabled:opacity-60" 
               disabled={loading || !email.trim()}
             >
               {loading ? 'Enviando...' : 'Enviar link de recuperação'}
             </Button>
             
-            <div className="text-center">
-              <Button asChild variant="ghost" size="sm">
+            <div className="text-center font-semibold text-[#777777]">
+              <Button asChild variant="ghost" size="sm" className="font-extrabold text-[#46a302] hover:bg-[#f7fff0] hover:text-[#46a302]">
                 <Link to="/login">
                   <ArrowLeft className="mr-2 h-4 w-4" />
                   Voltar para entrar

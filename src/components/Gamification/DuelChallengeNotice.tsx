@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
-import { acceptDuel, declineDuel, duelCallExpired, duelDeclinedLocally, fetchDuel, fetchMyDuels, fetchOpenDuelChallenges } from "@/lib/gamification";
+import { acceptDuelDetailed, declineDuel, duelCallExpired, duelDeclinedLocally, fetchDuel, fetchMyDuels, fetchOpenDuelChallenges } from "@/lib/gamification";
+import { useDuelTrial } from "@/lib/useDuelTrial";
 import { normalizeSubject } from "@/lib/duelPresence";
 import { DuelMascot, duelMascotCss } from "./DuelMascots";
+import PasseiCoin from "@/components/Gamification/PasseiCoin";
 
 interface PendingDuel {
   id: string;
@@ -16,6 +18,8 @@ interface PendingDuel {
   i_am_creator: boolean;
   accepted_at: string | null;
   question_count?: number | null;
+  is_own_quiz?: boolean | null;
+  source_quiz_id?: string | null;
 }
 
 /** Revanche detectada sem migration: existe duelo anterior concluído
@@ -80,9 +84,11 @@ const noticeCss = `
  * Polling leve de 8s.
  */
 export default function DuelChallengeNotice() {
-  const { user, isPro, isAdmin, isProfileLoaded, userProfile } = useAuth() as any;
-  const canPlayDuel = Boolean(isPro?.() || isAdmin);
-  const premiumGate = Boolean(isProfileLoaded && userProfile && !canPlayDuel);
+  const { user, isPro, isAdmin, isProfileLoaded, userProfile, refreshProfile } = useAuth() as any;
+  const { trial, refreshTrial } = useDuelTrial(user?.id);
+  const hasPremiumAccess = Boolean(isPro?.() || isAdmin || trial?.is_premium);
+  const canPlayDuel = Boolean(hasPremiumAccess || trial?.can_play);
+  const premiumGate = Boolean(isProfileLoaded && userProfile && !hasPremiumAccess);
   const navigate = useNavigate();
   const location = useLocation();
   const [pending, setPending] = useState<PendingDuel[]>([]);
@@ -144,6 +150,8 @@ export default function DuelChallengeNotice() {
         created_at: o.created_at, creator_name: o.creator_name,
         opponent_name: null, i_am_creator: false, accepted_at: null,
         question_count: o.question_count,
+        is_own_quiz: Boolean(o.is_own_quiz),
+        source_quiz_id: o.source_quiz_id,
       }));
     // Junta direto + aberto e abertos repetidos do mesmo amigo:
     // um card só por amigo/matéria/tamanho.
@@ -161,13 +169,26 @@ export default function DuelChallengeNotice() {
     // devolve as moedas dos dois e o mascotinho some sozinho,
     // liberando o próximo convite da fila. Quem estava com o
     // app fechado não volta e encontra convite velho chamando.
-    const mineAccepted = duels.find(
-      (d) =>
-        d.accepted_at && d.status === "open" &&
-        Date.now() - new Date(d.accepted_at).getTime() < 2 * 60 * 1000 &&
-        !duelDeclinedLocally(`accepted_${d.id}`)
-    );
-    setAcceptedMine(mineAccepted || null);
+    const acceptedCandidates = duels
+      .filter(
+        (d) =>
+          d.accepted_at && d.status === "open" &&
+          Date.now() - new Date(d.accepted_at).getTime() < 2 * 60 * 1000 &&
+          !duelDeclinedLocally(`accepted_${d.id}`)
+      )
+      .sort((a, b) =>
+        new Date(b.accepted_at as string).getTime() -
+        new Date(a.accepted_at as string).getTime());
+    // Duelo aceito que eu já entrei/terminei não chama de novo:
+    // sem isto o aviso abria o duelo antigo enquanto o novo esperava.
+    let mineAccepted: PendingDuel | null = null;
+    for (const cand of acceptedCandidates) {
+      const info = await fetchDuel(cand.id);
+      if (info && (info.my_attempt_id || info.my_correct != null)) continue;
+      mineAccepted = cand;
+      break;
+    }
+    setAcceptedMine(mineAccepted);
 
     // Revanche? Procura duelo anterior aceito entre os mesmos dois,
     // mesma matéria, até 7 dias antes desta chamada, e confere o
@@ -263,23 +284,46 @@ export default function DuelChallengeNotice() {
     ? (duel.i_am_creator ? duel.opponent_name : duel.creator_name)
     : duel.creator_name) || "Um amigo").split(" ")[0];
   const rematch = isAcceptedMine ? null : rematches[duel.id] || null;
+  const canPlayThisDuel = canPlayDuel || Boolean(duel.is_own_quiz);
 
   const accept = async () => {
-    if (isAcceptedMine) { navigate(`/duelo/${duel.id}`); return; }
-    if (!canPlayDuel) { navigate("/subscription"); return; }
+    if (isAcceptedMine) {
+      try { localStorage.setItem(`pf_duel_declined_accepted_${duel.id}`, "1"); } catch { /* segue */ }
+      setAcceptedMine(null);
+      navigate(`/duelo/${duel.id}`);
+      return;
+    }
     if (acceptingRef.current) return;
-    acceptingRef.current = true;
     setAccepting(true);
     setError(null);
-    const accepted = await acceptDuel(duel.id);
+    if (!canPlayThisDuel) {
+      const [profileOk, freshTrial] = await Promise.all([
+        refreshProfile?.(),
+        refreshTrial(),
+      ]);
+      if (!profileOk && !freshTrial?.can_play && !freshTrial?.is_premium) {
+        setAccepting(false);
+        navigate("/subscription");
+        return;
+      }
+    }
+    acceptingRef.current = true;
+    const { data: accepted, error: acceptError } = await acceptDuelDetailed(duel.id);
     acceptingRef.current = false;
     setAccepting(false);
+    void refreshTrial();
     if (accepted) {
       // Entra no duelo já aceito: a tela mostra a contagem
       // sincronizada e os dois começam juntos.
       navigate(`/duelo/${duel.id}`);
     } else {
-      setError("Não deu para aceitar agora. Confira suas moedas (entrada de 20) e tenta de novo.");
+      setError(
+        acceptError?.includes("premium_necessario_duelo_comunidade")
+          ? "Duelo da comunidade é Premium. Assine para aceitar."
+          : acceptError?.includes("sem duelos gratis restantes")
+            ? "Quem criou não é Premium. Para jogar na comunidade, ele precisa assinar."
+            : duel.is_own_quiz ? "Não deu para aceitar agora. Tenta de novo." : "Não deu para aceitar agora. Confira suas moedas da entrada e tenta de novo."
+      );
       refresh();
     }
   };
@@ -288,6 +332,7 @@ export default function DuelChallengeNotice() {
     if (declining) return;
     setDeclining(true);
     await declineDuel(duel.id);
+    void refreshTrial();
     setDeclining(false);
     // Recusou: some a fila inteira desse amigo, sem pipocar o próximo.
     setPending((list) => list.filter((d) => d.creator_name !== duel.creator_name));
@@ -328,7 +373,7 @@ export default function DuelChallengeNotice() {
                 {rematch.creatorWon
                   ? "Você saiu machucado... vai deixar assim?"
                   : "Você é o vencedor. Defende o troféu?"}{" "}
-                {duel.subject ? `Revanche de ${duel.subject}` : "Revanche"} · {duel.question_count || 10} questões · entrada 20 🪙 · pote fecha em 40 no aceite
+{duel.subject ? `Revanche de ${duel.subject}` : "Revanche"} · {duel.question_count || 10} questões · {duel.is_own_quiz ? "grátis" : <>entrada 20 <PasseiCoin className="h-[1.15em] w-[1.15em]" /> · pote fecha em 40 no aceite</>}
               </p>
             </div>
             <div className="mt-1 flex items-end justify-center gap-1" aria-hidden>
@@ -367,7 +412,7 @@ export default function DuelChallengeNotice() {
                     : `${firstName}: Eu te desafio! 🥊`}
                 </p>
                 <p className="mt-0.5 text-sm font-semibold text-green-50">
-                  {duel.subject ? `Duelo de ${duel.subject}` : "Duelo"} · {duel.question_count || 10} questões · entrada 20 🪙 · {isAcceptedMine ? "entra em até 2 minutos, senão expira e devolve as moedas" : "pote fecha em 40 no aceite"}
+{duel.subject ? `Duelo de ${duel.subject}` : "Duelo"} · {duel.question_count || 10} questões · {duel.is_own_quiz ? "grátis" : <>entrada 20 <PasseiCoin className="h-[1.15em] w-[1.15em]" /> · {isAcceptedMine ? "entra em até 2 minutos, senão expira e devolve as moedas" : "pote fecha em 40 no aceite"}</>}
                 </p>
               </div>
               {pending.length > 1 && (
@@ -378,10 +423,11 @@ export default function DuelChallengeNotice() {
             </div>
           </div>
         )}
-        {premiumGate && (
-          <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-bold text-amber-800">
-            Jogar duelo é Premium 👑 As questões vêm das provas da comunidade.
-            Assistir, torcer e palpitar continua liberado.
+        {premiumGate && !duel.is_own_quiz && !isAcceptedMine && (
+          <p className={`mt-2 rounded-lg px-3 py-2 text-sm font-bold ${canPlayDuel ? "bg-green-50 text-green-800" : "bg-amber-50 text-amber-800"}`}>
+            {canPlayDuel
+              ? "Premium ativo para duelo da comunidade."
+              : "Duelo da comunidade é Premium 👑 Assistir, torcer e palpitar continua liberado."}
           </p>
         )}
         {error && <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}
@@ -391,7 +437,7 @@ export default function DuelChallengeNotice() {
             disabled={accepting}
             className="col-span-2 h-11 bg-green-600 text-base font-black shadow-[0_4px_0_#166534] transition hover:bg-green-500 active:translate-y-0.5 active:shadow-none"
           >
-            {accepting ? "Entrando..." : isAcceptedMine ? "Entrar no duelo agora 🥊" : premiumGate ? "👑 Assinar Premium para jogar" : rematch ? "Aceitar revanche · 20 🪙" : "Aceitar desafio · 20 🪙"}
+            {accepting ? "Entrando..." : isAcceptedMine ? "Entrar no duelo agora 🥊" : !canPlayThisDuel ? "👑 Assinar Premium para jogar" : duel.is_own_quiz ? (rematch ? "Aceitar revanche grátis" : "Aceitar desafio grátis") : rematch ? <>Aceitar revanche · 20 <PasseiCoin className="h-[1.15em] w-[1.15em]" /></> : <>Aceitar desafio · 20 <PasseiCoin className="h-[1.15em] w-[1.15em]" /></>}
           </Button>
           {!isAcceptedMine && (
           <Button

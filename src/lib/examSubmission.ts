@@ -316,7 +316,7 @@ export async function submitExam(input: {
 
   const { data, error } = await db.rpc("create_exam_submission", {
     p_subject: input.subject.trim(),
-    p_institution: input.institution.trim(),
+    p_institution: input.institution.replace(/\s+/g, " ").trim(),
     p_course: input.course.trim(),
     p_exam_year: input.examYear ? Number(input.examYear) : null,
     p_notes: input.notes.trim(),

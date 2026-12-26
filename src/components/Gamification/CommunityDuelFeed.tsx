@@ -7,6 +7,7 @@ import {
   type CommunityDuel,
 } from "@/lib/gamification";
 import { DuelMascot, duelMascotCss, type MascotMood } from "@/components/Gamification/DuelMascots";
+import PasseiCoin from "@/components/Gamification/PasseiCoin";
 
 /**
  * Duelos da comunidade: feed leve e divertido, sem ser sério.
@@ -84,6 +85,20 @@ function tieBreakText(duel: CommunityDuel): string | null {
   return `Empate nos acertos (${duel.creator_correct} x ${duel.opponent_correct}): ${faster} ganhou no tempo, ${formatDuration(Math.min(c, o))} contra ${formatDuration(Math.max(c, o))} (${Math.abs(c - o)}s mais rápido)`;
 }
 
+function CompactMascot({ duel, side }: { duel: CommunityDuel; side: "creator" | "opponent" }) {
+  return (
+    <div className="relative h-16 w-14 shrink-0 sm:h-24 sm:w-[5.5rem]" aria-hidden>
+      <div className="absolute left-1/2 top-0 origin-top -translate-x-1/2 scale-[0.50] sm:scale-[0.60]">
+        <DuelMascot
+          mood={moodFor(duel, side)}
+          variant={side === "creator" ? "green" : "orange"}
+          flip={side === "opponent"}
+        />
+      </div>
+    </div>
+  );
+}
+
 function moodFor(duel: CommunityDuel, side: "creator" | "opponent"): MascotMood {
   const winner = winnerSide(duel);
   if (winner === "tie") return "tie";
@@ -146,13 +161,13 @@ export default function CommunityDuelFeed() {
   }, []);
 
   return (
-    <div className="rounded-2xl border border-sky-100 bg-white p-5 shadow-sm">
+    <div className="rounded-[24px] border-2 border-[#e5e5e5] bg-white p-4 shadow-[0_5px_0_#1cb0f6] sm:p-5">
       <style>{duelMascotCss}</style>
-      <div className="flex items-center gap-2 font-extrabold text-[#0B1F3A]">
-        <Radio className="h-6 w-6 text-red-500" /> Duelando agora e duelos recentes 🥊
+      <div className="pf-type-display flex items-center gap-2 text-2xl text-[#58cc02]">
+        <Radio className="h-6 w-6 text-red-500" /> duelando agora 🥊
       </div>
-      <p className="mt-1 text-sm text-slate-600">
-        Assistir, torcer e palpitar grátis é liberado. Jogar é Premium 👑
+      <p className="mt-1 text-sm font-semibold text-[#777]">
+        Assistir, torcer e palpitar é grátis sempre. Duelo de quiz de usuário é grátis; duelo da comunidade é Premium 👑
       </p>
       {!loaded && (
         <ul className="mt-4 space-y-3" aria-busy="true" aria-label="Carregando duelos da comunidade">
@@ -207,6 +222,59 @@ export default function CommunityDuelFeed() {
           const guessSeconds = guessClosesInSeconds(duel, nowMs);
           const ago = finishedAgo(duel);
           const tieBreak = tieBreakText(duel);
+          if (duel.phase === "finished") {
+            const compactAgo = ago?.replace(/^terminou /, "") ?? "";
+            const compactSeries =
+              duel.series_creator_wins > 0 || duel.series_opponent_wins > 0
+                ? `Série ${duel.series_creator_wins} x ${duel.series_opponent_wins}`
+                : "Série melhor de 3";
+            const compactNote =
+              winner === "tie"
+                ? "empate"
+                : duel.creator_correct === duel.opponent_correct
+                  ? "ganhou no tempo"
+                  : "";
+            return (
+              <Fragment key={duel.id}>
+                {showSection && (
+                  <li className="pt-1 text-sm font-black uppercase tracking-wide text-slate-500">
+                    🏁 Recentes
+                  </li>
+                )}
+                <li className="rounded-[22px] border-2 border-[#e5e5e5] bg-white px-2.5 py-3 shadow-[0_4px_0_#e5e5e5] sm:px-4 sm:py-3.5">
+                  <div className="flex items-center gap-1.5 sm:gap-3">
+                    <CompactMascot duel={duel} side="creator" />
+                    <span className="flex min-w-0 flex-1 items-center gap-1 text-sm font-extrabold text-slate-800 sm:text-base" title={duel.creator_name}>
+                      <span className="min-w-0 truncate">{duel.creator_name}</span>
+                      {winner === "creator" && <span className="shrink-0" aria-label="vencedor">🏆</span>}
+                    </span>
+                    <span className="shrink-0 text-[1.7rem] font-black tabular-nums text-[#4b4b4b] sm:text-4xl">
+                      {duel.creator_correct} <span className="text-base font-bold text-slate-400 sm:text-lg">x</span> {duel.opponent_correct}
+                    </span>
+                    <span className="flex min-w-0 flex-1 items-center justify-end gap-1 text-sm font-extrabold text-slate-800 sm:text-base" title={duel.opponent_name}>
+                      {winner === "opponent" && <span className="shrink-0" aria-label="vencedor">🏆</span>}
+                      <span className="min-w-0 truncate">{duel.opponent_name}</span>
+                    </span>
+                    <CompactMascot duel={duel} side="opponent" />
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-2">
+                    <p className="min-w-0 truncate pl-1 text-[11px] font-semibold text-slate-500">
+                      {compactSeries}
+                      {compactAgo ? ` · ${compactAgo}` : ""}
+                      {compactNote ? ` · ${compactNote}` : ""}
+                    </p>
+                    <Link
+                      to={`/duelo/${duel.id}/assistir`}
+                      className="pf-type-button inline-flex shrink-0 items-center gap-1 rounded-2xl border-2 border-[#e5e5e5] bg-white px-2.5 py-1.5 text-[11px] text-[#1899d6] shadow-[0_3px_0_#e5e5e5] transition hover:bg-[#ddf4ff] active:translate-y-0.5 active:shadow-none sm:px-3.5 sm:text-xs"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      Ver como foi
+                    </Link>
+                  </div>
+                </li>
+              </Fragment>
+            );
+          }
           return (
             <Fragment key={duel.id}>
             {showSection && (
@@ -218,8 +286,8 @@ export default function CommunityDuelFeed() {
               key={duel.id}
               className={`relative overflow-hidden rounded-3xl px-4 pb-4 pt-3 ${
                 duel.phase === "live"
-                  ? "border-2 border-red-300 bg-gradient-to-b from-red-50 via-amber-50 to-green-50 shadow-md"
-                  : "border-2 border-slate-100 bg-gradient-to-b from-sky-50 to-green-50"
+                  ? "border-2 border-[#ff4b4b] bg-white shadow-[0_5px_0_#ff4b4b]"
+                  : "border-2 border-[#e5e5e5] bg-white shadow-[0_5px_0_#84d8ff]"
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -233,7 +301,7 @@ export default function CommunityDuelFeed() {
                 <div className="origin-bottom scale-[0.5] sm:scale-[0.6]">
                   <DuelMascot mood={moodFor(duel, "creator")} variant="green" />
                 </div>
-                <span className="mb-8 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-4 border-white bg-[#0B1F3A] text-xs font-black text-white shadow-lg">
+                <span className="mb-8 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-4 border-white bg-[#4b4b4b] text-xs font-black text-white shadow-[0_3px_0_#e5e5e5]">
                   VS
                 </span>
                 <div className="origin-bottom scale-[0.5] sm:scale-[0.6]">
@@ -241,7 +309,7 @@ export default function CommunityDuelFeed() {
                 </div>
               </div>
 
-              <div className="relative z-10 -mt-2 flex items-start gap-3 rounded-2xl bg-white/70 px-2 py-1.5">
+              <div className="relative z-10 -mt-2 flex items-start gap-3 rounded-2xl border-2 border-[#f0f0f0] bg-white px-2 py-1.5">
                 <PlayerScore
                   name={`${duel.creator_name}${winner === "creator" ? " 🏆" : winner === "opponent" ? " 🩹" : ""}`}
                   answered={duel.creator_answered} correct={duel.creator_correct}
@@ -258,7 +326,7 @@ export default function CommunityDuelFeed() {
 
               {guessSeconds !== null && (
                 <p className="mx-auto mt-3 w-fit animate-pulse rounded-full bg-amber-400 px-3 py-1 text-center text-xs font-black text-amber-950 shadow">
-                  🎯 Palpite grátis aberto · fecha em {guessSeconds}s · acertou ganha 10 🪙
+                  🎯 Palpite grátis aberto · fecha em {guessSeconds}s · acertou ganha 10 <PasseiCoin className="h-[1.15em] w-[1.15em]" />
                 </p>
               )}
               {ago && <p className="mt-2 text-center text-xs font-bold text-slate-500">🏁 {ago}</p>}
@@ -268,17 +336,17 @@ export default function CommunityDuelFeed() {
                 {duel.is_mine && duel.phase !== "finished" ? (
                   <Link
                     to={`/duelo/${duel.id}`}
-                    className="duel-pulse-ring rounded-full bg-green-600 px-5 py-2 text-sm font-black text-white shadow-[0_3px_0_#166534] transition hover:bg-green-500 active:translate-y-0.5 active:shadow-none"
+                    className="pf-type-button duel-pulse-ring rounded-2xl bg-[#58cc02] px-5 py-2.5 text-sm text-white shadow-[0_4px_0_#46a302] transition hover:bg-[#61e002] active:translate-y-1 active:shadow-none"
                   >
                     🥊 Entrar no meu duelo
                   </Link>
                 ) : (
                   <Link
                     to={`/duelo/${duel.id}/assistir`}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-sm font-black transition active:translate-y-0.5 ${
+                    className={`pf-type-button inline-flex items-center gap-1.5 rounded-2xl px-5 py-2.5 text-sm transition active:translate-y-1 ${
                       duel.phase === "live" || duel.phase === "countdown"
-                        ? "duel-pulse-ring bg-red-500 text-white shadow-[0_3px_0_#991b1b] hover:bg-red-400 active:shadow-none"
-                        : "border-2 border-green-600 bg-white text-green-700 hover:bg-green-50"
+                        ? "duel-pulse-ring bg-[#ff4b4b] text-white shadow-[0_4px_0_#d33131] hover:bg-[#ff6666] active:shadow-none"
+                        : "border-2 border-[#e5e5e5] bg-white text-[#1899d6] shadow-[0_4px_0_#e5e5e5] hover:bg-[#ddf4ff] active:shadow-none"
                     }`}
                   >
                     <Eye className="h-4 w-4" />
@@ -295,16 +363,10 @@ export default function CommunityDuelFeed() {
         <div className="mt-3 text-center">
           <button type="button" aria-expanded={showAll}
                   onClick={() => setShowAll((v) => !v)}
-                  className="rounded-full border-2 border-green-600 bg-white px-5 py-1.5 text-sm font-extrabold text-green-700 hover:bg-green-50">
+                  className="pf-type-button rounded-2xl border-2 border-[#e5e5e5] bg-white px-5 py-2 text-xs text-[#1899d6] shadow-[0_3px_0_#e5e5e5] hover:bg-[#ddf4ff] active:translate-y-0.5 active:shadow-none">
             {showAll ? "Ver menos" : `Ver mais duelos (${duels.length - 2})`}
           </button>
         </div>
-      )}
-      {duels.length > 0 && (
-        <p className="mt-3 text-center text-[11px] font-semibold text-slate-400">
-          Barra = acertos do total do duelo (10 ou 25) · embaixo de cada nome, respondidas e tempo.
-          Duelo parado há mais de 30 minutos aparece como Pausado.
-        </p>
       )}
     </div>
   );

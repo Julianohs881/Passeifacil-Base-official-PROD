@@ -1,6 +1,10 @@
 // Presença para duelo: quem está online e em qual matéria, para a tela
 // Desafios só mostrar "Desafiar" para quem está na mesma matéria.
-// Sem IA e sem banco: só o canal de presença do Supabase Realtime.
+// Sem IA e sem banco: canal PRIVADO de presença do Supabase Realtime
+// (só logado entra, policy no servidor). Anúncio só vale se o id do
+// payload for o mesmo da chave de presença e for UUID de verdade;
+// nome/matéria são saneados e limitados. Presença é só vitrine:
+// quem pode jogar de verdade é o servidor que confere no duelo.
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -11,7 +15,7 @@ export interface OnlineDuelUser {
   subjects: string[];
   /** "quiz" = fazendo uma prova; "desafios" = na tela de Desafios. */
   activity: string;
-  /** Jogar duelo é Premium; assistir/torcer/palpitar é para todo logado. */
+  /** Pode jogar agora: Premium ou duelo grátis restante. Assistir/torcer/palpitar é para todo logado. */
   canPlay?: boolean;
 }
 
@@ -43,6 +47,31 @@ export function subjectMatches(filter: string, subjects: string[]): boolean {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Anúncio de presença saneado, ou null se forjado/malformado.
+ * expectedId = chave de presença (no sync) ; no ping broadcast não
+ * há chave, então vale o id do payload, mas só UUID e campos
+ * limitados entram. */
+function sanitizePresence(raw: any, expectedId?: string): OnlineDuelUser | null {
+  const id = typeof raw?.id === "string" ? raw.id : "";
+  if (!UUID_RE.test(id)) return null;
+  if (expectedId !== undefined && id !== expectedId) return null;
+  const name = String(raw?.name || "Aluno").replace(/[^\p{L}\p{N} ]/gu, "")
+    .trim().slice(0, 40) || "Aluno";
+  const subjects = (Array.isArray(raw?.subjects)
+    ? raw.subjects
+    : raw?.subject ? [String(raw.subject)] : [])
+    .filter((s: any) => typeof s === "string" && s.trim())
+    .map((s: string) => s.trim().slice(0, 80))
+    .slice(0, 8);
+  return {
+    id,
+    name,
+    subjects: [...new Set(subjects)],
+    activity: raw?.activity === "quiz" ? "quiz" : "desafios",
+    canPlay: raw?.canPlay === true,
+  };
+}
+
 /** Matérias de uma prova: título, curso, área e faculdade. Área/subárea
  * às vezes guardam UUID de cadastro, que não é matéria legível: fora. */
 export function quizPresenceSubjects(quiz: any): string[] {
@@ -68,6 +97,7 @@ export function useDuelPresence(options: {
   const { userId, name, activity, canPlay } = options;
   const subjectsKey = options.subjects.map((s) => s.trim()).filter(Boolean).join("|");
   const [online, setOnline] = useState<OnlineDuelUser[]>([]);
+  const [retry, setRetry] = useState(0);
   const seenRef = useRef<Map<string, {
     user: OnlineDuelUser; at: number;
     sources: Record<string, { subjects: string[]; at: number; subjectAt: number }>;
@@ -128,26 +158,21 @@ export function useDuelPresence(options: {
       }
     };
     const channel = (supabase as any).channel("desafios-online", {
-      config: { presence: { key: userId } },
+      config: { private: true, presence: { key: userId } },
     });
     channelRef.current = channel;
     channel
       .on("presence", { event: "sync" }, () => {
         const state = channel.presenceState();
-        const users: OnlineDuelUser[] = Object.values(state)
-          .flat()
-          .map((p: any) => ({
-            id: p.id,
-            name: p.name || "Aluno",
-            subjects: Array.isArray(p.subjects)
-              ? p.subjects.filter((s: any) => typeof s === "string" && s.trim())
-              : p.subject
-                ? [String(p.subject)]
-                : [],
-            activity: typeof p.activity === "string" ? p.activity : "desafios",
-            canPlay: p.canPlay !== false,
-          }))
-          .filter((u: OnlineDuelUser) => u.id && u.id !== userId);
+        // Só anúncio cujo id é a própria chave de presença: não dá
+        // para anunciar como se fosse outra pessoa trocando o id
+        // do payload mantendo a sua chave.
+        const users: OnlineDuelUser[] = Object.entries(state)
+          .flatMap(([key, metas]: [string, any]) =>
+            (Array.isArray(metas) ? metas : [])
+              .map((meta: any) => sanitizePresence(meta, key))
+              .filter(Boolean) as OnlineDuelUser[])
+          .filter((u: OnlineDuelUser) => u.id !== userId);
         const byId = new Map<string, OnlineDuelUser>();
         for (const u of users) {
           const existing = byId.get(u.id);
@@ -165,14 +190,12 @@ export function useDuelPresence(options: {
         // Reserva do presence sync: ping direto a cada 5s. No teste
         // Juliano x luan, quem estava em Desafios na mesma matéria
         // não apareceu para o outro só pelo presence.
-        if (payload?.id) mergeSeen([{
-          id: payload.id, name: payload.name || "Aluno",
-          subjects: Array.isArray(payload.subjects) ? payload.subjects : [],
-          activity: payload.activity || "desafios",
-          canPlay: payload.canPlay !== false,
-        }]);
-      })
-      .subscribe((status: string) => {
+        const ping = sanitizePresence(payload);
+        if (ping && ping.id !== userId) mergeSeen([ping]);
+      });
+    const subscribe = async () => {
+      try { await (supabase as any).realtime.setAuth(); } catch { /* segue */ }
+      channel.subscribe((status: string) => {
         subscribedRef.current = status === "SUBSCRIBED";
         // Anuncia assim que o canal conecta, com o payload mais novo.
         // Antes só tentava 2 vezes em ~1,2s: se o Realtime demorava
@@ -180,8 +203,15 @@ export function useDuelPresence(options: {
         if (status === "SUBSCRIBED") {
           void channel.track(payloadRef.current);
           void channel.send({ type: "broadcast", event: "duel-presence-ping", payload: payloadRef.current });
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          // Canal caiu: recria em 3s em vez de ficar offline calado
+          // (era a seção Online sumindo no teste Juliano x Luan).
+          subscribedRef.current = false;
+          setTimeout(() => setRetry((r) => r + 1), 3000);
         }
       });
+    };
+    void subscribe();
     // Reserva: reanuncia a cada 5s enquanto a tela estiver aberta.
     // Cobre conexão lenta, queda e retorno do Realtime sem depender
     // de a pessoa digitar ou trocar de tela.
@@ -217,7 +247,7 @@ export function useDuelPresence(options: {
       channelRef.current = null;
       (supabase as any).removeChannel(channel);
     };
-  }, [userId]);
+  }, [userId, retry]);
 
   // Reanuncia quando matéria/nome/atividade mudam (se já conectado;
   // se ainda não, o SUBSCRIBED acima anuncia o payload novo).

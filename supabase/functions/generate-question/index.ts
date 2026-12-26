@@ -7,8 +7,9 @@ const corsHeaders = {
 };
 
 // Mesma IA no Criar com IA e no Mandar questão (foto e texto).
-const AI_MODEL = "gpt-5-mini";
-const AI_MONTHLY_LIMIT = 50;
+const AI_MODEL = Deno.env.get("AI_MODEL") || "gpt-6-luna";
+const AI_FREE_MONTHLY_LIMIT = 100;
+const AI_PREMIUM_MONTHLY_LIMIT = 300;
 
 class HttpError extends Error {
   status: number;
@@ -24,11 +25,14 @@ interface AIQuota {
   used: number;
   remaining: number;
   limit: number;
+  is_free_trial?: boolean;
 }
 
-// Limite de 50 questões/mês conferido no servidor, antes de gastar
-// token: a RPC reserva a cota de forma atômica (admin ilimitado,
-// Premium obrigatório) e o acerto devolve o que não foi gerado.
+// Teto mensal de IA conferido no servidor, antes de gastar token:
+// a RPC reserva a cota de forma atômica (admin ilimitado, Premium
+// tem mais IA, grátis cria quiz com IA com teto escondido) e o
+// acerto devolve o que não foi gerado. Mensagem ao aluno sem
+// anunciar quantidade do grátis.
 async function callQuotaRpc(req: Request, name: string, body: Record<string, unknown>) {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -51,14 +55,14 @@ async function callQuotaRpc(req: Request, name: string, body: Record<string, unk
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const message = String(data?.message || data?.hint || "Não deu para conferir o limite de IA.");
-    if (/limite_ia_50_mes/.test(message)) {
+    if (/limite_ia_mes|limite_ia_50_mes|teste_gratis_ia_esgotado|teste_gratis_ia_10_por_quiz/.test(message)) {
       throw new HttpError(
-        `Limite de IA atingido: ${AI_MONTHLY_LIMIT} questões neste mês. Renova no dia 1º.`,
+        "A IA deste mês acabou. Renova no dia 1º. Premium libera mais IA.",
         429,
       );
     }
     if (/premium necessario/.test(message)) {
-      throw new HttpError("Recurso exclusivo Premium: assine para usar a IA.", 403);
+      throw new HttpError("Este uso da IA é Premium. Criar quiz com IA continua grátis.", 403);
     }
     if (/login necessario/.test(message)) throw new HttpError("login necessario", 401);
     throw new HttpError(message, response.status >= 400 && response.status < 500 ? response.status : 500);
@@ -66,14 +70,15 @@ async function callQuotaRpc(req: Request, name: string, body: Record<string, unk
   return Array.isArray(data) ? data[0] : data;
 }
 
-async function reserveAIQuota(req: Request, count: number): Promise<AIQuota> {
-  const row = await callQuotaRpc(req, "reserve_ai_question_quota", { p_count: count });
+async function reserveAIQuota(req: Request, count: number, context: string, quizId: string | null): Promise<AIQuota> {
+  const row = await callQuotaRpc(req, "reserve_ai_question_quota", { p_count: count, p_context: context, p_quiz_id: quizId });
   return {
     reservation_id: row?.reservation_id || null,
     is_admin: Boolean(row?.is_admin),
     used: Number(row?.used || 0),
-    remaining: Number(row?.remaining ?? AI_MONTHLY_LIMIT),
-    limit: Number(row?.limit || AI_MONTHLY_LIMIT),
+    remaining: Number(row?.remaining ?? AI_FREE_MONTHLY_LIMIT),
+    limit: Number(row?.limit || AI_FREE_MONTHLY_LIMIT),
+    is_free_trial: Boolean(row?.is_free_trial),
   };
 }
 
@@ -88,6 +93,7 @@ async function settleAIQuota(req: Request, quota: AIQuota | null, actualCount: n
       ...quota,
       used: Number(row?.used ?? quota.used),
       remaining: Number(row?.remaining ?? quota.remaining),
+      is_free_trial: Boolean(row?.is_free_trial ?? quota.is_free_trial),
     };
   } catch (error) {
     // A reserva já contou no teto; falhar o acerto nunca libera uso
@@ -104,7 +110,7 @@ serve(async (req) => {
 
   let quota: AIQuota | null = null;
   try {
-    const { content, contentType, count, mode, pdfOptions } = await req.json();
+    const { content, contentType, count, mode, pdfOptions, context, quizId } = await req.json();
     // PDF escaneado: o navegador renderiza as páginas como imagem e
     // manda o lote aqui para a IA de visão transcrever (pdf_images).
     const isPdfImages = contentType === "pdf_images";
@@ -135,7 +141,7 @@ serve(async (req) => {
 
     // Reserva ANTES do OCR/geração: sem Premium ou sem cota, nenhum
     // token é gasto, mesmo chamando a função direto.
-    quota = await reserveAIQuota(req, generationCount);
+    quota = await reserveAIQuota(req, generationCount, context === "create_quiz" ? "create_quiz" : "premium", typeof quizId === "string" ? quizId : null);
 
     let extractedText = "";
     if (contentType === "image") {
@@ -228,7 +234,7 @@ async function performOCR(base64Image: string) {
             ]
           }
         ],
-        reasoning_effort: "minimal",
+        reasoning_effort: "low",
         max_completion_tokens: 6000
       }),
     });

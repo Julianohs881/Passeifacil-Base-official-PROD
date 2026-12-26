@@ -15,27 +15,9 @@ const AnswerStatsComponent: React.FC<AnswerStatsProps> = ({
   loading,
   error
 }) => {
-  if (loading) {
-    return (
-      <div className="mt-4 p-4 bg-gray-50 border border-gray-200 rounded-2xl">
-        <div className="flex items-center gap-2 text-gray-600">
-          <BarChart3 className="h-4 w-4" />
-          <span className="text-sm font-medium">Carregando estatísticas...</span>
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-2xl">
-        <div className="flex items-center gap-2 text-red-600">
-          <BarChart3 className="h-4 w-4" />
-          <span className="text-sm font-medium">Erro ao carregar estatísticas</span>
-        </div>
-      </div>
-    );
-  }
+  // Estatística é apoio: se falhar ou demorar, some sem empurrar
+  // a explicação nem assustar o aluno no meio do estudo.
+  if (loading || error) return null;
 
   if (!stats || stats.length === 0) {
     return null;
@@ -49,21 +31,21 @@ const AnswerStatsComponent: React.FC<AnswerStatsProps> = ({
   }
 
   const totalResponses = activeStats.reduce((sum, stat) => sum + stat.count, 0);
+  const sortedStats = [...activeStats].sort((a, b) => b.count - a.count);
 
   return (
-    <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-2xl">
-      <div className="flex items-center gap-2 text-green-800 mb-3">
+    <div className="mt-4 p-4 bg-slate-50 border border-slate-200 rounded-2xl">
+      <div className="flex items-center gap-2 text-slate-800 mb-3">
         <BarChart3 className="h-4 w-4" />
         <span className="text-sm font-medium">📊 Respostas da comunidade:</span>
-        <div className="flex items-center gap-1 text-xs text-green-700">
+        <div className="flex items-center gap-1 text-xs text-slate-600">
           <Users className="h-3 w-3" />
           <span>{totalResponses} {totalResponses === 1 ? 'pessoa' : 'pessoas'}</span>
         </div>
       </div>
       
       <div className="space-y-2">
-        {activeStats
-          .sort((a, b) => b.count - a.count) // Ordenar por quantidade (mais escolhida primeiro)
+        {sortedStats // Ordenar por quantidade (mais escolhida primeiro)
           .map((stat) => {
             const optionLetter = String.fromCharCode(65 + stat.optionIndex); // A, B, C, D
             const isUserAnswer = userAnswer === stat.optionIndex;
@@ -73,13 +55,13 @@ const AnswerStatsComponent: React.FC<AnswerStatsProps> = ({
                 key={stat.optionIndex}
                 className={`flex items-center justify-between p-2 rounded-md ${
                   isUserAnswer 
-                    ? 'bg-green-100 border border-green-300' 
-                    : 'bg-white border border-green-100'
+                    ? 'bg-sky-50 border border-sky-300' 
+                    : 'bg-white border border-slate-200'
                 }`}
               >
                 <div className="flex items-center gap-2">
                   <span className={`text-sm font-medium ${
-                    isUserAnswer ? 'text-green-800' : 'text-gray-700'
+                    isUserAnswer ? 'text-slate-800' : 'text-gray-700'
                   }`}>
                     {optionLetter}:
                   </span>
@@ -116,11 +98,11 @@ const AnswerStatsComponent: React.FC<AnswerStatsProps> = ({
       
       {/* Mensagem personalizada baseada na resposta do usuário */}
       {userAnswer !== undefined && activeStats.length > 0 && (
-        <div className="mt-3 p-2 bg-white border border-green-200 rounded-md">
+        <div className="mt-3 p-2 bg-white border border-slate-200 rounded-md">
           <p className="text-xs text-gray-600">
             {(() => {
               const userStat = activeStats.find(stat => stat.optionIndex === userAnswer);
-              const mostChosen = activeStats[0]; // Já está ordenado por quantidade
+              const mostChosen = sortedStats[0];
               
               if (!userStat) return null;
               

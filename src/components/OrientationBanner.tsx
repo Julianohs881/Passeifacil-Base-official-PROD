@@ -23,7 +23,7 @@ const WHATSAPP_URL =
   );
 
 const ALT_TEXT =
-  "Vida corrida? Faculdade também? Conte com orientação para atividades, MAPAs, TCC e relatórios. Falar pelo WhatsApp.";
+  "Vida corrida? A faculdade não precisa complicar. Orientação para atividades, MAPAs, TCC e relatórios. Falar pelo WhatsApp.";
 
 const OrientationBanner = () => {
   const [bannerVisible, setBannerVisible] = useState(false);
@@ -101,8 +101,8 @@ const OrientationBanner = () => {
               <img
                 src={bannerOrientacao}
                 alt={ALT_TEXT}
-                width={1600}
-                height={533}
+                width={1320}
+                height={440}
                 loading="lazy"
                 className="h-auto w-full"
               />
@@ -141,8 +141,8 @@ const OrientationBanner = () => {
               <img
                 src={bannerOrientacao}
                 alt={ALT_TEXT}
-                width={1600}
-                height={533}
+                width={1320}
+                height={440}
                 className="h-auto w-full"
               />
             </a>

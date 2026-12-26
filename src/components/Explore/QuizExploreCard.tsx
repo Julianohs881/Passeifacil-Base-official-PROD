@@ -1,9 +1,9 @@
-import { BookOpen, CalendarDays, Eye, Pencil, Play, ShieldCheck, Trash2, User } from "lucide-react";
+import { Eye, EyeOff, Pencil, Play, ShieldCheck, Trash2 } from "lucide-react";
 import { ExtendedQuiz } from "./types";
 import { useAuth } from "@/context/AuthContext";
 import { useState } from "react";
 import QuizDetailModal from "../QuizDetailModal";
-import { subjectColor } from "@/lib/subjectColor";
+import { shouldShowQuizSubject, subjectColor } from "@/lib/subjectColor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -30,7 +30,7 @@ interface QuizExploreCardProps {
 }
 
 const QuizExploreCard = ({ quiz, onQuizClick, specialists = [], onModerated }: QuizExploreCardProps) => {
-  const { user, isPro, isAdmin } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { toast } = useToast();
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -86,108 +86,80 @@ const QuizExploreCard = ({ quiz, onQuizClick, specialists = [], onModerated }: Q
     setIsDetailModalOpen(false);
   };
 
-  const isCreator = !!user && user.id === quiz.user_id;
   const materia = quiz.course || quiz.area_of_interest || quiz.faculty;
   const color = subjectColor(materia || quiz.title);
-  const dataCriacao = quiz.created_at
-    ? new Date(quiz.created_at).toLocaleDateString("pt-BR")
-    : null;
+  const showSubject = shouldShowQuizSubject(quiz.title, materia);
 
   return (
     <>
       <article
         onClick={() => setIsDetailModalOpen(true)}
-        className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_2px_10px_rgba(11,31,58,0.06),0_12px_32px_rgba(11,31,58,0.05)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_8px_20px_rgba(11,31,58,0.10),0_20px_44px_rgba(11,31,58,0.10)]"
+        style={{ boxShadow: `0 5px 0 ${color.base}` }}
+        className="group flex h-full cursor-pointer flex-col rounded-[24px] border-2 border-[#e5e5e5] bg-white p-5 transition-transform duration-150 hover:-translate-y-0.5"
       >
-        <div className={`h-2 w-full ${color.bar}`} />
-        <div className="flex flex-1 flex-col p-5">
-          <div className="mb-4 flex items-start justify-between gap-2">
-            <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${color.badge} shadow-sm`}>
-              <BookOpen className="h-5 w-5" />
-            </span>
-            <div className="flex flex-wrap justify-end gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-xs font-bold text-green-700">
-                <Eye className="h-3 w-3" /> Público
+        <div className="flex items-start gap-3">
+          <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${color.badge}`} aria-hidden="true">
+            <svg viewBox="0 0 48 48" className="h-7 w-7" fill="none">
+              <path d="M24 14c-3.2-3-7.5-4.2-13-3.6v24.8c5.5-.6 9.8.6 13 3.6 3.2-3 7.5-4.2 13-3.6V10.4c-5.5-.6-9.8.6-13 3.6Z" fill="#fff"/>
+              <path d="M24 14v24.8" stroke="rgba(0,0,0,.14)" strokeWidth="2.4" strokeLinecap="round"/>
+            </svg>
+          </span>
+          <div className="min-w-0 flex-1 pt-0.5">
+            <h3 className="pf-type-card-title break-normal text-[1.22rem] leading-[1.15] text-[#3c3c3c] [hyphens:none] [overflow-wrap:normal] [word-break:normal] sm:text-[1.3rem]">
+              {quiz.title}
+            </h3>
+            {(showSubject || quiz.course_year) && (
+              <p className="pf-type-body mt-1.5 break-normal text-[0.95rem] [overflow-wrap:normal] [word-break:normal] leading-snug text-[#777]">
+                {showSubject ? materia : null}
+                {showSubject && quiz.course_year ? " · " : null}
+                {quiz.course_year || null}
+              </p>
+            )}
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#e8f9df] px-2 py-1 text-[0.72rem] font-extrabold leading-none text-[#46a302]">
+            <Eye className="h-3.5 w-3.5" /> Público
+          </span>
+        </div>
+
+        <div className="mt-auto pt-5">
+          {canModerate && (
+            <span className="mb-3 flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setForm({
+                    title: quiz.title || "",
+                    description: quiz.description || "",
+                    course: quiz.course || "",
+                    faculty: quiz.faculty || "",
+                    courseYear: quiz.course_year || "",
+                    area: quiz.area_of_interest || "",
+                    subarea: quiz.subarea_of_interest || "",
+                  });
+                  setEditOpen(true);
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-green-50 hover:text-green-700"
+              >
+                <Pencil className="h-3.5 w-3.5" /> Editar prova
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDeleteOpen(true);
+                }}
+                className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-100"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Excluir
+              </button>
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-800 ring-1 ring-amber-300">
+                <ShieldCheck className="h-3 w-3" /> Especialista
               </span>
-              {isCreator && (
-                <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">
-                  Seu quiz
-                </span>
-              )}
-            </div>
-          </div>
-
-          <h3 className="mb-3 line-clamp-2 break-words font-display text-lg font-bold leading-snug text-[#0B1F3A]">
-            {quiz.title}
-          </h3>
-
-          <div className="space-y-1.5 text-sm text-slate-600">
-            {quiz.createdBy && (
-              <p className="flex items-center gap-2 truncate">
-                <User className="h-4 w-4 flex-shrink-0 text-slate-400" />
-                {isCreator ? "Você" : quiz.createdBy}
-              </p>
-            )}
-            {materia && (
-              <p className="flex items-center gap-2 truncate">
-                <BookOpen className="h-4 w-4 flex-shrink-0 text-slate-400" />
-                <span className={`font-semibold ${color.text}`}>{materia}</span>
-                {quiz.course_year ? <span>· {quiz.course_year}</span> : null}
-              </p>
-            )}
-            {dataCriacao && (
-              <p className="flex items-center gap-2">
-                <CalendarDays className="h-4 w-4 flex-shrink-0 text-slate-400" />
-                {dataCriacao}
-              </p>
-            )}
-          </div>
-
-          <div className="mt-auto pt-5">
-            {!isPro() && !isCreator && (
-              <p className="mb-3 rounded-2xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
-                Grátis: até 3 questões
-              </p>
-            )}
-            {canModerate && (
-              <span className="mb-3 flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setForm({
-                      title: quiz.title || "",
-                      description: quiz.description || "",
-                      course: quiz.course || "",
-                      faculty: quiz.faculty || "",
-                      courseYear: quiz.course_year || "",
-                      area: quiz.area_of_interest || "",
-                      subarea: quiz.subarea_of_interest || "",
-                    });
-                    setEditOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-green-50 hover:text-green-700"
-                >
-                  <Pencil className="h-3.5 w-3.5" /> Editar prova
-                </button>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setDeleteOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-100"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Excluir
-                </button>
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-800 ring-1 ring-amber-300">
-                  <ShieldCheck className="h-3 w-3" /> Especialista
-                </span>
-              </span>
-            )}
-            <span className="flex h-11 w-full items-center justify-center gap-2 rounded-full border-2 border-green-600 bg-white font-bold text-green-700 transition-colors group-hover:bg-green-600 group-hover:text-white">
-              <Play className="h-4 w-4 fill-current" />
-              Começar
             </span>
-          </div>
+          )}
+          <span className="pf-type-button flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#58cc02] bg-white text-[0.95rem] text-[#46a302] shadow-[0_3px_0_#b8e986] transition-[background-color,color,box-shadow,transform] duration-150 [@media(hover:hover)]:group-hover:bg-[#58cc02] [@media(hover:hover)]:group-hover:text-white [@media(hover:hover)]:group-hover:shadow-[0_4px_0_#46a302] [@media(hover:hover)]:hover:bg-[#58cc02] [@media(hover:hover)]:hover:text-white focus-visible:bg-[#58cc02] focus-visible:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#58cc02] focus-visible:ring-offset-2 active:translate-y-[3px] active:bg-[#58cc02] active:text-white active:shadow-none group-active:bg-[#58cc02] group-active:text-white motion-reduce:transition-none">
+            <Play className="h-4 w-4 fill-current" />
+            Começar
+          </span>
         </div>
       </article>
 

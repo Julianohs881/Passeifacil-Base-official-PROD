@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Lock, CheckCircle, Eye, EyeOff, AlertCircle, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import PasseiCharacter from '@/components/PasseiCharacters';
 import { usePasswordRecovery } from '@/hooks/usePasswordRecovery';
 import { toast } from 'sonner';
 
@@ -106,11 +107,11 @@ const ResetPassword = () => {
   // Mostrar loading enquanto verifica autenticação
   if (isChecking) {
     return (
-      <div className="brand-hero min-h-screen flex items-center justify-center px-4 py-10">
-        <Card className="w-full max-w-md rounded-[2rem] border-0 shadow-[0_24px_64px_rgba(0,0,0,0.35)]">
+      <div className="min-h-screen bg-white flex items-center justify-center px-4 py-10">
+        <Card className="w-full max-w-md rounded-[24px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#e5e5e5]">
           <CardContent className="flex items-center justify-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-green-500"></div>
-            <span className="ml-3 text-gray-600">
+            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-[#58cc02]"></div>
+            <span className="ml-3 font-semibold text-[#777777]">
               Verificando link...
             </span>
           </CardContent>
@@ -122,25 +123,23 @@ const ResetPassword = () => {
   // Mostrar erro se não tiver sessão válida
   if (!isValidSession) {
     return (
-      <div className="brand-hero min-h-screen flex items-center justify-center px-4 py-10">
-        <Card className="w-full max-w-md rounded-[2rem] border-0 shadow-[0_24px_64px_rgba(0,0,0,0.35)]">
+      <div className="min-h-screen bg-white flex items-center justify-center px-4 py-10">
+        <Card className="w-full max-w-md rounded-[24px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#e5e5e5]">
           <CardHeader className="text-center">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100">
-              <AlertCircle className="h-6 w-6 text-red-600" />
-            </div>
-            <CardTitle className="font-display text-[28px] font-extrabold text-[#0B1F3A]">Link Inválido</CardTitle>
-            <CardDescription>
+            <div className="mb-1 flex justify-center"><PasseiCharacter variant="think" className="h-20 w-20" label="" /></div>
+            <CardTitle className="pf-type-display text-center text-[32px] leading-none text-[#58cc02]">link inválido</CardTitle>
+            <CardDescription className="text-center font-semibold text-[#777777]">
               Este link de recuperação é inválido ou expirou. Solicite um novo link.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Button asChild className="w-full">
+            <Button asChild className="pf-type-button w-full h-12 rounded-2xl bg-[#58cc02] text-white shadow-[0_4px_0_#46a302] transition-transform hover:bg-[#61e002] active:translate-y-1 active:shadow-none disabled:opacity-60">
               <Link to="/forgot-password">
                 <RefreshCw className="mr-2 h-4 w-4" />
                 Solicitar Novo Link
               </Link>
             </Button>
-            <Button asChild variant="outline" className="w-full">
+            <Button asChild variant="outline" className="pf-type-button w-full h-12 rounded-2xl border-2 border-[#e5e5e5] bg-white text-[#4b4b4b] shadow-[0_4px_0_#e5e5e5] transition-transform hover:bg-[#f7f7f7] hover:text-[#4b4b4b] active:translate-y-1 active:shadow-none disabled:opacity-60">
               <Link to="/login">
                 <ArrowLeft className="mr-2 h-4 w-4" />
                 Voltar para o Login
@@ -154,19 +153,17 @@ const ResetPassword = () => {
 
   if (success) {
     return (
-      <div className="brand-hero min-h-screen flex items-center justify-center px-4 py-10">
-        <Card className="w-full max-w-md rounded-[2rem] border-0 shadow-[0_24px_64px_rgba(0,0,0,0.35)]">
+      <div className="min-h-screen bg-white flex items-center justify-center px-4 py-10">
+        <Card className="w-full max-w-md rounded-[24px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#e5e5e5]">
           <CardHeader className="text-center">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
-              <CheckCircle className="h-6 w-6 text-green-600" />
-            </div>
-            <CardTitle className="font-display text-[28px] font-extrabold text-[#0B1F3A]">Senha Alterada!</CardTitle>
-            <CardDescription>
+            <div className="mb-1 flex justify-center"><PasseiCharacter variant="wave" className="h-20 w-20" label="" /></div>
+            <CardTitle className="pf-type-display text-center text-[32px] leading-none text-[#58cc02]">senha alterada</CardTitle>
+            <CardDescription className="text-center font-semibold text-[#777777]">
               Sua senha foi alterada com sucesso. Você será redirecionado para o login em alguns segundos.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <Button asChild className="w-full">
+            <Button asChild className="pf-type-button w-full h-12 rounded-2xl bg-[#58cc02] text-white shadow-[0_4px_0_#46a302] transition-transform hover:bg-[#61e002] active:translate-y-1 active:shadow-none disabled:opacity-60">
               <Link to="/login">
                 Ir para o Login
               </Link>
@@ -180,21 +177,19 @@ const ResetPassword = () => {
   const validation = validatePassword(password);
 
   return (
-    <div className="brand-hero min-h-screen flex items-center justify-center px-4 py-10">
-      <Card className="w-full max-w-md rounded-[2rem] border-0 shadow-[0_24px_64px_rgba(0,0,0,0.35)]">
+    <div className="min-h-screen bg-white flex items-center justify-center px-4 py-10">
+      <Card className="w-full max-w-md rounded-[24px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#e5e5e5]">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
-            <Lock className="h-6 w-6 text-green-700" />
-          </div>
-          <CardTitle className="font-display text-[28px] font-extrabold text-[#0B1F3A]">Nova Senha</CardTitle>
-          <CardDescription>
+          <div className="mb-1 flex justify-center"><PasseiCharacter variant="wave" className="h-20 w-20" label="" /></div>
+          <CardTitle className="pf-type-display text-center text-[32px] leading-none text-[#58cc02]">nova senha</CardTitle>
+          <CardDescription className="text-center font-semibold text-[#777777]">
             Digite sua nova senha abaixo.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="password">Nova Senha</Label>
+              <Label htmlFor="password" className="font-extrabold text-[#4b4b4b]">Nova Senha</Label>
               <div className="relative">
                 <Input
                   id="password"
@@ -204,12 +199,13 @@ const ResetPassword = () => {
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   disabled={loading}
+                  className="w-full h-12 rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 pr-11 font-semibold text-[#4b4b4b] placeholder:text-[#afafaf] focus-visible:border-[#58cc02] focus-visible:ring-2 focus-visible:ring-[#58cc02]/25 focus-visible:ring-offset-0"
                 />
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                  className="absolute right-1 top-1/2 h-10 -translate-y-1/2 px-3 text-[#afafaf] hover:bg-transparent hover:text-[#58cc02]"
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -218,7 +214,7 @@ const ResetPassword = () => {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirmar Nova Senha</Label>
+              <Label htmlFor="confirmPassword" className="font-extrabold text-[#4b4b4b]">Confirmar Nova Senha</Label>
               <div className="relative">
                 <Input
                   id="confirmPassword"
@@ -228,12 +224,13 @@ const ResetPassword = () => {
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
                   disabled={loading}
+                  className="w-full h-12 rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 pr-11 font-semibold text-[#4b4b4b] placeholder:text-[#afafaf] focus-visible:border-[#58cc02] focus-visible:ring-2 focus-visible:ring-[#58cc02]/25 focus-visible:ring-offset-0"
                 />
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
+                  className="absolute right-1 top-1/2 h-10 -translate-y-1/2 px-3 text-[#afafaf] hover:bg-transparent hover:text-[#58cc02]"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                 >
                   {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -242,23 +239,23 @@ const ResetPassword = () => {
             </div>
 
             {/* Validação de senha */}
-            <div className="space-y-2 text-sm">
-              <p className="font-medium text-gray-700">Requisitos da senha:</p>
+            <div className="space-y-2 text-sm font-semibold">
+              <p className="font-extrabold text-[#4b4b4b]">Requisitos da senha:</p>
               <div className="space-y-1">
-                <div className={`flex items-center ${validation.minLength ? 'text-green-600' : 'text-gray-500'}`}>
-                  <div className={`w-2 h-2 rounded-full mr-2 ${validation.minLength ? 'bg-green-500' : 'bg-gray-300'}`} />
+                <div className={`flex items-center ${validation.minLength ? 'text-[#46a302]' : 'text-[#afafaf]'}`}>
+                  <div className={`w-2 h-2 rounded-full mr-2 ${validation.minLength ? 'bg-[#58cc02]' : 'bg-[#e5e5e5]'}`} />
                   Mínimo 8 caracteres
                 </div>
-                <div className={`flex items-center ${validation.hasUpperCase ? 'text-green-600' : 'text-gray-500'}`}>
-                  <div className={`w-2 h-2 rounded-full mr-2 ${validation.hasUpperCase ? 'bg-green-500' : 'bg-gray-300'}`} />
+                <div className={`flex items-center ${validation.hasUpperCase ? 'text-[#46a302]' : 'text-[#afafaf]'}`}>
+                  <div className={`w-2 h-2 rounded-full mr-2 ${validation.hasUpperCase ? 'bg-[#58cc02]' : 'bg-[#e5e5e5]'}`} />
                   Pelo menos uma maiúscula
                 </div>
-                <div className={`flex items-center ${validation.hasLowerCase ? 'text-green-600' : 'text-gray-500'}`}>
-                  <div className={`w-2 h-2 rounded-full mr-2 ${validation.hasLowerCase ? 'bg-green-500' : 'bg-gray-300'}`} />
+                <div className={`flex items-center ${validation.hasLowerCase ? 'text-[#46a302]' : 'text-[#afafaf]'}`}>
+                  <div className={`w-2 h-2 rounded-full mr-2 ${validation.hasLowerCase ? 'bg-[#58cc02]' : 'bg-[#e5e5e5]'}`} />
                   Pelo menos uma minúscula
                 </div>
-                <div className={`flex items-center ${validation.hasNumbers ? 'text-green-600' : 'text-gray-500'}`}>
-                  <div className={`w-2 h-2 rounded-full mr-2 ${validation.hasNumbers ? 'bg-green-500' : 'bg-gray-300'}`} />
+                <div className={`flex items-center ${validation.hasNumbers ? 'text-[#46a302]' : 'text-[#afafaf]'}`}>
+                  <div className={`w-2 h-2 rounded-full mr-2 ${validation.hasNumbers ? 'bg-[#58cc02]' : 'bg-[#e5e5e5]'}`} />
                   Pelo menos um número
                 </div>
               </div>
@@ -266,14 +263,14 @@ const ResetPassword = () => {
             
             <Button 
               type="submit" 
-              className="w-full" 
+              className="pf-type-button w-full h-12 rounded-2xl bg-[#58cc02] text-white shadow-[0_4px_0_#46a302] transition-transform hover:bg-[#61e002] active:translate-y-1 active:shadow-none disabled:opacity-60"
               disabled={loading || !password || !confirmPassword || !validation.isValid}
             >
               {loading ? 'Alterando Senha...' : 'Alterar Senha'}
             </Button>
             
-            <div className="text-center">
-              <Button asChild variant="ghost" size="sm">
+            <div className="text-center font-semibold text-[#777777]">
+              <Button asChild variant="ghost" size="sm" className="font-extrabold text-[#46a302] hover:bg-[#f7fff0] hover:text-[#46a302]">
                 <Link to="/login">
                   <ArrowLeft className="mr-2 h-4 w-4" />
                   Voltar para o Login

@@ -706,6 +706,12 @@ export async function reactAnswer(input: {
   emoji: string;
   currentReaction: string | null;
 }): Promise<boolean> {
+  const { data: answer } = await db
+    .from("community_answers")
+    .select("user_id")
+    .eq("id", input.answerId)
+    .maybeSingle();
+  if (!answer || answer.user_id === input.userId) return false;
   if (input.currentReaction === input.emoji) {
     const { error } = await db
       .from("community_answer_reactions")

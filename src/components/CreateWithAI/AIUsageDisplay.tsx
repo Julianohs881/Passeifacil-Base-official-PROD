@@ -19,7 +19,7 @@ const AIUsageDisplay: React.FC<AIUsageDisplayProps> = ({
   if (!isPro()) return null;
   
   // Calculate usage stats
-  const aiUsage = getMonthlyAIUsage(userProfile);
+  const aiUsage = getMonthlyAIUsage(userProfile, new Date(), true);
   const aiQuestionsCreated = aiUsage.used;
   const aiQuestionsLimit = aiUsage.limit;
   const aiQuestionsRemaining = aiUsage.remaining;

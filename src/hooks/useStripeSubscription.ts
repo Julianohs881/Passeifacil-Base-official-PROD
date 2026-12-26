@@ -84,14 +84,14 @@ export const useStripeSubscription = () => {
     });
   };
   
-  const createCheckoutSession = async () => {
+  const createCheckoutSession = async (plan: 'monthly' | 'annual' = 'monthly') => {
     setIsLoading(true);
     
     try {
       console.log("Iniciando criação de sessão de checkout");
       
       const { data, error } = await withTimeout(
-        supabase.functions.invoke('create-checkout'),
+        supabase.functions.invoke('create-checkout', { body: { plan } }),
         15000
       );
       
@@ -220,53 +220,32 @@ export const useStripeSubscription = () => {
     }
   };
   
-  const cancelSubscription = async () => {
+  const openCustomerPortal = async () => {
     setIsLoading(true);
-    
     try {
-      console.log("=== INICIANDO CANCELAMENTO DE ASSINATURA ===");
-      
-      toast({
-        title: "Redirecionando para o Stripe...",
-        description: "Você será redirecionado para cancelar sua assinatura",
-        duration: 3000,
-      });
-      
-      // Aguardar um pouco para o usuário ver a mensagem
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // Redirecionar diretamente para a URL específica do Stripe
-      const stripePortalUrl = "https://billing.stripe.com/p/login/4gM3cvbuF3vu7kv3mY3ZK00";
-      console.log("Redirecionando para:", stripePortalUrl);
-      
-      window.open(stripePortalUrl, '_blank');
-      
-      // Mostrar mensagem informativa
-      toast({
-        title: "Redirecionamento realizado",
-        description: "Complete o cancelamento no Stripe. Sua conta será atualizada automaticamente após o cancelamento.",
-        duration: 8000,
-      });
-      
+      const { data, error } = await withTimeout(
+        supabase.functions.invoke('customer-portal', { body: { returnUrl: window.location.href } }),
+        15000
+      );
+      if (error) throw new Error(extractDetailedErrorMessage(error));
+      if (!data?.url) throw new Error(data?.error || 'Portal indisponível para esta assinatura.');
+      window.location.href = data.url;
       return { success: true };
     } catch (error: any) {
-      console.error("=== ERRO NO CANCELAMENTO ===");
-      console.error("Erro ao redirecionar para cancelamento:", error);
-      
       toast({
         variant: "destructive",
-        title: "Erro ao iniciar cancelamento",
-        description: "Não foi possível redirecionar para o portal de cancelamento. Tente novamente.",
-        duration: 5000,
+        title: "Não foi possível abrir a gestão da assinatura",
+        description: "Se você assinou no Pix, ele não renova sozinho: é só não pagar de novo. No cartão, tente novamente em instantes.",
+        duration: 6000,
       });
-      
       return { success: false, error };
     } finally {
       setIsLoading(false);
-      console.log("=== FINALIZANDO CANCELAMENTO ===");
     }
   };
-  
+
+  const cancelSubscription = openCustomerPortal;
+
   const fixInconsistentProfile = async () => {
     setIsLoading(true);
     
@@ -311,6 +290,7 @@ export const useStripeSubscription = () => {
     createCheckoutSession,
     verifySubscriptionStatus,
     cancelSubscription,
+    openCustomerPortal,
     fixInconsistentProfile
   };
 };

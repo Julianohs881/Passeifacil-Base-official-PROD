@@ -44,6 +44,7 @@ import ShareQuestionButton from "./ShareQuestionButton";
 import LoginInviteDialog from "./LoginInviteDialog";
 import PointsCard from "./PointsCard";
 import TopHelpersCard from "@/components/Gamification/TopHelpersCard";
+import PasseiCharacter from "@/components/PasseiCharacters";
 
 const chipTrigger =
   "h-11 w-auto min-w-[170px] rounded-full border-slate-200 bg-white px-4 font-semibold text-[#0B1F3A] shadow-[0_2px_8px_rgba(11,31,58,0.05)] hover:border-green-300 focus:ring-green-500";
@@ -135,14 +136,12 @@ const QuestionsTab = () => {
     if (searchParams.get("perguntar") === "1") {
       const materia = searchParams.get("materia") || "";
       const curso = searchParams.get("curso") || "";
-      if (materia || curso) {
-        setForm((current) => ({
-          ...current,
-          subject: materia || current.subject,
-          course: curso || current.course,
-          question: current.question || (attachedQuestionId ? "Não entendi esta questão da prova. Alguém pode explicar? " : ""),
-        }));
-      }
+      setForm((current) => ({
+        ...current,
+        subject: materia || current.subject,
+        course: curso || current.course,
+        question: current.question || (attachedQuestionId ? "Não entendi esta questão da prova. Alguém pode explicar? " : ""),
+      }));
       if (user) {
         setAskOpen(true);
       } else {
@@ -285,7 +284,7 @@ const QuestionsTab = () => {
       setDuplicateConfirmed(true);
       toast({
         title: "Parece que já perguntaram isso",
-        description: "Confira as dúvidas parecidas abaixo do formulário. Se a sua é diferente, toque em publicar de novo.",
+        description: "Confira as dúvidas parecidas aqui. Se a sua é diferente, toque em Publicar mesmo assim.",
       });
       return;
     }
@@ -543,77 +542,80 @@ const QuestionsTab = () => {
       </div>
       <SpecialistInviteBanner />
       <Dialog open={askOpen} onOpenChange={setAskOpen}>
-        <DialogContent className="rounded-3xl sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle className="font-display text-2xl font-extrabold text-[#0B1F3A]">
-              Tire sua dúvida
-            </DialogTitle>
-            <DialogDescription>
-              Escreva sua pergunta, escolha a matéria e informe seu curso. Outros alunos
-              respondem e a comunidade vota na confiança de cada resposta.
-            </DialogDescription>
+        <DialogContent className="flex max-h-[94dvh] flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-2xl">
+          <DialogHeader className="shrink-0 px-5 pb-2 pt-5 pr-12 text-left sm:px-6 sm:pt-6">
+            <div className="flex items-center gap-3">
+              <div className="relative shrink-0" aria-hidden="true">
+                <PasseiCharacter variant="scratch" bodyColor="#1cb0f6" className="h-16 w-16 sm:h-20 sm:w-20" label="" />
+                <span className="absolute -right-1 top-0 flex h-6 w-6 animate-bounce items-center justify-center rounded-full bg-[#1cb0f6] text-sm font-black text-white shadow-[0_3px_0_#1899d6]">?</span>
+              </div>
+              <div className="min-w-0">
+                <DialogTitle className="font-display text-xl font-black lowercase leading-tight text-[#58cc02] sm:text-2xl">
+                  tire sua dúvida
+                </DialogTitle>
+                <DialogDescription className="mt-1 text-sm font-semibold leading-snug text-slate-500">
+                  Escreva sua dúvida. A turma responde junto com você.
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
-          <div className="space-y-4">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pb-4 pt-2 sm:px-6">
             {attachedQuestionId && (
-              <p className="flex items-center gap-2 rounded-2xl bg-violet-50 px-4 py-3 text-sm font-bold text-violet-800 ring-1 ring-violet-200">
-                <Paperclip className="h-4 w-4" />
-                Questão da prova{attachedQuizTitle ? ` “${attachedQuizTitle}”` : ""} anexada.
-                Quem pode ver a prova vê o enunciado junto da dúvida.
+              <p className="flex min-w-0 items-center gap-2 rounded-2xl bg-violet-50 px-3 py-2 text-sm font-bold text-violet-800 ring-1 ring-violet-200">
+                <Paperclip className="h-4 w-4 shrink-0" />
+                <span className="truncate">
+                  Questão{attachedQuizTitle ? ` de ${attachedQuizTitle}` : " da prova"} anexada
+                </span>
               </p>
             )}
             <Textarea
-              placeholder="Escreva sua pergunta aqui. Para conseguir uma ótima resposta, descreva sua dúvida de forma simples e clara."
+              placeholder="Escreva sua dúvida aqui..."
               value={form.question}
               onChange={(e) => {
                 setForm({ ...form, question: e.target.value });
                 setDuplicateConfirmed(false);
               }}
-              className="min-h-[180px] rounded-3xl border-slate-200 bg-slate-50 p-5 text-base leading-relaxed focus-visible:ring-green-500"
+              className="min-h-[112px] rounded-2xl border-slate-200 bg-slate-50 p-4 text-base leading-relaxed focus-visible:ring-green-500"
               autoFocus
             />
-            {similarQuestions.length > 0 && (
-              <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
-                <p className="text-sm font-extrabold text-amber-900">
-                  Já tem dúvida parecida. Veja se ela resolve a sua:
-                </p>
-                <ul className="mt-2 space-y-1.5">
+            {duplicateConfirmed && similarQuestions.length > 0 && (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5">
+                <p className="text-sm font-extrabold text-amber-900">Já tem dúvida parecida:</p>
+                <ul className="mt-1.5 space-y-1">
                   {similarQuestions.map(({ question: similar }) => (
-                    <li key={similar.id}>
+                    <li key={similar.id} className="flex min-w-0 items-baseline gap-2">
                       <button
                         type="button"
                         onClick={() => {
                           setAskOpen(false);
                           navigate(`/explore/pergunta/${similar.id}`);
                         }}
-                        className="text-left text-sm font-bold text-green-800 underline decoration-green-300 underline-offset-2 hover:text-green-700"
+                        className="min-w-0 truncate text-left text-sm font-bold text-green-800 underline decoration-green-300 underline-offset-2 hover:text-green-700"
                       >
                         {similar.title}
                       </button>
-                      <span className="ml-2 text-xs font-semibold text-slate-500">
+                      <span className="shrink-0 text-xs font-semibold text-slate-500">
                         {similar.answersCount} {similar.answersCount === 1 ? "resposta" : "respostas"}
                         {similar.accepted_answer_id ? " · já resolveu" : ""}
                       </span>
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 text-xs text-amber-800">
-                  Se a sua dúvida é diferente, toque em publicar de novo que a gente publica.
+                <p className="mt-1.5 text-xs font-semibold text-amber-800">
+                  Se a sua é diferente, toque em Publicar mesmo assim.
                 </p>
               </div>
             )}
-            <p className="text-xs text-slate-500">
-              Dica para resposta boa: conte o contexto, o que você já tentou e onde travou.
-            </p>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-sm font-bold text-[#0B1F3A]">
-                  Escolha a matéria
+                  Matéria
                 </label>
                 <Input
                   placeholder="Ex.: Dietoterapia"
                   value={form.subject}
                   onChange={(e) => setForm({ ...form, subject: e.target.value })}
-                  className="h-12 rounded-full px-5"
+                  className="h-11 rounded-full px-4"
                   list="materias-comunidade"
                 />
                 <datalist id="materias-comunidade">
@@ -621,7 +623,7 @@ const QuestionsTab = () => {
                     <option key={suggestion} value={suggestion} />
                   ))}
                 </datalist>
-                {subjectMatches.length > 0 && (
+                {!form.subject.trim() && subjectMatches.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {subjectMatches.map((suggestion) => (
                       <button
@@ -642,13 +644,13 @@ const QuestionsTab = () => {
               </div>
               <div>
                 <label className="mb-1.5 block text-sm font-bold text-[#0B1F3A]">
-                  Seu curso
+                  Curso
                 </label>
                 <Input
                   placeholder="Ex.: Nutrição"
                   value={form.course}
                   onChange={(e) => setForm({ ...form, course: e.target.value })}
-                  className="h-12 rounded-full px-5"
+                  className="h-11 rounded-full px-4"
                   list="cursos-comunidade"
                 />
                 <datalist id="cursos-comunidade">
@@ -659,16 +661,16 @@ const QuestionsTab = () => {
               </div>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" className="rounded-full" onClick={() => setAskOpen(false)}>
+          <DialogFooter className="shrink-0 flex-row gap-2 border-t border-slate-100 bg-white px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:justify-end sm:px-6">
+            <Button variant="outline" className="h-12 rounded-full px-5 font-extrabold" onClick={() => setAskOpen(false)}>
               Cancelar
             </Button>
             <Button
               onClick={handleAsk}
               disabled={saving}
-              className="rounded-full bg-green-600 px-8 py-6 text-base font-extrabold uppercase tracking-wide text-white hover:bg-green-700"
+              className="h-12 flex-1 rounded-full bg-[#58cc02] px-5 text-base font-black text-white shadow-[0_4px_0_#46a302] transition-transform hover:bg-[#61e002] active:translate-y-1 active:shadow-none sm:flex-none sm:px-8"
             >
-              {saving ? "Publicando..." : duplicateConfirmed && similarQuestions.length > 0 ? "Publicar mesmo assim" : "Faça sua pergunta"}
+              {saving ? "Publicando..." : duplicateConfirmed && similarQuestions.length > 0 ? "Publicar mesmo assim" : "Publicar dúvida"}
             </Button>
           </DialogFooter>
         </DialogContent>

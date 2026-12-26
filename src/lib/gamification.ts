@@ -27,10 +27,46 @@ export interface DuelInfo {
   accepted_at?: string | null; starts_at?: string | null; server_now?: string | null;
   /** Migration 29: convite aberto da comunidade (Desafiar no quiz). */
   open_challenge?: boolean | null;
+  /** Duelo de quiz privado de usuário: grátis e ilimitado. */
+  is_own_quiz?: boolean | null;
+  source_quiz_id?: string | null;
+  /** Entrada em moedas gravada no duelo. Quiz próprio = 0. */
+  coin_entry_amount?: number | null;
   my_attempt_id: string | null; my_correct: number | null; my_duration: number | null;
   other_correct: number | null; other_duration: number | null; other_finished: boolean;
 }
 export interface DuelQuestion { id: string; statement: string; options: string[]; image_url: string | null }
+
+/**
+ * Duelo da comunidade é Premium. Duelo de quiz de usuário é
+ * grátis e ilimitado, sem reserva nem consumo.
+ */
+export interface DuelTrialState {
+  is_premium: boolean;
+  used: number;
+  reserved: number;
+  remaining: number;
+  can_play: boolean;
+  can_play_this_duel: boolean;
+  trial_coins: number;
+  balance: number;
+}
+
+export async function fetchDuelTrialState(
+  duelId?: string | null
+): Promise<DuelTrialState | null> {
+  const { data, error } = await db.rpc("my_duel_trial", {
+    p_duel_id: duelId || null,
+  });
+  if (error) { console.error("my_duel_trial", error); return null; }
+  return data?.[0] || null;
+}
+
+export function isDuelTrialExhaustedError(
+  error: string | null | undefined
+): boolean {
+  return Boolean(error && /premium necessario|duelo da comunidade.*premium/i.test(error));
+}
 export interface WrongQuestion {
   id: string; statement: string; options: string[];
   correct_index: number; explanation: string | null; quiz_title: string;
@@ -70,36 +106,81 @@ export async function fetchTopHelpers(days = 7): Promise<TopHelper[]> {
   return error ? [] : (data || []);
 }
 
+export const OPEN_DUEL_DUPLICATE_MESSAGE =
+  "Você já tem um convite aberto aguardando aceite. Cancele o atual para criar outro.";
+
+/** Um convite aberto por pessoa: servidor pode recusar com a
+ * mensagem amigável ou, em corrida/duas abas, com o nome cru do
+ * índice único. A tela nunca mostra esse erro técnico. */
+export function isOpenDuelDuplicateError(
+  error: string | null | undefined
+): boolean {
+  if (!error) return false;
+  const normalized = error
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  return (
+    normalized.includes("convite aberto ja existe") ||
+    normalized.includes("voce ja tem um convite aberto") ||
+    normalized.includes("duels_one_open_challenge_per_creator") ||
+    (normalized.includes("duplicate key value violates unique constraint") &&
+      normalized.includes("open_challenge"))
+  );
+}
+
+function friendlyDuelCreateError(error: any): string {
+  const message = error?.message || "erro desconhecido";
+  return isOpenDuelDuplicateError(message)
+    ? OPEN_DUEL_DUPLICATE_MESSAGE
+    : message;
+}
+
 export async function createDuel(
-  subject?: string, opponentId?: string, questionCount: DuelQuestionCount = 10
+  subject?: string, opponentId?: string, questionCount: DuelQuestionCount = 10,
+  sourceQuizId?: string | null
 ): Promise<string | null> {
-  const result = await createDuelDetailed(subject, opponentId, questionCount);
+  const result = await createDuelDetailed(subject, opponentId, questionCount, sourceQuizId);
   return result.id;
+}
+
+/** create_duel devolve tabela (duel_id, invite_token): o PostgREST
+ * entrega uma lista com a linha. Nunca usar a linha como texto,
+ * senão o link sai /duelo/[object Object]. */
+function parseCreatedDuel(data: any): { id: string | null; inviteToken: string | null } {
+  const row = Array.isArray(data) ? data[0] : data;
+  if (typeof row === "string") return { id: row, inviteToken: null };
+  const id = row?.duel_id || row?.id || null;
+  return {
+    id: typeof id === "string" && id ? id : null,
+    inviteToken: typeof row?.invite_token === "string" ? row.invite_token : null,
+  };
 }
 
 /** Igual ao createDuel, mas devolve o erro real para a tela mostrar. */
 export async function createDuelDetailed(
   subject?: string,
   opponentId?: string,
-  questionCount: DuelQuestionCount = 10
-): Promise<{ id: string | null; error: string | null }> {
+  questionCount: DuelQuestionCount = 10,
+  sourceQuizId?: string | null
+): Promise<{ id: string | null; inviteToken: string | null; error: string | null }> {
   const count: DuelQuestionCount = questionCount === 25 ? 25 : 10;
-  const { data, error } = await db.rpc("create_duel", {
-    p_subject: subject?.trim() || null, p_opponent: opponentId || null,
-    p_question_count: count,
-  });
-  if (!error) return { id: data as string, error: null };
-  // Janela curta entre deploy do front e SQL da homologação: duelo
-  // rápido continua criando pela assinatura antiga; o longo avisa.
-  const msg = error.message || "";
-  if (count === 10 && /p_question_count|create_duel|schema cache|function/i.test(msg)) {
-    const retry = await db.rpc("create_duel", {
-      p_subject: subject?.trim() || null, p_opponent: opponentId || null,
-    });
-    if (!retry.error) return { id: retry.data as string, error: null };
-    return { id: null, error: retry.error.message || "erro desconhecido" };
-  }
-  return { id: null, error: msg || "erro desconhecido" };
+  // Sem oponente definido, o link precisa nascer como convite aberto
+  // na assinatura nova; com oponente, mantém a chamada direta atual.
+  const { data, error } = opponentId
+    ? await db.rpc("create_duel", {
+        p_subject: subject?.trim() || null, p_opponent: opponentId,
+        p_question_count: count, p_source_quiz_id: sourceQuizId || null,
+      })
+    : await db.rpc("create_duel", {
+        p_subject: subject?.trim() || null, p_question_count: count,
+        p_opponent_email: null, p_open: true,
+        p_source_quiz_id: sourceQuizId || null,
+      });
+  if (error) return { id: null, inviteToken: null, error: friendlyDuelCreateError(error) };
+  const created = parseCreatedDuel(data);
+  if (!created.id) return { id: null, inviteToken: null, error: "duelo criado sem id no retorno" };
+  return { ...created, error: null };
 }
 
 export async function fetchDuel(duelId: string): Promise<DuelInfo | null> {
@@ -126,7 +207,11 @@ export async function fetchDuelQuestions(duelId: string): Promise<DuelQuestion[]
   const seen = new Set<string>();
   return ((data || []) as DuelQuestion[]).filter((q) => {
     if (!q?.id || seen.has(q.id)) return false;
+    // Mesma questão com outro id também não reaparece no duelo.
+    const key = `${(q.statement || "").trim().toLowerCase().replace(/\s+/g, " ")}|${(q.options || []).join("|").toLowerCase()}`;
+    if (seen.has(key)) return false;
     seen.add(q.id);
+    seen.add(key);
     return true;
   });
 }
@@ -150,7 +235,9 @@ export async function acceptDuelDetailed(duelId: string): Promise<{
   data: { accepted_at: string; starts_at: string; server_now: string } | null;
   error: string | null;
 }> {
-  const { data, error } = await db.rpc("accept_duel", { p_duel_id: duelId });
+  const { data, error } = await db.rpc("accept_duel", {
+    p_duel_id: duelId, p_invite_token: null,
+  });
   if (error) return { data: null, error: error.message || "erro desconhecido" };
   return { data: data?.[0] || null, error: data?.[0] ? null : "erro desconhecido" };
 }
@@ -255,6 +342,18 @@ export interface CommunityDuel {
  * ainda devolver "live" só porque alguém respondeu alguma questão.
  */
 export function normalizeCommunityDuel(duel: CommunityDuel): CommunityDuel {
+  // Placar nunca passa do total: resposta repetida/recontada na RPC
+  // antiga não vira 12/10 na tela (servidor conta DISTINCT agora).
+  const total = Math.max(1, duel.total_questions || 10);
+  const cap = (n: number) => Math.max(0, Math.min(n || 0, total));
+  duel = {
+    ...duel,
+    total_questions: total,
+    creator_answered: cap(duel.creator_answered),
+    creator_correct: cap(duel.creator_correct),
+    opponent_answered: cap(duel.opponent_answered),
+    opponent_correct: cap(duel.opponent_correct),
+  };
   if (duel.creator_finished && duel.opponent_finished) {
     return { ...duel, phase: "finished" };
   }
@@ -431,17 +530,22 @@ export interface OpenDuelChallenge {
   id: string; subject: string | null; question_count: number;
   creator_name: string; created_at: string; is_mine?: boolean;
   expires_at?: string | null;
+  is_own_quiz?: boolean | null; source_quiz_id?: string | null;
 }
 
 export async function createOpenDuelChallenge(
-  subject?: string, questionCount: DuelQuestionCount = 10
+  subject?: string, questionCount: DuelQuestionCount = 10,
+  sourceQuizId?: string | null
 ): Promise<{ id: string | null; error: string | null }> {
   const { data, error } = await db.rpc("create_open_duel_challenge", {
     p_subject: subject?.trim() || null,
     p_question_count: questionCount === 25 ? 25 : 10,
+    p_source_quiz_id: sourceQuizId || null,
   });
-  if (error) return { id: null, error: error.message || "erro desconhecido" };
-  return { id: data as string, error: null };
+  if (error) return { id: null, error: friendlyDuelCreateError(error) };
+  const created = parseCreatedDuel(data);
+  if (!created.id) return { id: null, error: "duelo criado sem id no retorno" };
+  return { id: created.id, error: null };
 }
 
 export async function fetchOpenDuelChallenges(limit = 10): Promise<OpenDuelChallenge[]> {
@@ -462,7 +566,7 @@ export async function fetchOpenDuelChallengesDetailed(limit = 10): Promise<{
 
 /** Meu convite aberto atual (regra: um por pessoa, vale 2h).
  * O botão Desafiar do quiz vira Cancelar convite enquanto ele
- * existir; cancelar devolve as 20 moedas e libera lançar outro. */
+ * existir; cancelar libera lançar outro (comunidade devolve a entrada). */
 export async function fetchMyOpenDuelChallenge(): Promise<OpenDuelChallenge | null> {
   const { data } = await fetchOpenDuelChallengesDetailed(30);
   return data.find((challenge) => challenge.is_mine) || null;

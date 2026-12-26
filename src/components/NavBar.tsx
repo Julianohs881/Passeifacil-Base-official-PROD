@@ -3,8 +3,10 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { BarChart3, ChevronDown, Database, Menu, Settings, ShieldCheck, Star, Upload } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { BarChart3, BookOpen, ChevronDown, CreditCard, Crown, Database, LogIn, LogOut, Menu, PlayCircle, Settings, ShieldCheck, Star, Trophy, Upload, UserPlus, UserRound, Users } from "lucide-react";
+import { openWelcomeVideo } from "@/components/WelcomeVideoModal";
+import { openHowItWorks, TOUR_MENU_EVENT } from "@/components/GuidedTour";
+import PasseiAvatar from "@/components/PasseiAvatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
@@ -31,10 +33,17 @@ const NavBar = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  // Passo a passo abre/fecha o menu lateral para mostrar os itens.
+  useEffect(() => {
+    const onTourMenu = (event: Event) =>
+      setOpen(Boolean((event as CustomEvent<boolean>).detail));
+    window.addEventListener(TOUR_MENU_EVENT, onTourMenu);
+    return () => window.removeEventListener(TOUR_MENU_EVENT, onTourMenu);
+  }, []);
   const [adminOpen, setAdminOpen] = useState(false);
   const [mobileAdminOpen, setMobileAdminOpen] = useState(false);
   const adminMenuRef = useRef<HTMLDivElement>(null);
-  const [logoSize, setLogoSize] = useState(124); // Altura da imagem; a logo visível ocupa cerca de 26% dela
+  const [logoSize, setLogoSize] = useState(182); // Imagem quadrada com margem; recorte CSS mostra a logo maior
   const [showLogoEditor, setShowLogoEditor] = useState(false);
   const { toast } = useToast();
 
@@ -67,7 +76,7 @@ const NavBar = () => {
   useEffect(() => {
     const savedSize = localStorage.getItem("logo-size");
     if (savedSize) {
-      setLogoSize(Math.min(140, Math.max(104, parseInt(savedSize) || 124)));
+      setLogoSize(Math.min(195, Math.max(160, parseInt(savedSize) || 182)));
     }
   }, []);
 
@@ -115,12 +124,14 @@ const NavBar = () => {
         : "border-transparent text-slate-600 hover:text-[#0B1F3A]"
     }`;
   const mobileLinkClass = (path: string) =>
-    `block rounded-2xl px-4 py-3 font-semibold transition-colors ${
+    `pf-type-card-title flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[17px] leading-tight transition-colors ${
       location.pathname === path ||
       (path === "/desafios" && location.pathname.startsWith("/duelo/"))
-        ? "bg-green-100 text-[#0B1F3A]"
-        : "text-slate-600 hover:bg-green-50 hover:text-[#0B1F3A]"
+        ? "bg-[#e8f9d8] text-[#2f6b00] shadow-[inset_0_-3px_0_rgba(88,204,2,0.55)]"
+        : "text-[#4b4b4b] hover:bg-[#f7f7f7] hover:text-[#0B1F3A]"
     }`;
+  const mobileIconClass = (color: string) =>
+    `flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${color}`;
 
   const showAdminMenu = Boolean(user && (isAdmin || isOwner || isCommunityAdmin(user?.email)));
   const adminMenuActive = ["/admin/comunidade", "/admin/uso", "/admin/importar", "/admin/banco-questoes", "/admin/provas-enviadas"].includes(location.pathname);
@@ -160,11 +171,11 @@ const NavBar = () => {
     <nav className="fixed left-0 top-0 z-50 w-full border-b border-slate-200/70 bg-white shadow-none sm:shadow-[0_2px_16px_rgba(11,31,58,0.06)]">
       <div className="container mx-auto flex h-[72px] max-w-[1280px] items-center justify-between px-4">
         <div className="flex items-center">
-          <Link to="/" aria-label="Passei Fácil - início" className="flex h-[72px] w-[118px] shrink-0 items-center justify-center overflow-hidden sm:w-[132px]">
+          <Link to="/" aria-label="Passei Fácil - início" className="pf-nav-logo">
             <img 
-              src="/lovable-uploads/61906f4a-5d23-4a09-909e-921d27ec387b.png" 
+              src="/logo-nunito.svg" 
               alt="Passei Fácil" 
-              style={{ height: logoSize }} className="w-auto max-w-none shrink-0 object-contain" 
+              className="pf-nav-logo-img" 
             />
           </Link>
           
@@ -181,7 +192,7 @@ const NavBar = () => {
                       <span>Menor</span>
                       <span>Maior</span>
                     </div>
-                    <Slider defaultValue={[logoSize]} max={140} min={104} step={1} onValueChange={handleLogoSizeChange} />
+                    <Slider defaultValue={[logoSize]} max={195} min={160} step={1} onValueChange={handleLogoSizeChange} />
                   </div>
                   <div className="flex justify-end">
                     <Button onClick={saveLogoSize} size="sm">
@@ -195,7 +206,7 @@ const NavBar = () => {
         </div>
 
         {/* Mobile menu */}
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 lg:hidden">
           {pointsPending && (
             <span className="inline-flex h-7 w-[68px] animate-pulse items-center gap-1 rounded-full bg-amber-50 px-2.5 ring-1 ring-amber-200" aria-hidden>
               <Star className="h-3.5 w-3.5 fill-amber-200 text-amber-200" />
@@ -214,57 +225,93 @@ const NavBar = () => {
           )}
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="sm">
-                <Menu className="h-5 w-5" />
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Abrir menu"
+                data-tour="menu"
+                className="h-10 shrink-0 gap-1.5 rounded-full border-2 border-[#e5e5e5] bg-white px-3 text-[#4b4b4b] shadow-[0_3px_0_#e5e5e5] hover:bg-[#f7f7f7]"
+              >
+                <Menu className="h-5 w-5" strokeWidth={2.75} aria-hidden />
+                <span className="pf-type-card-title text-[15px] leading-none">Menu</span>
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="w-72 border-r border-slate-200 bg-white">
-              <SheetHeader>
-                <SheetTitle className="font-display text-xl font-extrabold text-[#0B1F3A]">Menu</SheetTitle>
-                <SheetDescription>
+            <SheetContent side="left" data-tour="menu-lateral" className="w-[min(84vw,320px)] border-r-2 border-[#e5e5e5] bg-white px-5 pb-6 pt-6">
+              <SheetHeader className="space-y-1.5 text-left">
+                <SheetTitle className="pf-type-display text-left text-[34px] leading-none text-[#58cc02]">menu</SheetTitle>
+                <SheetDescription className="pf-type-body text-left text-[15px] leading-snug text-[#777777]">
                   Explore a plataforma e gerencie sua conta.
                 </SheetDescription>
               </SheetHeader>
-              <div className="flex flex-col space-y-2 mt-4">
-                <Link 
+              <div className="mt-5 flex flex-col gap-1.5">
+                <Link
                   to="/quizzes"
                   className={mobileLinkClass("/quizzes")}
                   onClick={() => setOpen(false)}
                 >
-                  Meus Quizzes
+                  <span className={mobileIconClass("bg-[#a570ff] shadow-[0_3px_0_#7c4dff]")} aria-hidden>
+                    <BookOpen className="h-[18px] w-[18px]" strokeWidth={2.75} />
+                  </span>
+                  Meus quizzes
                 </Link>
-                <Link 
+                <Link
                   to="/explore"
                   className={mobileLinkClass("/explore")}
                   onClick={() => setOpen(false)}
                 >
+                  <span className={mobileIconClass("bg-[#1cb0f6] shadow-[0_3px_0_#1899d6]")} aria-hidden>
+                    <Users className="h-[18px] w-[18px]" strokeWidth={2.75} />
+                  </span>
                   Comunidade
                 </Link>
                 <Link to="/desafios" className={mobileLinkClass("/desafios")} onClick={() => setOpen(false)}>
+                  <span className={mobileIconClass("bg-[#ff9600] shadow-[0_3px_0_#cc7800]")} aria-hidden>
+                    <Trophy className="h-[18px] w-[18px]" strokeWidth={2.75} />
+                  </span>
                   Desafios
                 </Link>
+                <button
+                  type="button"
+                  className="pf-type-card-title flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-[17px] leading-tight text-[#4b4b4b] transition-colors hover:bg-[#f7f7f7] hover:text-[#0B1F3A]"
+                  onClick={() => {
+                    setOpen(false);
+                    if (user) openHowItWorks();
+                    else openWelcomeVideo();
+                  }}
+                >
+                  <span className={mobileIconClass("bg-[#58cc02] shadow-[0_3px_0_#46a302]")} aria-hidden>
+                    <PlayCircle className="h-[18px] w-[18px]" strokeWidth={2.75} />
+                  </span>
+                  Ver como funciona
+                </button>
                 {authPending ? (
-                  <div className="space-y-2" aria-hidden>
-                    <span className="block h-11 animate-pulse rounded-2xl bg-slate-100" />
-                    <span className="block h-11 animate-pulse rounded-2xl bg-slate-100" />
-                    <span className="block h-11 w-24 animate-pulse rounded-full bg-slate-100" />
+                  <div className="space-y-1.5" aria-hidden>
+                    <span className="block h-14 animate-pulse rounded-2xl bg-[#f0f0f0]" />
+                    <span className="block h-14 animate-pulse rounded-2xl bg-[#f0f0f0]" />
+                    <span className="block h-14 animate-pulse rounded-2xl bg-[#f0f0f0]" />
                   </div>
                 ) : user ? (
                   <>
-                    <Link 
-                      to="/profile" 
+                    <Link
+                      to="/profile"
                       className={mobileLinkClass("/profile")}
                       onClick={() => setOpen(false)}
                     >
+                      <span className={mobileIconClass("bg-[#ff86d0] shadow-[0_3px_0_#d65da8]")} aria-hidden>
+                        <UserRound className="h-[18px] w-[18px]" strokeWidth={2.75} />
+                      </span>
                       Perfil
                     </Link>
-                    {isProfileLoaded && userProfile && !isAdmin && (
+                    {isProfileLoaded && userProfile && (
                       <Link
                         to="/subscription"
-                        className={mobileLinkClass("/subscription")}
+                        className={isPro() ? mobileLinkClass("/subscription") : "pf-type-card-title flex items-center gap-3 rounded-2xl border-2 border-[#ffc800] bg-[#fff8db] px-3 py-2.5 text-[17px] leading-tight text-[#4b4b4b] shadow-[0_3px_0_#e0a800]"}
                         onClick={() => setOpen(false)}
                       >
-                        Assinatura
+                        <span className={mobileIconClass("bg-[#ffc800] shadow-[0_3px_0_#e0a800]")} aria-hidden>
+                          {isPro() ? <CreditCard className="h-[18px] w-[18px]" strokeWidth={2.75} /> : <Crown className="h-[18px] w-[18px]" strokeWidth={2.75} />}
+                        </span>
+                        <span>{isPro() ? "Assinatura" : <>Assinar Premium<span className="block text-[13px] font-bold text-[#777]">R$ 19,90/mês</span></>}</span>
                       </Link>
                     )}
                     {showAdminMenu && (
@@ -273,25 +320,28 @@ const NavBar = () => {
                           type="button"
                           aria-expanded={mobileAdminOpen}
                           onClick={() => setMobileAdminOpen((value) => !value)}
-                          className={`flex w-full items-center justify-between rounded-2xl px-4 py-3 font-semibold transition-colors ${
+                          className={`pf-type-card-title flex w-full items-center justify-between rounded-2xl px-3 py-2.5 text-[17px] leading-tight transition-colors ${
                             adminMenuActive
-                              ? "bg-green-100 text-[#0B1F3A]"
-                              : "text-slate-600 hover:bg-green-50 hover:text-[#0B1F3A]"
+                              ? "bg-[#e8f9d8] text-[#2f6b00] shadow-[inset_0_-3px_0_rgba(88,204,2,0.55)]"
+                              : "text-[#4b4b4b] hover:bg-[#f7f7f7] hover:text-[#0B1F3A]"
                           }`}
                         >
-                          <span className="flex items-center gap-2">
-                            <ShieldCheck className="h-4 w-4 text-green-600" />
+                          <span className="flex items-center gap-3">
+                            <span className={mobileIconClass("bg-[#58cc02] shadow-[0_3px_0_#46a302]")} aria-hidden>
+                              <ShieldCheck className="h-[18px] w-[18px]" strokeWidth={2.75} />
+                            </span>
                             Admin
                           </span>
                           <ChevronDown
-                            className={`h-4 w-4 transition-transform ${mobileAdminOpen ? "rotate-180" : ""}`}
+                            className={`h-5 w-5 shrink-0 transition-transform ${mobileAdminOpen ? "rotate-180" : ""}`}
+                            strokeWidth={2.75}
                           />
                         </button>
                         {mobileAdminOpen && (
-                          <div className="ml-3 mt-1 space-y-1 border-l border-green-100 pl-2">
+                          <div className="ml-5 mt-1.5 space-y-1 border-l-2 border-[#e5e5e5] pl-2">
                             {isAdmin && (
-                              <span className="flex items-center gap-1.5 px-3 py-2 text-sm font-extrabold text-[#0B1F3A]">
-                                <ShieldCheck className="h-4 w-4 text-green-600" />
+                              <span className="pf-type-card-title flex items-center gap-2 px-3 py-2 text-[15px] text-[#0B1F3A]">
+                                <ShieldCheck className="h-4 w-4 text-[#58cc02]" strokeWidth={2.75} />
                                 Administrador
                               </span>
                             )}
@@ -328,7 +378,7 @@ const NavBar = () => {
                                 className={mobileLinkClass("/admin/banco-questoes")}
                                 onClick={() => setOpen(false)}
                               >
-                                <Database className="mr-2 inline h-4 w-4 text-green-600" />
+                                <Database className="h-[18px] w-[18px] shrink-0 text-[#58cc02]" strokeWidth={2.75} />
                                 Banco de questões
                               </Link>
                             )}
@@ -338,7 +388,7 @@ const NavBar = () => {
                                 className={mobileLinkClass("/admin/provas-enviadas")}
                                 onClick={() => setOpen(false)}
                               >
-                                <Upload className="mr-2 inline h-4 w-4 text-green-600" />
+                                <Upload className="h-[18px] w-[18px] shrink-0 text-[#58cc02]" strokeWidth={2.75} />
                                 Provas enviadas
                               </Link>
                             )}
@@ -346,29 +396,40 @@ const NavBar = () => {
                         )}
                       </div>
                     )}
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      className="justify-start" 
-                      onClick={handleSignOut}
+                    <button
+                      type="button"
+                      className="pf-type-card-title flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-[17px] leading-tight text-[#4b4b4b] transition-colors hover:bg-[#fff1f1] hover:text-[#d33131]"
+                      onClick={() => {
+                        setOpen(false);
+                        void handleSignOut();
+                      }}
                     >
+                      <span className={mobileIconClass("bg-[#ff4b4b] shadow-[0_3px_0_#d33131]")} aria-hidden>
+                        <LogOut className="h-[18px] w-[18px]" strokeWidth={2.75} />
+                      </span>
                       Sair
-                    </Button>
+                    </button>
                   </>
                 ) : (
                   <>
-                    <Link 
-                      to="/login" 
+                    <Link
+                      to="/login"
                       className={mobileLinkClass("/login")}
                       onClick={() => setOpen(false)}
                     >
+                      <span className={mobileIconClass("bg-[#1cb0f6] shadow-[0_3px_0_#1899d6]")} aria-hidden>
+                        <LogIn className="h-[18px] w-[18px]" strokeWidth={2.75} />
+                      </span>
                       Entrar
                     </Link>
-                    <Link 
-                      to="/register" 
+                    <Link
+                      to="/register"
                       className={mobileLinkClass("/register")}
                       onClick={() => setOpen(false)}
                     >
+                      <span className={mobileIconClass("bg-[#58cc02] shadow-[0_3px_0_#46a302]")} aria-hidden>
+                        <UserPlus className="h-[18px] w-[18px]" strokeWidth={2.75} />
+                      </span>
                       Criar conta
                     </Link>
                   </>
@@ -379,7 +440,7 @@ const NavBar = () => {
         </div>
 
         {/* Desktop menu */}
-        <div className="hidden md:flex items-center gap-1.5">
+        <div className="hidden lg:flex items-center gap-1.5">
           <Link to="/quizzes" className={navLinkClass("/quizzes")}>
             Meus Quizzes
           </Link>
@@ -389,11 +450,21 @@ const NavBar = () => {
           <Link to="/desafios" className={navLinkClass("/desafios")}>
             Desafios
           </Link>
+          <button type="button" className={navLinkClass("/ver-como-funciona")} onClick={() => (user ? openHowItWorks() : openWelcomeVideo())}>
+            Ver como funciona
+          </button>
 
-          {user && !authPending && isProfileLoaded && userProfile && !isAdmin && (
-            <Link to="/subscription" className={navLinkClass("/subscription")}>
-              Assinatura
-            </Link>
+          {user && !authPending && isProfileLoaded && userProfile && (
+            isPro() ? (
+              <Link to="/subscription" className={navLinkClass("/subscription")}>
+                Assinatura
+              </Link>
+            ) : (
+              <Link to="/subscription" data-tour="assinar-premium" className="ml-1 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#ffc800] bg-[#fff8db] px-3.5 py-2 text-sm font-extrabold text-[#4b4b4b] shadow-[0_3px_0_#e0a800] transition hover:bg-[#fff1a8]">
+                <Crown className="h-4 w-4 text-[#b88600]" strokeWidth={2.75} />
+                Assinar Premium · R$ 19,90
+              </Link>
+            )
           )}
 
           {showAdminMenu && (
@@ -515,15 +586,9 @@ const NavBar = () => {
           {user && !authPending && (
             <div className="flex shrink-0 items-center gap-3">
               <Link to="/profile" className="flex items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-3 font-semibold text-[#0B1F3A] transition-colors hover:bg-green-50">
-                <Avatar className="h-9 w-9 ring-2 ring-green-200">
-                  {userProfile?.avatar_url ? (
-                    <AvatarImage src={userProfile.avatar_url} alt={userProfile.name || "User"} />
-                  ) : (
-                    <AvatarFallback className="bg-green-600 font-bold text-white">
-                      {avatarInitial}
-                    </AvatarFallback>
-                  )}
-                </Avatar>
+                <span className="rounded-full ring-2 ring-green-200">
+                  <PasseiAvatar value={userProfile?.avatar_url} name={displayName || avatarInitial} className="h-9 w-9 text-sm" fallbackClassName="bg-green-600 font-bold text-white" />
+                </span>
                 <span className="hidden font-medium xl:inline" title={displayName || undefined}>
                   {firstName}
                 </span>

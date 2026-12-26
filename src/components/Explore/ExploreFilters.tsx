@@ -25,7 +25,7 @@ interface ExploreFiltersProps {
 }
 
 const chipTrigger =
-  "h-11 w-auto min-w-[150px] rounded-full border-slate-200 bg-white px-4 font-semibold text-[#0B1F3A] shadow-[0_2px_8px_rgba(11,31,58,0.05)] hover:border-green-300 focus:ring-green-500";
+  "h-11 w-full min-w-0 rounded-2xl border-2 border-[#e5e5e5] bg-white px-3 text-sm font-bold text-[#4b4b4b] shadow-[0_3px_0_#e5e5e5] hover:bg-[#f7f7f7] focus:ring-green-500 sm:h-[52px] sm:w-auto sm:min-w-[170px] sm:px-4 sm:text-base sm:shadow-[0_4px_0_#e5e5e5]";
 
 const ExploreFilters = ({
   filters,
@@ -66,17 +66,17 @@ const ExploreFilters = ({
   const hasActiveFilters = activeFiltersCount > 0;
 
   return (
-    <div className="space-y-3">
-      {/* Busca em destaque, estilo plataforma de estudos */}
-      <div className="relative">
-        <Search className="absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+    <div className="space-y-2 sm:space-y-3">
+      <div className="flex items-center gap-2">
+      <div className="relative min-w-0 flex-1">
+        <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
         <Input
           id="search"
-          placeholder="Buscar quiz por nome, matéria ou tema..."
+          placeholder="Buscar prova..."
           value={filters.search}
           onChange={(e) => handleFilterChange('search', e.target.value)}
-          className="h-14 rounded-full border-slate-200 bg-white pr-12 text-base shadow-[0_4px_16px_rgba(11,31,58,0.07)] placeholder:text-slate-400 focus-visible:ring-green-500"
-          style={{ paddingLeft: "3.25rem" }}
+          className="pf-type-body h-11 rounded-2xl sm:h-14 border-2 border-[#e5e5e5] bg-white pr-12 text-base text-[#4b4b4b] shadow-[0_4px_0_#e5e5e5] placeholder:font-semibold placeholder:text-[#afafaf] focus-visible:ring-green-500"
+          style={{ paddingLeft: "2.75rem" }}
         />
         {filters.search && (
           <Button
@@ -91,8 +91,49 @@ const ExploreFilters = ({
         )}
       </div>
 
-      {/* Filtros como chips compactos */}
-      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setShowMore(!showMore)}
+          className="h-11 shrink-0 rounded-2xl border-2 border-[#e5e5e5] bg-white px-3 text-sm font-bold text-[#4b4b4b] shadow-[0_3px_0_#e5e5e5] hover:bg-[#f7f7f7] sm:h-14 sm:px-5 sm:text-base sm:shadow-[0_4px_0_#e5e5e5]"
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+          Filtros
+          {activeFiltersCount > 0 && (
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-green-600 px-1 text-xs font-bold text-white">
+              {activeFiltersCount}
+            </span>
+          )}
+          {showMore ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </Button>
+
+        {hasActiveFilters && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onClearFilters}
+            className="h-11 shrink-0 rounded-2xl px-2 font-bold text-[#777] hover:bg-red-50 hover:text-red-600 sm:px-4" aria-label="Limpar filtros"
+          >
+            <X className="h-4 w-4" />
+            <span className="hidden sm:inline">Limpar</span>
+          </Button>
+        )}
+      </div>
+
+      {/* Painel recolhível: área de interesse e temática */}
+      {showMore && (
+        <div className="grid grid-cols-2 gap-2 rounded-[24px] border-2 border-[#e5e5e5] bg-white p-3 shadow-[0_4px_0_#e5e5e5] sm:flex sm:flex-wrap sm:items-center sm:gap-3 sm:p-4">
+        <Select value={filters.courseYear} onValueChange={(value) => handleFilterChange('courseYear', value)}>
+          <SelectTrigger className={chipTrigger} aria-label="Ano">
+            <SelectValue placeholder="Ano" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all-years">Todos os anos</SelectItem>
+            {courseYears.map((year) => (
+              <SelectItem key={year} value={year}>{year}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Select value={filters.faculty} onValueChange={(value) => handleFilterChange('faculty', value)}>
           <SelectTrigger className={chipTrigger} aria-label="Faculdade">
             <SelectValue placeholder="Faculdade" />
@@ -117,50 +158,6 @@ const ExploreFilters = ({
           </SelectContent>
         </Select>
 
-        <Select value={filters.courseYear} onValueChange={(value) => handleFilterChange('courseYear', value)}>
-          <SelectTrigger className={chipTrigger} aria-label="Ano">
-            <SelectValue placeholder="Ano" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all-years">Todos os anos</SelectItem>
-            {courseYears.map((year) => (
-              <SelectItem key={year} value={year}>{year}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setShowMore(!showMore)}
-          className="h-11 rounded-full border-slate-200 bg-white px-4 font-semibold text-[#0B1F3A] shadow-[0_2px_8px_rgba(11,31,58,0.05)] hover:border-green-300 hover:bg-green-50"
-        >
-          <SlidersHorizontal className="h-4 w-4" />
-          Mais filtros
-          {activeFiltersCount > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-green-600 px-1 text-xs font-bold text-white">
-              {activeFiltersCount}
-            </span>
-          )}
-          {showMore ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </Button>
-
-        {hasActiveFilters && (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onClearFilters}
-            className="h-11 rounded-full px-4 font-semibold text-slate-600 hover:bg-red-50 hover:text-red-600"
-          >
-            <X className="h-4 w-4" />
-            Limpar
-          </Button>
-        )}
-      </div>
-
-      {/* Painel recolhível: área de interesse e temática */}
-      {showMore && (
-        <div className="flex flex-wrap items-center gap-2 rounded-3xl border border-slate-200/70 bg-white p-4 shadow-[0_2px_10px_rgba(11,31,58,0.05)]">
           <Select
             value={filters.areaOfInterest}
             onValueChange={(value) => handleFilterChange('areaOfInterest', value)}

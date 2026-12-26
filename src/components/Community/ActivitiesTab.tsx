@@ -275,7 +275,7 @@ const ActivitiesTab = () => {
             onClick={() => navigate("/subscription")}
             className="shrink-0 rounded-full bg-green-600 font-bold text-white hover:bg-green-700"
           >
-            Conhecer o Premium
+            Assinar Premium · R$ 19,90/mês
           </Button>
         </div>
       )}

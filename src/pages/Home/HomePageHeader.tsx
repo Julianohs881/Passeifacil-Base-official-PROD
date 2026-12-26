@@ -1,8 +1,8 @@
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Download, Sparkles } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { PlusCircle, Sparkles } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { getMonthlyAIUsage } from "@/lib/aiUsage";
+import PasseiCharacter from "@/components/PasseiCharacters";
 
 interface HomePageHeaderProps {
   onOpenCreateQuiz: () => void;
@@ -11,9 +11,7 @@ interface HomePageHeaderProps {
 
 export const HomePageHeader = ({
   onOpenCreateQuiz,
-  onOpenImportDialog
 }: HomePageHeaderProps) => {
-  const navigate = useNavigate();
   const { isPro, isAdmin, userProfile } = useAuth();
   const hasPremiumAccess = isPro();
   
@@ -24,25 +22,32 @@ export const HomePageHeader = ({
   const firstName = userProfile?.name?.trim().split(" ")[0];
 
   return (
-    <div className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-      <div>
-        <span className="mb-3 inline-flex items-center rounded-full bg-green-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-green-700">
-          Meus Quizzes
-        </span>
-        <h1 className="page-title">{firstName ? `Olá, ${firstName}!` : "Meus Quizzes"}</h1>
-        <p className="page-subtitle mt-2">Continue de onde parou ou crie um novo quiz para praticar.</p>
+    <div className="mb-7 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex items-start justify-between gap-3 sm:items-center sm:gap-5">
+        <div className="min-w-0 pt-1">
+          <h1 className="pf-type-display text-[2.65rem] leading-[0.98] text-[#58cc02] sm:text-6xl">meus quizzes</h1>
+          <p className="pf-type-body mt-3 max-w-xl text-base leading-snug text-[#777] sm:text-lg">
+            {firstName ? `Olá, ${firstName}. ` : ""}Continue de onde parou ou crie um novo quiz para praticar.
+          </p>
+        </div>
+        <div className="relative shrink-0" aria-hidden="true">
+          <PasseiCharacter variant="point" className="h-24 w-24 sm:h-36 sm:w-36" label="" />
+          <span className="absolute -left-3 top-0 rounded-2xl rounded-br-sm border-2 border-[#e5e5e5] bg-white px-2.5 py-1 text-xs font-extrabold text-[#4b4b4b] shadow-[0_3px_0_#e5e5e5]">
+            Bora?
+          </span>
+        </div>
       </div>
       <div className="flex flex-wrap gap-2 w-full sm:w-auto">
         <div className="flex items-center gap-2">
-          <Button onClick={onOpenCreateQuiz} className="h-12 flex-1 rounded-full px-6 font-bold sm:flex-none">
+          <Button onClick={onOpenCreateQuiz} className="pf-type-button h-12 flex-1 rounded-2xl bg-[#58cc02] px-6 text-sm text-white shadow-[0_4px_0_#46a302] transition-transform hover:bg-[#61e002] active:translate-y-1 active:shadow-none sm:flex-none">
             <PlusCircle className="h-4 w-4 mr-2" /> 
-            <span className="whitespace-nowrap">Novo Quiz</span>
+            <span className="whitespace-nowrap">Novo quiz</span>
           </Button>
           
           {/* AI Usage Indicator for PRO users */}
           {hasPremiumAccess && (
             <div
-              className="flex h-12 items-center gap-1.5 rounded-full bg-green-50 px-4 text-sm ring-1 ring-green-200"
+              className="flex h-12 items-center gap-1.5 rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 text-sm font-bold shadow-[0_3px_0_#e5e5e5]"
               title={isAdmin ? "IA ilimitada de administrador" : `Restam ${aiQuestionsRemaining} de ${aiUsage.limit} questões com IA neste mês, renova em ${aiUsage.renewsAtLabel}`}
             >
               <Sparkles className="h-4 w-4 text-green-600" />
@@ -52,37 +57,6 @@ export const HomePageHeader = ({
             </div>
           )}
         </div>
-        
-        {/* Botão de Upgrade para usuários gratuitos */}
-        {!hasPremiumAccess && (
-           <Button 
-            onClick={() => navigate("/subscription")}
-            variant="outline" className="h-12 flex-1 rounded-full border-2 border-[#0B1F3A] bg-white px-6 font-bold text-[#0B1F3A] hover:bg-[#0B1F3A] hover:text-white sm:flex-none"
-          >
-            Assine aqui
-          </Button>
-        )}
-
-        {/* Botão Comunidade - disponível para todos os usuários */}
-        <Button 
-          onClick={() => navigate("/explore")} 
-          variant="ghost" 
-          className="h-12 flex-1 rounded-full px-5 font-bold text-[#0B1F3A] hover:bg-green-50 sm:flex-none"
-        >
-          <span className="whitespace-nowrap">Comunidade</span>
-        </Button>
-        
-        {/* Botão Importar - apenas para usuários PRO */}
-        {hasPremiumAccess && (
-          <Button 
-            onClick={onOpenImportDialog} 
-            variant="ghost" 
-            className="h-12 flex-1 rounded-full px-5 font-bold text-slate-600 hover:bg-green-50 hover:text-[#0B1F3A] sm:flex-none"
-          >
-            <Download className="h-4 w-4 mr-2" />
-            <span className="whitespace-nowrap">Importar</span>
-          </Button>
-        )}
       </div>
     </div>
   );

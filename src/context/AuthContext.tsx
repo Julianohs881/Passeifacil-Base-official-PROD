@@ -33,9 +33,13 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   // Pontos da Comunidade e liberação temporária trocada por pontos.
   // Quem decide saldo e prazo é o banco; aqui só guardamos o retorno.
   const [communityPoints, setCommunityPoints] = useState<CommunityPoints | null>(null);
-  const hasInitialized = useRef(false);
+  const initialSessionResolved = useRef(false);
+  const lastProfileLoad = useRef<{ userId: string; at: number } | null>(null);
   const lastProfileCheck = useRef<number>(0);
   const profileCache = useRef<{ [key: string]: { profile: UserProfile, timestamp: number } }>({});
+  const userRef = useRef<any | null>(null);
+  const profileSeq = useRef(0);
+  const lastForcedRefresh = useRef(0);
   
   const { subscriptionState, canVerify, debouncedAction, resetState } = useSubscriptionState();
 
@@ -65,26 +69,29 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   // Atualize a assinatura de loadUserProfile para aceitar email
-  const loadUserProfile = async (userId: string, userEmail?: string) => {
+  const loadUserProfile = async (userId: string, userEmail?: string, force = false): Promise<{ profile: UserProfile | null; admin: boolean } | null> => {
+    const seq = ++profileSeq.current;
     let completed = false;
     try {
       // Verifica cache primeiro
       const cached = profileCache.current[userId];
-      if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+      if (!force && cached && Date.now() - cached.timestamp < CACHE_DURATION) {
         // Admin/editor (ex.: luan) conta como Premium: confere antes
         // de liberar a tela, senao os botoes piscam "Premium" e a
         // trava aparece para quem ja tem acesso total.
-        setIsAdmin(await fetchAmIAdmin(userEmail));
+        const admin = await fetchAmIAdmin(userEmail);
+        if (seq !== profileSeq.current) return null;
+        setIsAdmin(admin);
         setUserProfile(cached.profile);
         completed = true;
         refreshCommunityPoints();
-        return;
+        return { profile: cached.profile, admin };
       }
 
       // Evita múltiplas chamadas em sequência
       const now = Date.now();
-      if (now - lastProfileCheck.current < 2000) { // Reduzido para 2 segundos
-        return;
+      if (!force && now - lastProfileCheck.current < 2000) {
+        return null;
       }
       lastProfileCheck.current = now;
 
@@ -94,11 +101,11 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // vale o contador antigo, sem travar nem liberar ninguém.
       let { data, error } = await supabase
         .from('profiles')
-        .select('id, has_access, manual_access, plan, subscription_end_date, name, avatar_url, ai_questions_created, ai_questions_month, interest_areas, interest_subareas')
+        .select('id, has_access, manual_access, plan, subscription_end_date, name, avatar_url, ai_questions_created, ai_questions_month, ai_free_trial_quizzes_used, interest_areas, interest_subareas')
         .eq('id', userId)
         .single();
       let aiMonthColumnMissing = false;
-      if (error && /ai_questions_month/.test(error.message || '')) {
+      if (error && /ai_questions_month|ai_free_trial_quizzes_used/.test(error.message || '')) {
         aiMonthColumnMissing = true;
         const fallback = await supabase
           .from('profiles')
@@ -111,13 +118,15 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       if (error) {
         console.error("Erro ao carregar perfil do usuário:", error);
-        setProfileError(error);
+        if (seq === profileSeq.current) setProfileError(error);
         completed = true;
-        return;
+        return null;
       }
 
       // Admin não depende de plano nem de data de expiração.
-      setIsAdmin(await fetchAmIAdmin(userEmail));
+      const admin = await fetchAmIAdmin(userEmail);
+      if (seq !== profileSeq.current) return null;
+      setIsAdmin(admin);
       refreshCommunityPoints();
 
       if (data) {
@@ -140,10 +149,12 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         };
         
         setUserProfile(profileWithEmail);
-      } else {
-        setUserProfile(null);
+        completed = true;
+        return { profile: profileWithEmail, admin };
       }
+      setUserProfile(null);
       completed = true;
+      return { profile: null, admin };
     } catch (error) {
       console.error("Erro ao carregar perfil do usuário:", error);
       setProfileError(error instanceof Error ? error : new Error(String(error)));
@@ -155,68 +166,133 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
+  useEffect(() => { userRef.current = user; }, [user]);
+
+  // Sem usuario tambem e um estado carregado: isProfileLoaded
+  // falso depois do logout fazia a tela esperar um perfil que
+  // nunca vem.
+  const clearAuthState = () => {
+    profileSeq.current++;
+    userRef.current = null;
+    lastProfileLoad.current = null;
+    setUser(null);
+    setUserProfile(null);
+    setIsAdmin(false);
+    setCommunityPoints(null);
+    setIsProfileLoaded(true);
+    resetState();
+    profileCache.current = {};
+  };
+
+  // Ponto unico para sessao vinda do INITIAL_SESSION, do
+  // SIGNED_IN ou do getSession inicial. Antes o INITIAL_SESSION
+  // era descartado quando chegava antes do getSession terminar:
+  // se o getSession voltava nulo (troca do codigo do Google ainda
+  // em andamento), ninguem mais avisava e a pessoa ficava
+  // deslogada com sessao valida guardada.
+  const applySession = (session: Session | null, event: string, deferProfileLoad = false) => {
+    if (!session) {
+      if (event === 'INITIAL_SESSION' || event === 'SIGNED_OUT') {
+        clearAuthState();
+      }
+      return;
+    }
+    const switched = !!userRef.current && userRef.current.id !== session.user.id;
+    if (switched) {
+      // Troca de conta (Juliano -> Luan): perfil/admin da conta
+      // anterior não podem decidir Premium da nova nem por um instante.
+      profileSeq.current++;
+      setUserProfile(null);
+      setIsAdmin(false);
+      setCommunityPoints(null);
+      setIsProfileLoaded(false);
+    }
+    userRef.current = session.user;
+    setUser(prevUser => prevUser?.id === session.user.id ? prevUser : session.user);
+
+    const shouldLoadProfile =
+      switched || event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'USER_UPDATED';
+    if (!shouldLoadProfile) return;
+    // INITIAL_SESSION e getSession inicial chegam juntos para a
+    // mesma pessoa: carrega o perfil uma vez so.
+    const last = lastProfileLoad.current;
+    if (!switched && last && last.userId === session.user.id && Date.now() - last.at < 3000) return;
+    lastProfileLoad.current = { userId: session.user.id, at: Date.now() };
+    if (deferProfileLoad) {
+      // Nao chamar o Supabase de dentro do onAuthStateChange: a
+      // biblioteca segura a trava de autenticacao durante o
+      // callback e a consulta do perfil pode travar junto.
+      setTimeout(() => loadUserProfile(session.user.id, session.user.email, true), 0);
+    } else {
+      loadUserProfile(session.user.id, session.user.email, true);
+    }
+  };
+
+  // Premium/editor concedido com a página aberta (ex.: Luan liberado
+  // durante o teste) só aparecia depois de recarregar: perfil vinha
+  // do cache de 60s e nada buscava de novo. Ao voltar para a aba,
+  // busca perfil/admin frescos, com freio para não martelar o banco.
   useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      const current = userRef.current;
+      if (!current) return;
+      if (Date.now() - lastForcedRefresh.current < 10000) return;
+      lastForcedRefresh.current = Date.now();
+      loadUserProfile(current.id, current.email, true);
+    };
+    window.addEventListener('focus', onVisible);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('focus', onVisible);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    // Assina antes de buscar: o INITIAL_SESSION traz a sessao
+    // guardada (inclusive a que acabou de voltar do Google) e
+    // nao pode ser descartado.
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'INITIAL_SESSION') initialSessionResolved.current = true;
+      applySession(session, event, true);
+      if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
+        setLoading(false);
+      }
+    });
+
     const getSession = async () => {
       try {
-        setLoading(true);
         setProfileError(null);
-        // Tenta obter a sessão do cache primeiro
-        const cachedSession = localStorage.getItem('supabase.auth.token');
-        if (cachedSession) {
-          const { data: { session } } = await supabase.auth.getSession();
-          if (session) {
-            setUser(session.user);
-            loadUserProfile(session.user.id, session.user.email);
-            return;
-          }
-        }
-        // Se não tem cache ou é inválido, busca nova sessão
-        const { data: { session } } = await supabase.auth.getSession();
+        // A sessao guardada fica na chave padrao do Supabase
+        // (sb-<projeto>-auth-token). Nao ler localStorage na mao:
+        // a chave antiga conferida aqui nunca existiu, entao o
+        // atalho de cache nunca funcionou. Quem sabe ler e
+        // renovar a sessao e o proprio cliente.
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (error) throw error;
         if (session) {
-          setUser(session.user);
-          loadUserProfile(session.user.id, session.user.email);
-        } else {
-          setIsProfileLoaded(true);
+          applySession(session, 'INITIAL_SESSION');
+        } else if (initialSessionResolved.current) {
+          clearAuthState();
         }
+        // Sem sessao e sem INITIAL_SESSION ainda: quem decide e
+        // o evento, para nao piscar deslogado no retorno do login.
       } catch (error) {
         console.error("Erro ao obter sessão:", error);
         setProfileError(error instanceof Error ? error : new Error(String(error)));
         setIsProfileLoaded(true);
       } finally {
         setLoading(false);
-        hasInitialized.current = true;
       }
     };
-
-    if (!hasInitialized.current) {
-      getSession();
-    }
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (!hasInitialized.current && event === 'INITIAL_SESSION') {
-        return;
-      }
-      
-      if (session) {
-        setUser(prevUser => prevUser?.id === session.user.id ? prevUser : session.user);
-        if (event === 'SIGNED_IN' || (event === 'TOKEN_REFRESHED' && !userProfile)) {
-          loadUserProfile(session.user.id, session.user.email);
-        }
-      } else {
-        setUser(null);
-        setUserProfile(null);
-        setIsAdmin(false);
-        setCommunityPoints(null);
-        setIsProfileLoaded(true);
-        resetState();
-        // Limpa o cache ao fazer logout
-        profileCache.current = {};
-      }
-    });
+    getSession();
 
     return () => {
       subscription.unsubscribe();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Sign In function
@@ -256,28 +332,39 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   // Logout function with force option for emergency logout
   const signOut = async (force: boolean = false) => {
     try {
-      await supabase.auth.signOut();
-      setUser(null);
-      setUserProfile(null);
-      setCommunityPoints(null);
-      setIsProfileLoaded(false);
-      resetState();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      // O evento SIGNED_OUT tambem limpa; limpar aqui garante o
+      // estado certo mesmo se o evento demorar. isProfileLoaded
+      // fica true: sem usuario, nao ha perfil para esperar.
+      clearAuthState();
     } catch (error) {
       console.error("Erro ao fazer logout:", error);
-      if (force) {
-        setUser(null);
-        setUserProfile(null);
-        setIsProfileLoaded(false);
-        resetState();
-        localStorage.removeItem('supabase.auth.token');
-        sessionStorage.clear();
-        window.location.href = "/login";
-      } else {
-        throw error;
-      }
+      if (!force) throw error;
+      // Saida de emergencia: apaga a sessao guardada na chave
+      // padrao do Supabase (sb-<projeto>-auth-token) e o
+      // verificador PKCE, nao uma chave inventada.
+      Object.keys(localStorage)
+        .filter((key) => /^sb-.*-auth-token(-code-verifier)?$/.test(key))
+        .forEach((key) => localStorage.removeItem(key));
+      clearAuthState();
+      window.location.href = "/login";
     } finally {
       setLoading(false);
     }
+  };
+
+  // Busca perfil/admin agora, ignorando cache e freio. Devolve se a
+  // pessoa pode jogar duelo (Premium, admin ou dono) já com dado fresco,
+  // para o clique em Aceitar não depender de recarregar a página.
+  const refreshProfile = async (): Promise<boolean> => {
+    const current = userRef.current || user;
+    if (!current) return false;
+    lastForcedRefresh.current = Date.now();
+    const result = await loadUserProfile(current.id, current.email, true);
+    if (!result) return isPro();
+    if (result.admin || isOwnerEmail(current.email)) return true;
+    return result.profile ? checkProStatus(result.profile) : false;
   };
 
   // Update user profile function - OPTIMIZED
@@ -319,16 +406,16 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   
   // Check if user has reached AI generation limit
   const hasReachedAILimit = () => {
-    // Administrador cria com IA sem travar no limite de 50.
+    // Administrador cria com IA sem travar no limite mensal.
     if (isAdmin || isOwnerEmail(user?.email)) return false;
     if (!userProfile) return true;
     
-    // 50 por mês civil: mês diferente do guardado é ciclo novo,
+    // Mês civil: mês diferente do guardado é ciclo novo,
     // uso zero, sobra do mês anterior não acumula.
-    return getMonthlyAIUsage(userProfile).remaining <= 0;
+    return getMonthlyAIUsage(userProfile, new Date(), isPro()).remaining <= 0;
   };
   
-  // O contador de IA (50/mês) agora é do servidor: a Edge Function
+  // O contador mensal de IA é do servidor: a Edge Function
   // reserva e acerta a cota antes de gerar. Aqui só registramos o uso
   // no painel e recarregamos o perfil para mostrar o saldo novo, sem
   // incrementar nada pela tela (senão contaria duas vezes).
@@ -353,7 +440,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     if (isAdmin || isOwnerEmail(user?.email)) {
       return { used: 0, limit: Infinity, remaining: Infinity, percentUsed: 0, renewsAtLabel: '' };
     }
-    const usage = getMonthlyAIUsage(userProfile);
+    const usage = getMonthlyAIUsage(userProfile, new Date(), isPro());
     return {
       used: usage.used,
       limit: usage.limit,
@@ -384,8 +471,16 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         .eq('id', user.id);
         
       if (error) throw error;
-      
-      await updateUserProfile();
+
+      // Avatar/nome novos aparecem no topo na hora, sem reload:
+      // atualiza estado e cache antes de confirmar com o servidor.
+      setUserProfile((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev, ...updates };
+        profileCache.current[user.id] = { profile: next, timestamp: Date.now() };
+        return next;
+      });
+      await loadUserProfile(user.id, user.email, true);
       return true;
       
     } catch (error) {
@@ -408,6 +503,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         profileError,
         isProfileLoaded,
         updateUserProfile,
+        refreshProfile,
         signOut,
         signIn,
         signUp,

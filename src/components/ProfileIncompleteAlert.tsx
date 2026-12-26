@@ -39,28 +39,28 @@ export function ProfileIncompleteAlert() {
   }
   
   return (
-    <Alert className="mb-4 bg-green-50 border-green-200">
-      <AlertCircle className="h-4 w-4 text-green-700" />
+    <Alert className="mb-5 flex flex-col gap-3 border-2 border-[#e5e5e5] bg-white px-4 py-3 shadow-[0_3px_0_#e5e5e5] sm:flex-row sm:items-center">
+      <AlertCircle className="h-5 w-5 shrink-0 text-[#58cc02]" />
       <div className="flex-1">
-        <AlertTitle className="text-green-800">Complete seu perfil!</AlertTitle>
-        <AlertDescription className="text-green-700">
+        <AlertTitle className="text-[#4b4b4b]">Complete seu perfil quando puder</AlertTitle>
+        <AlertDescription className="text-[#777]">
           {!userProfile?.name && !userProfile?.avatar_url ? (
-            "Adicione seu nome e foto de perfil para uma melhor experiência."
+            "Nome e foto ajudam seus colegas a reconhecer você."
           ) : !userProfile?.name ? (
-            "Adicione seu nome para uma melhor experiência."
+            "Adicione seu nome para seus colegas reconhecerem você."
           ) : (
-            "Adicione sua foto de perfil para uma melhor experiência."
+            "Adicione uma foto ou desenho para seus colegas reconhecerem você."
           )}
         </AlertDescription>
       </div>
-      <div className="flex gap-2">
-        <Button asChild variant="default" size="sm" className="bg-green-600 hover:bg-green-700">
+      <div className="flex shrink-0 gap-2">
+        <Button asChild variant="default" size="sm" className="rounded-full bg-[#58cc02] font-bold shadow-[0_3px_0_#46a302] hover:bg-[#61e002]">
           <Link to="/profile">
             Completar perfil
           </Link>
         </Button>
         <Button variant="ghost" size="sm" onClick={handleDismiss}>
-          Lembrar depois
+          Depois
         </Button>
       </div>
     </Alert>

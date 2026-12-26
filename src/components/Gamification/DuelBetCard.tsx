@@ -1,3 +1,4 @@
+import PasseiCoin from "@/components/Gamification/PasseiCoin";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -82,17 +83,17 @@ export default function DuelBetCard({
     if (!state.my_side) return null;
     const who = nameFor(state.my_side);
     if (state.my_status === "open") {
-      return `🎯 Palpite grátis registrado em ${who}. Se acertar, você ganha ${state.guess_reward_coins} moedas grátis.`;
+      return `🎯 Palpite em ${who}. Acertou, ganhou ${state.guess_reward_coins} moedas.`;
     }
     if (state.my_status === "won") {
       return state.my_payout && state.my_payout > 0
-        ? `🎉 Você acertou o palpite e ganhou ${state.my_payout} moedas grátis!`
-        : "🎉 Você acertou o palpite! Hoje o teto de moedas grátis já foi batido, então não entrou moeda nova.";
+        ? `🎉 Acertou! Ganhou ${state.my_payout} moedas.`
+        : "🎉 Acertou! Teto de moedas de hoje já batido.";
     }
     if (state.my_status === "lost") {
-      return `🩹 Você palpitou em ${who} e não foi dessa vez. Não perdeu moeda nenhuma, palpite é grátis.`;
+      return `🩹 Não foi dessa vez. Não perdeu nada.`;
     }
-    return "↩️ Palpite cancelado sem prêmio. Você não perdeu moeda nenhuma.";
+    return "↩️ Palpite cancelado. Não perdeu nada.";
   })();
 
   const sideButton = (s: DuelBetSide) => (
@@ -121,46 +122,42 @@ export default function DuelBetCard({
         {s === "creator" ? "🟢" : "🟠"} {nameFor(s)}
       </span>
       <span className="mt-0.5 block text-xs font-semibold text-slate-500">
-        {guessesFor(s)} palpite{guessesFor(s) === 1 ? "" : "s"} da torcida
+        {guessesFor(s)} palpite{guessesFor(s) === 1 ? "" : "s"}
       </span>
-      {state.guessing_open && !state.my_side ? (
-        <span className="mt-0.5 block text-xs font-bold text-slate-600">
-          Acertou, ganhou {state.guess_reward_coins} moedas grátis
-        </span>
-      ) : (
+      {!state.guessing_open || state.my_side ? (
         <span className="mt-0.5 block text-xs font-bold text-slate-400">
           {state.my_side === s ? "🎯 seu palpite" : "🔒 palpite fechado"}
         </span>
-      )}
+      ) : null}
     </button>
   );
 
-  return (
-    <div className="rounded-2xl border border-amber-200 bg-gradient-to-b from-amber-50 to-white p-5 shadow-sm">
-      <p className="text-center font-extrabold text-[#0B1F3A]">
-        🎯 Palpite grátis da arquibancada
-      </p>
-      <p className="mt-1 text-center text-xs font-semibold text-slate-600">
-        Você não aposta moeda nenhuma. Só escolhe quem ganha nos
-        primeiros {state.guess_window_seconds} segundos. Acertou,
-        ganhou {state.guess_reward_coins} moedas grátis.
-      </p>
-      <p className="mt-2 text-center text-sm font-bold text-slate-700">
-        Seu saldo: {state.balance} 🪙
-        {state.held_coins > 0 && ` · ${state.held_coins} travadas em duelos`}
-        {` · Palpites hoje: ${state.daily_guesses}/${state.guess_daily_limit}`}
-        {` · Ganhou hoje: ${state.daily_guess_reward}/${state.guess_daily_reward_cap} 🪙`}
-      </p>
+  const potCoins = state.entry_coins > 0 ? state.entry_coins * 2 : state.pot_coins;
 
-      {state.entry_coins > 0 && (
-        <p className="mt-1 text-center text-xs font-extrabold text-amber-700">
-          🥊 Pote dos jogadores: {state.pot_coins} moedas
-          ({state.entry_coins} de entrada de cada um, vencedor leva tudo)
-        </p>
-      )}
+  return (
+    <div className="rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-4 shadow-sm sm:p-5">
+      <p className="text-center text-xl font-black lowercase text-[#58CC02]">
+        palpite grátis
+      </p>
+      <p className="mt-1 text-center text-sm font-semibold text-slate-600">
+        Escolha quem ganha nos primeiros {state.guess_window_seconds}s. Acertou, ganhou {state.guess_reward_coins} moedas.
+      </p>
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-extrabold text-slate-500">
+        <span className="inline-flex items-center gap-1 rounded-full bg-slate-50 px-2.5 py-1">
+          Saldo {state.balance} <PasseiCoin className="h-[1.15em] w-[1.15em]" />
+        </span>
+        <span className="rounded-full bg-slate-50 px-2.5 py-1">
+          Palpites hoje {state.daily_guesses}/{state.guess_daily_limit}
+        </span>
+        {potCoins > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-amber-700">
+            Pote {potCoins} <PasseiCoin className="h-[1.15em] w-[1.15em]" />
+          </span>
+        )}
+      </div>
       {state.guessing_open && !state.my_side && closesIn !== null && closesIn > 0 && (
-        <p className="mx-auto mt-2 w-fit animate-pulse rounded-full bg-amber-400 px-3 py-1 text-xs font-black text-amber-950 shadow">
-          🎯 Palpite grátis aberto · fecha em {closesIn}s
+        <p className="mx-auto mt-3 w-fit animate-pulse rounded-full bg-[#58CC02] px-3 py-1 text-xs font-black text-white shadow">
+          Fecha em {closesIn}s
         </p>
       )}
       <div
@@ -168,18 +165,13 @@ export default function DuelBetCard({
         aria-label={`Palpites: ${creatorName} ${state.creator_guesses}, ${opponentName} ${state.opponent_guesses}`}
       >
         <div className={`flex h-3 overflow-hidden rounded-full bg-slate-200 ${guessDisabled ? "opacity-60" : ""}`}>
-          <div className="h-full bg-green-500 transition-all duration-500" style={{ width: `${creatorPct}%` }} />
+          <div className="h-full bg-[#58CC02] transition-all duration-500" style={{ width: `${creatorPct}%` }} />
           <div className="h-full bg-orange-400 transition-all duration-500" style={{ width: `${100 - creatorPct}%` }} />
         </div>
-        <div className="mt-1 flex justify-between text-[11px] font-extrabold text-slate-500">
-          <span>🟢 {creatorName} · {totalGuesses > 0 ? `${creatorPct}%` : "0 palpites"}</span>
-          <span>{totalGuesses > 0 ? `${100 - creatorPct}%` : "0 palpites"} · {opponentName} 🟠</span>
+        <div className="mt-1 flex justify-between gap-2 text-[11px] font-extrabold text-slate-500">
+          <span className="min-w-0 truncate">🟢 {creatorName} · {totalGuesses > 0 ? `${creatorPct}%` : "0"}</span>
+          <span className="min-w-0 truncate text-right">{totalGuesses > 0 ? `${100 - creatorPct}%` : "0"} · {opponentName} 🟠</span>
         </div>
-        {totalGuesses === 0 && (
-          <p className="mt-0.5 text-center text-[11px] font-semibold text-slate-400">
-            Ninguém palpitou ainda. Seja o primeiro da torcida!
-          </p>
-        )}
       </div>
 
       <div className="mt-3 flex gap-3">
@@ -188,7 +180,7 @@ export default function DuelBetCard({
       </div>
 
       {myResult && (
-        <p className="mt-4 rounded-xl bg-white px-4 py-3 text-center text-sm font-bold text-slate-700 shadow-sm">
+        <p className="mt-3 rounded-2xl bg-[#D7FFB8]/60 px-4 py-2.5 text-center text-sm font-extrabold text-slate-700">
           {myResult}
         </p>
       )}
@@ -201,16 +193,14 @@ export default function DuelBetCard({
               setError(null);
               setConfirming(true);
             }}
-            className="mt-4 w-full bg-amber-500 font-black text-white hover:bg-amber-400"
+            className="mt-3 w-full bg-[#58CC02] font-black uppercase text-white shadow-[0_4px_0_#46A302] hover:bg-[#61E002]"
           >
-            🎯 Palpitar grátis{side ? ` em ${nameFor(side)}` : ""}
+            Palpitar{side ? ` em ${nameFor(side)}` : ""}
           </Button>
         ) : (
-          <div className="mt-4 rounded-xl border border-amber-300 bg-white p-4 text-center shadow-sm">
+          <div className="mt-3 rounded-2xl border-2 border-[#E5E5E5] bg-white p-3 text-center">
             <p className="text-sm font-bold text-slate-700">
-              Confirmar palpite grátis em {side ? nameFor(side) : ""}?
-              Não sai moeda do seu saldo. Se acertar, entram{" "}
-              {state.guess_reward_coins} moedas grátis.
+              Confirmar palpite em {side ? nameFor(side) : ""}?
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <Button
@@ -224,9 +214,9 @@ export default function DuelBetCard({
               <Button
                 onClick={submit}
                 disabled={sending}
-                className="bg-green-600 font-black hover:bg-green-500"
+                className="bg-[#58CC02] font-black uppercase text-white shadow-[0_4px_0_#46A302] hover:bg-[#61E002]"
               >
-                {sending ? "Registrando..." : "Confirmar palpite"}
+                {sending ? "Registrando..." : "Confirmar"}
               </Button>
             </div>
           </div>
@@ -234,24 +224,31 @@ export default function DuelBetCard({
       )}
 
       {!state.guessing_open && !state.my_side && state.reason && (
-        <p className="mt-4 text-center text-sm font-semibold text-slate-500">
+        <p className="mt-3 text-center text-sm font-semibold text-slate-500">
           {state.reason}
         </p>
       )}
 
       {error && (
-        <p className="mt-3 rounded-xl bg-red-50 px-4 py-2 text-center text-sm font-bold text-red-700">
+        <p className="mt-3 rounded-2xl bg-red-50 px-4 py-2 text-center text-sm font-bold text-red-700">
           {error}
         </p>
       )}
 
-      <p className="mt-4 text-center text-[11px] font-semibold leading-relaxed text-slate-400">
-        Só espectador, só nos primeiros {state.guess_window_seconds}{" "}
-        segundos. Jogador não palpita no próprio duelo. Máx.{" "}
-        {state.guess_daily_limit} palpites e {state.guess_daily_reward_cap}{" "}
-        moedas grátis ganhas por dia. Errou, não perde nada. Moeda não
-        vira dinheiro nem ponto de acesso.
-      </p>
+      <details className="mt-3 text-center">
+        <summary className="cursor-pointer text-xs font-extrabold text-slate-400">
+          Como funciona
+        </summary>
+        <p className="mt-2 text-[11px] font-semibold leading-relaxed text-slate-400">
+          Palpite grátis, sem apostar moeda. Só espectador, nos primeiros{" "}
+          {state.guess_window_seconds} segundos. Jogador não palpita no
+          próprio duelo. Máx. {state.guess_daily_limit} palpites e{" "}
+          {state.guess_daily_reward_cap} moedas grátis por dia. Errou, não
+          perde nada. Moeda não vira dinheiro nem ponto de acesso.
+          {state.entry_coins > 0 &&
+            ` Pote: ${state.entry_coins} moedas de entrada de cada jogador, vencedor leva ${potCoins}.`}
+        </p>
+      </details>
     </div>
   );
 }

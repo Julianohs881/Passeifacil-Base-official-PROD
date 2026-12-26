@@ -8,18 +8,18 @@ interface ChoosePaymentModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   userEmail: string;
+  plan?: 'monthly' | 'annual';
 }
 
-const ChoosePaymentModal: React.FC<ChoosePaymentModalProps> = ({ open, onOpenChange, userEmail }) => {
+const ChoosePaymentModal: React.FC<ChoosePaymentModalProps> = ({ open, onOpenChange, userEmail, plan = 'monthly' }) => {
   const { createCheckoutSession, isLoading } = useStripeSubscription();
   const [isPixModalOpen, setIsPixModalOpen] = useState(false);
 
   const handleCard = async () => {
-    await createCheckoutSession();
+    await createCheckoutSession(plan);
   };
 
   const handlePix = () => {
-    // Fecha o modal de escolha e abre o modal de Pix
     onOpenChange(false);
     setIsPixModalOpen(true);
   };
@@ -29,7 +29,6 @@ const ChoosePaymentModal: React.FC<ChoosePaymentModalProps> = ({ open, onOpenCha
   };
 
   const handlePixSuccess = () => {
-    // Quando o pagamento Pix for aprovado, fecha o modal
     setIsPixModalOpen(false);
     onOpenChange(false);
   };
@@ -37,27 +36,40 @@ const ChoosePaymentModal: React.FC<ChoosePaymentModalProps> = ({ open, onOpenCha
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent>
-          <DialogTitle>Escolha a forma de pagamento</DialogTitle>
+        <DialogContent className="max-w-[calc(100vw-2rem)] min-w-0 overflow-x-hidden">
+          <DialogTitle className="pr-8 leading-snug">Escolha a forma de pagamento</DialogTitle>
           <DialogDescription>
-            Selecione como deseja pagar sua assinatura Premium:
+            {plan === 'annual' ? 'Premium anual no cartão: cobrança de R$ 118,80 hoje, equivalente a R$ 9,90/mês. Renova uma vez por ano. Cancele quando quiser.' : 'Premium mensal: R$ 19,90/mês.'}
           </DialogDescription>
-          <div className="flex flex-col gap-4 mt-4">
-            <Button 
-              onClick={handlePix} 
-              variant="outline" 
-              className="w-full"
-              disabled={isLoading}
-            >
-              Pagar com Pix
-            </Button>
-            <Button 
-              onClick={handleCard} 
-              className="h-12 w-full rounded-full bg-green-600 font-bold text-white hover:bg-green-700" 
-              disabled={isLoading}
-            >
-              {isLoading ? 'Processando...' : 'Pagar com Cartão de Crédito'}
-            </Button>
+          <div className="mt-4 flex min-w-0 flex-col gap-3">
+            <div className="relative min-w-0">
+              {plan === 'monthly' && (
+                <span className="absolute -top-2.5 right-4 z-10 rounded-full bg-[#FFC800] px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wide text-[#4B4B4B]">
+                  Recomendado
+                </span>
+              )}
+              <Button
+                onClick={handleCard}
+                className="h-auto w-full min-w-0 flex-col gap-0.5 whitespace-normal break-words rounded-2xl border-b-4 border-[#46A302] bg-[#58CC02] px-3 py-3.5 text-center font-black uppercase leading-snug text-white hover:bg-[#61E002] active:translate-y-0.5 active:border-b-2"
+                disabled={isLoading}
+              >
+                <span className="max-w-full">{isLoading ? 'Processando...' : plan === 'annual' ? 'Assinar anual no cartão' : 'Pagar com cartão de crédito'}</span>
+                {plan === 'monthly' && !isLoading && (
+                  <span className="max-w-full text-xs font-bold normal-case text-white/90">Renova sozinho todo mês. Cancele quando quiser.</span>
+                )}
+              </Button>
+            </div>
+            {plan === 'monthly' && (
+              <Button
+                onClick={handlePix}
+                variant="outline"
+                className="h-auto w-full min-w-0 flex-col gap-0.5 whitespace-normal break-words rounded-2xl border-2 border-[#E5E5E5] bg-white px-3 py-2.5 text-center font-extrabold uppercase leading-snug text-[#4B4B4B] hover:bg-[#F7F7F7]"
+                disabled={isLoading}
+              >
+                <span className="max-w-full">Pagar com Pix</span>
+                <span className="max-w-full text-xs font-semibold normal-case text-[#AFAFAF]">Você paga de novo a cada 30 dias.</span>
+              </Button>
+            )}
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>
@@ -65,8 +77,8 @@ const ChoosePaymentModal: React.FC<ChoosePaymentModalProps> = ({ open, onOpenCha
         </DialogContent>
       </Dialog>
 
-      <PixPaymentModal 
-        isOpen={isPixModalOpen} 
+      <PixPaymentModal
+        isOpen={isPixModalOpen}
         onClose={handlePixModalClose}
         onSuccess={handlePixSuccess}
       />
@@ -74,4 +86,4 @@ const ChoosePaymentModal: React.FC<ChoosePaymentModalProps> = ({ open, onOpenCha
   );
 };
 
-export default ChoosePaymentModal; 
+export default ChoosePaymentModal;

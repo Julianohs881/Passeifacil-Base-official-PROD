@@ -9,10 +9,35 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+
+// Nunca logar segredo, Price ID, token, assinatura, e-mail ou URL de sessao.
+// Mensagens de erro da Stripe podem embutir a chave (ex.: "Invalid API Key
+// provided: sk_..."), entao todo log passa por esta sanitizacao.
+const SENSITIVE_KEY = /(secret|api_?key|token|password|authorization|signature|price|email|url)/i;
+const redactString = (value: string): string => value
+  .replace(/\b(sk|rk|pk)_(test|live)_[A-Za-z0-9_-]+/g, "$1_$2_[redigido]")
+  .replace(/\bwhsec_[A-Za-z0-9_-]+/g, "whsec_[redigido]")
+  .replace(/\bprice_[A-Za-z0-9_-]+/g, "price_[redigido]")
+  .replace(/\bBearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redigido]")
+  .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[jwt redigido]")
+  .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email redigido]")
+  .replace(/https:\/\/checkout\.stripe\.com\/[^\s"']+/g, "[url checkout redigida]");
+const sanitizeForLog = (value: any): any => {
+  if (typeof value === "string") return redactString(value);
+  if (Array.isArray(value)) return value.map(sanitizeForLog);
+  if (value && typeof value === "object") {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = SENSITIVE_KEY.test(k) ? "[redigido]" : sanitizeForLog(v);
+    }
+    return out;
+  }
+  return value;
+};
 // Função para log de etapas (útil para depuração)
 const logStep = (step: string, details?: any) => {
-  const detailsStr = details ? ` - ${JSON.stringify(details)}` : '';
-  console.log(`[CUSTOMER-PORTAL] ${step}${detailsStr}`);
+  const detailsStr = details ? ` - ${JSON.stringify(sanitizeForLog(details))}` : '';
+  console.log(`[CUSTOMER-PORTAL] ${redactString(step)}${detailsStr}`);
 };
 
 serve(async (req) => {
@@ -49,7 +74,7 @@ serve(async (req) => {
     } catch (configError: any) {
       logStep("ERRO: Falha ao verificar portal do cliente", { message: configError.message });
       return new Response(JSON.stringify({ 
-        error: `Erro ao verificar configuração do portal do cliente: ${configError.message}. Configure-o em https://dashboard.stripe.com/settings/billing/portal`
+        error: `Erro ao verificar configuração do portal do cliente: ${redactString(configError.message)}. Configure-o em https://dashboard.stripe.com/settings/billing/portal`
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 400,
@@ -81,57 +106,55 @@ serve(async (req) => {
     // Verificar se o cliente já existe no Stripe
     const customers = await stripe.customers.list({ email: user.email, limit: 1 });
     
-    // Se não existe cliente no Stripe, criar um novo
     let customerId;
     if (customers.data.length === 0) {
-      logStep("Cliente não encontrado no Stripe, criando novo cliente");
-      const customer = await stripe.customers.create({
-        email: user.email,
-        metadata: {
-          supabase_uid: user.id
-        }
+      return new Response(JSON.stringify({ error: "no_stripe_customer" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 404,
       });
-      customerId = customer.id;
-      logStep("Novo cliente criado no Stripe", { customerId });
     } else {
       customerId = customers.data[0].id;
       logStep("Cliente existente encontrado no Stripe", { customerId });
     }
     
     // Criar a sessão do portal do cliente
-    const origin = req.headers.get("origin") || "https://hrpchhrykumcdeolvtfs.supabase.co";
-    logStep("Criando sessão de portal para cliente", { customerId, returnUrl: origin });
+    const origin = req.headers.get("origin") || "";
+    let returnUrl = origin ? `${origin}/subscription` : "https://passei-facil-homologacao-juliano.vercel.app/subscription";
+    try {
+      const body = await req.clone().json().catch(() => ({}));
+      const requested = new URL(body?.returnUrl || "");
+      if (origin && requested.origin === origin) returnUrl = requested.toString();
+    } catch {}
+    const originForLog = returnUrl;
+    logStep("Criando sessão de portal para cliente", { customerId, returnUrl: originForLog });
     
     try {
       const session = await stripe.billingPortal.sessions.create({
         customer: customerId,
-        return_url: origin,
+        return_url: returnUrl,
       });
       
       if (!session.url) {
         throw new Error("Falha ao criar URL da sessão do portal");
       }
       
-      logStep("Sessão do portal criada com sucesso", { 
-        sessionId: session.id,
-        url: session.url
-      });
+      logStep("Sessão do portal criada com sucesso", { sessionId: session.id });
       
       return new Response(JSON.stringify({ url: session.url }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 200,
       });
     } catch (portalError: any) {
-      logStep("ERRO ao criar sessão do portal", { error: portalError });
+      logStep("ERRO ao criar sessão do portal", { message: portalError.message, type: portalError.type, code: portalError.code });
       return new Response(JSON.stringify({ 
-        error: `Erro ao criar sessão do portal: ${portalError.message}. Verifique se o portal está configurado corretamente no Stripe.`
+        error: `Erro ao criar sessão do portal: ${redactString(portalError.message)}. Verifique se o portal está configurado corretamente no Stripe.`
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 400,
       });
     }
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorMessage = redactString(error instanceof Error ? error.message : String(error));
     logStep("ERRO em customer-portal", { message: errorMessage });
     
     return new Response(JSON.stringify({ error: errorMessage }), {

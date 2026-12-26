@@ -35,7 +35,7 @@ const PremiumFeatureGate: React.FC<PremiumFeatureGateProps> = ({
   }
   
   // Calculate AI usage metrics for Pro users
-  const aiUsage = getMonthlyAIUsage(userProfile);
+  const aiUsage = getMonthlyAIUsage(userProfile, new Date(), isPro());
   const aiQuestionsCreated = aiUsage.used;
   const aiQuestionsLimit = aiUsage.limit;
   
@@ -51,7 +51,9 @@ const PremiumFeatureGate: React.FC<PremiumFeatureGateProps> = ({
   });
   
   // Check if user is PRO and if it's the AI feature, check if they've reached the limit
-  const hasAccess = isPro() && (feature !== 'ai' || !hasReachedAILimit());
+  // Criar com IA é grátis para aluno logado (teto mensal no servidor,
+  // sem anunciar quantidade). Premium libera mais IA.
+  const hasAccess = feature === 'ai' ? !hasReachedAILimit() : isPro();
   
   // If user has access, show the feature
   if (hasAccess) {
@@ -64,7 +66,7 @@ const PremiumFeatureGate: React.FC<PremiumFeatureGateProps> = ({
   }
 
   // Otherwise, show the disabled version with upgrade message (for cases where we explicitly want to show it)
-  const message = feature === 'ai' && isPro()
+  const message = feature === 'ai'
     ? `Você atingiu o limite de ${aiQuestionsLimit} questões com IA neste mês. Renova em ${aiUsage.renewsAtLabel}.`
     : `Recurso exclusivo para assinantes.`;
 

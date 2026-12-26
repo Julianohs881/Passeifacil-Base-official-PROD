@@ -1,17 +1,16 @@
-
 import React from "react";
-import { Button } from "@/components/ui/button";
 import CreateWithAIButton from "@/components/CreateWithAI/CreateWithAIButton";
 
 interface QuizEmptyStateProps {
   quizId: string;
-  onAddQuestion: () => void;
+  // Mantido por compatibilidade com quem chama; a entrada manual
+  // visível foi removida, só aparece Criar com IA.
+  onAddQuestion?: () => void;
   onQuestionCreated: () => void;
 }
 
 const QuizEmptyState: React.FC<QuizEmptyStateProps> = ({
   quizId,
-  onAddQuestion,
   onQuestionCreated,
 }) => {
   return (
@@ -20,16 +19,10 @@ const QuizEmptyState: React.FC<QuizEmptyStateProps> = ({
         Este quiz ainda não tem questões
       </h3>
       <p className="text-gray-500 mb-6">
-        Adicione questões para começar.
+        Crie questões com IA para começar.
       </p>
-      <div className="flex justify-center gap-3">
-        <Button 
-          onClick={onAddQuestion}
-          className="bg-green-500 hover:bg-green-600 text-white font-medium py-2 px-4 rounded-md"
-        >
-          Adicionar Questão
-        </Button>
-        <CreateWithAIButton 
+      <div className="flex justify-center">
+        <CreateWithAIButton
           quizId={quizId}
           onSuccess={onQuestionCreated}
         />

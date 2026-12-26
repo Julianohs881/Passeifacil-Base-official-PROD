@@ -100,8 +100,56 @@ const db = supabase as unknown as {
 };
 
 function clean(value?: string | null): string | null {
-  const text = (value || "").trim();
+  const text = (value || "").replace(/\s+/g, " ").trim();
   return text ? text : null;
+}
+
+/** Chave de dedup: sem acento/caixa/pontuação/espaço sobrando.
+ *  "UNICESUMAR", " Unicesumar " e "Unicesumar." são a mesma instituição. */
+export function normalizeFacetKey(value: string): string {
+  return (value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function facetDisplayScore(value: string): number {
+  // Prefere a grafia legível: caixa mista ganha de TUDO MAIÚSCULO/minúsculo.
+  const letters = value.replace(/[^A-Za-zÀ-ÿ]/g, "");
+  if (!letters) return 0;
+  const mixed = letters !== letters.toUpperCase() && letters !== letters.toLowerCase();
+  return mixed ? 2 : 1;
+}
+
+/** Junta facets repetidas pela chave normalizada, somando os totais
+ *  e mantendo a grafia mais frequente/legível como rótulo. */
+export function dedupeFacets(facets: BankFacet[]): BankFacet[] {
+  const byKey = new Map<string, BankFacet & { bestTotal: number }>();
+  for (const facet of facets) {
+    const value = (facet.value || "").replace(/\s+/g, " ").trim();
+    if (!value) continue;
+    const key = `${facet.kind}:${normalizeFacetKey(value)}`;
+    const current = byKey.get(key);
+    if (!current) {
+      byKey.set(key, { kind: facet.kind, value, total: facet.total, bestTotal: facet.total });
+      continue;
+    }
+    current.total += facet.total;
+    const better =
+      facet.total > current.bestTotal ||
+      (facet.total === current.bestTotal &&
+        facetDisplayScore(value) > facetDisplayScore(current.value));
+    if (better) {
+      current.value = value;
+      current.bestTotal = facet.total;
+    }
+  }
+  return [...byKey.values()]
+    .map(({ kind, value, total }) => ({ kind, value, total }))
+    .sort((a, b) => a.kind.localeCompare(b.kind) || b.total - a.total || a.value.localeCompare(b.value));
 }
 
 export async function searchQuestionBank(filters: {
@@ -139,7 +187,7 @@ export async function fetchQuestionBankFacets(
     p_product: product,
   });
   if (error) return [];
-  return (data as BankFacet[]) || [];
+  return dedupeFacets((data as BankFacet[]) || []);
 }
 
 export async function checkQuestionBankAnswer(

@@ -75,11 +75,11 @@ export async function startSubjectTraining(
       sessionId: row.session_id,
       subject: row.subject,
       requestedCount: Number(row.requested_count || count),
-      total: Number(row.total || 0),
+      total: Math.min(Number(row.total || 0), 25),
       newCount: Number(row.new_count || 0),
       repeatedCount: Number(row.repeated_count || 0),
       remainingNew: Number(row.remaining_new || 0),
-      questions: (row.questions as TrainingQuestion[]) || [],
+      questions: ((row.questions as TrainingQuestion[]) || []).slice(0, 25),
     },
     error: null,
   };
@@ -110,7 +110,7 @@ export async function answerSubjectTraining(
     correctIndex: Number(row.correct_index),
     explanation: row.explanation || "",
     answered: Number(row.answered || 0),
-    total: Number(row.total || 0),
+    total: Math.min(Number(row.total || 0), 25),
     correctSoFar: Number(row.correct_so_far || 0),
     finished: Boolean(row.finished),
   };
@@ -149,7 +149,7 @@ export async function startQuizBankQuestions(
       sessionId: row.session_id || null,
       subject: row.subject || null,
       totalPool: Number(row.total_pool || 0),
-      questionIds: (row.question_ids as string[]) || [],
+      questionIds: ((row.question_ids as string[]) || []).slice(0, 25),
     },
     error: null,
   };
@@ -175,11 +175,11 @@ export async function startQuizMoreQuestions(
       sessionId: row.session_id,
       subject: row.subject,
       requestedCount: Number(row.requested_count || 25),
-      total: Number(row.total || 0),
+      total: Math.min(Number(row.total || 0), 25),
       newCount: Number(row.new_count || 0),
       repeatedCount: Number(row.repeated_count || 0),
       remainingNew: Number(row.remaining_new || 0),
-      questions: (row.questions as TrainingQuestion[]) || [],
+      questions: ((row.questions as TrainingQuestion[]) || []).slice(0, 25),
     },
     error: null,
   };
@@ -215,10 +215,10 @@ export async function fetchQuizMoreSession(
         sessionId: row.session_id,
         sourceQuizId: row.source_quiz_id || null,
         subject: row.subject || "",
-        total: Number(row.total || 0),
+        total: Math.min(Number(row.total || 0), 25),
         newCount: Number(row.new_count || 0),
         repeatedCount: Number(row.repeated_count || 0),
-        questionIds: (row.question_ids as string[]) || [],
+        questionIds: ((row.question_ids as string[]) || []).slice(0, 25),
       },
       error: null,
     };
@@ -236,7 +236,7 @@ export async function fetchQuizMoreSession(
     };
   }
   const row = direct.data;
-  const questionIds = (row.question_ids as string[]) || [];
+  const questionIds = ((row.question_ids as string[]) || []).slice(0, 25);
   return {
     session: {
       sessionId: row.id,

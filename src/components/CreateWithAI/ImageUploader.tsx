@@ -1,4 +1,3 @@
-
 import React from "react";
 import { Upload, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -57,7 +56,7 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({
   };
 
   return imagePreview ? (
-    <div className="mt-4 border rounded-md p-3 relative">
+    <div className="relative rounded-2xl border-2 border-[#E5E5E5] p-2">
       <button 
         onClick={clearImage}
         className="absolute top-2 right-2 bg-white rounded-full p-1 shadow-sm hover:bg-gray-100"
@@ -68,20 +67,15 @@ const ImageUploader: React.FC<ImageUploaderProps> = ({
       <img 
         src={imagePreview} 
         alt="Preview" 
-        className="max-h-64 mx-auto object-contain rounded" 
+        className="mx-auto max-h-40 rounded-xl object-contain" 
       />
     </div>
   ) : (
-    <div className="border-t pt-3">
-      <p className="text-sm text-gray-500 mb-2">Ou envie uma imagem da questão:</p>
-      <label className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-gray-300 rounded-2xl cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors">
-        <div className="flex flex-col items-center justify-center pt-3 pb-4">
-          <Upload className="w-8 h-8 mb-2 text-gray-400" />
-          <p className="text-sm text-gray-500">
-            <span className="font-medium text-green-700">Clique para enviar</span> ou arraste uma imagem
-          </p>
-          <p className="text-xs text-gray-400 mt-1">PNG, JPG (Máx. 5MB)</p>
-        </div>
+    <div>
+      <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#E5E5E5] bg-white px-4 py-2.5 transition-colors hover:bg-gray-50">
+          <Upload className="h-4 w-4 text-[#46A302]" />
+          <span className="text-sm font-extrabold text-[#46A302]">Enviar print ou imagem</span>
+          <span className="text-xs font-semibold text-gray-400">máx. 5MB</span>
         <input 
           type="file" 
           accept="image/*"

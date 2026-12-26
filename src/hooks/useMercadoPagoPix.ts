@@ -52,7 +52,19 @@ export const useMercadoPagoPix = (): UseMercadoPagoPixReturn => {
       });
 
       if (functionError) {
-        throw new Error(functionError.message);
+        // A função devolve o erro do Mercado Pago no corpo (message +
+        // cause). Sem ler o corpo, a tela só via o erro genérico do
+        // supabase-js ("Edge Function returned a non-2xx status code").
+        let detail = "";
+        try {
+          const body = await (functionError as any).context?.clone?.().json();
+          if (body?.error) {
+            detail = body.details ? `${body.error} (${body.details})` : body.error;
+          }
+        } catch {
+          // corpo não-JSON: mantém a mensagem original abaixo
+        }
+        throw new Error(detail || functionError.message);
       }
 
       if (!data) {
@@ -60,7 +72,11 @@ export const useMercadoPagoPix = (): UseMercadoPagoPixReturn => {
       }
 
       if (data.error) {
-        throw new Error(data.error);
+        throw new Error(data.details ? `${data.error} (${data.details})` : data.error);
+      }
+
+      if (!data.payment_id || !data.qr_code) {
+        throw new Error("O Mercado Pago não devolveu o QR Code. Gere um novo QR Code.");
       }
 
       toast({

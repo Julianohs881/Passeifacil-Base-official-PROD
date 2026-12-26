@@ -24,6 +24,9 @@ const CommentSection: React.FC<CommentSectionProps> = ({
   const [newComment, setNewComment] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [commentCount, setCommentCount] = useState<number | null>(null);
+  const isAnswered = userAnswer !== undefined;
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -39,6 +42,7 @@ const CommentSection: React.FC<CommentSectionProps> = ({
       if (error) throw error;
 
       setComments(data || []);
+      setCommentCount((data || []).length);
     } catch (error) {
       console.error("Erro ao carregar comentários:", error);
     } finally {
@@ -46,11 +50,35 @@ const CommentSection: React.FC<CommentSectionProps> = ({
     }
   };
 
+  // Comentário pode dar spoiler: só busca depois de responder
+  // e quando o aluno abrir. Trocar de questão fecha de novo.
   useEffect(() => {
-    if (isPublicQuiz) {
+    setOpen(false);
+    setComments([]);
+    setCommentCount(null);
+    setNewComment("");
+  }, [questionId]);
+
+  // Contagem leve depois de responder: mostra o número no botão
+  // recolhido, inclusive zero, sem abrir caixa nem dar spoiler.
+  useEffect(() => {
+    if (!isPublicQuiz || !isAnswered) return;
+    let alive = true;
+    supabase
+      .from("comments")
+      .select("id", { count: "exact", head: true })
+      .eq("question_id", questionId)
+      .then(({ count, error }) => {
+        if (alive && !error) setCommentCount(count ?? 0);
+      });
+    return () => { alive = false; };
+  }, [questionId, isPublicQuiz, isAnswered]);
+
+  useEffect(() => {
+    if (isPublicQuiz && isAnswered && open) {
       fetchComments();
     }
-  }, [questionId, isPublicQuiz]);
+  }, [questionId, isPublicQuiz, isAnswered, open]);
 
   // Não exibir comentários em quizzes privados
   if (!isPublicQuiz) return null;
@@ -106,12 +134,39 @@ const CommentSection: React.FC<CommentSectionProps> = ({
     }
   };
 
+  if (!isAnswered) {
+    return (
+      <div className="mt-6 border-t border-slate-200 pt-4">
+        <p className="flex items-center gap-2 text-sm font-semibold text-slate-500">
+          <MessageCircle className="h-4 w-4" />
+          Comentários liberam depois que você responder.
+        </p>
+      </div>
+    );
+  }
+
+  if (!open) {
+    return (
+      <div className="mt-6 border-t border-slate-200 pt-4">
+        <Button type="button" variant="outline" className="rounded-full font-bold" onClick={() => setOpen(true)}>
+          <MessageCircle className="mr-2 h-4 w-4" />
+          Ver comentários ({commentCount ?? "…"})
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="mt-6 border-t border-gray-200 pt-6">
-      <h3 className="flex items-center text-lg font-semibold mb-4 text-gray-800">
-        <MessageCircle className="mr-2 h-5 w-5" />
-        Comentários ({comments.length})
-      </h3>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h3 className="flex items-center text-lg font-semibold text-gray-800">
+          <MessageCircle className="mr-2 h-5 w-5" />
+          Comentários ({comments.length})
+        </h3>
+        <Button type="button" variant="ghost" size="sm" className="rounded-full font-bold" onClick={() => setOpen(false)}>
+          Fechar
+        </Button>
+      </div>
 
       {/* Formulário para novo comentário */}
       <div className="mb-6">

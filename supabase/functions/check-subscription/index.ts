@@ -9,11 +9,36 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type"
 };
 
+
+// Nunca logar segredo, Price ID, token, assinatura, e-mail ou URL de sessao.
+// Mensagens de erro da Stripe podem embutir a chave (ex.: "Invalid API Key
+// provided: sk_..."), entao todo log passa por esta sanitizacao.
+const SENSITIVE_KEY = /(secret|api_?key|token|password|authorization|signature|price|email|url)/i;
+const redactString = (value: string): string => value
+  .replace(/\b(sk|rk|pk)_(test|live)_[A-Za-z0-9_-]+/g, "$1_$2_[redigido]")
+  .replace(/\bwhsec_[A-Za-z0-9_-]+/g, "whsec_[redigido]")
+  .replace(/\bprice_[A-Za-z0-9_-]+/g, "price_[redigido]")
+  .replace(/\bBearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redigido]")
+  .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[jwt redigido]")
+  .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email redigido]")
+  .replace(/https:\/\/checkout\.stripe\.com\/[^\s"']+/g, "[url checkout redigida]");
+const sanitizeForLog = (value: any): any => {
+  if (typeof value === "string") return redactString(value);
+  if (Array.isArray(value)) return value.map(sanitizeForLog);
+  if (value && typeof value === "object") {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = SENSITIVE_KEY.test(k) ? "[redigido]" : sanitizeForLog(v);
+    }
+    return out;
+  }
+  return value;
+};
 // Function for structured logging with timestamp
 const logWithTimestamp = (category, message, details) => {
   const timestamp = new Date().toISOString();
-  const detailsStr = details ? ` - ${JSON.stringify(details)}` : '';
-  console.log(`[${timestamp}][${category}] ${message}${detailsStr}`);
+  const detailsStr = details ? ` - ${JSON.stringify(sanitizeForLog(details))}` : '';
+  console.log(`[${timestamp}][${category}] ${redactString(message)}${detailsStr}`);
 };
 
 serve(async (req) => {
@@ -93,7 +118,7 @@ serve(async (req) => {
     log("Getting current profile status in database");
     const { data: currentProfile, error: profileError } = await supabaseClient
       .from("profiles")
-      .select("id, plan, has_access, subscription_status, subscription_end_date, manual_access")
+      .select("id, plan, has_access, subscription_status, subscription_end_date, manual_access, stripe_customer_id, subscription_id")
       .eq("id", user.id)
       .single();
 
@@ -124,11 +149,11 @@ serve(async (req) => {
     });
     
     let subscriptionStatus = "inativo";
-    let subscriptionId = null;
+    let subscriptionId = currentProfile.subscription_id || null;
     let subscriptionEnd = null;
     let plan = "gratuito";
     let hasAccess = true; // SEMPRE true para todos os usuários
-    let stripeCustomerId = null;
+    let stripeCustomerId = currentProfile.stripe_customer_id || null;
     
     // PRIMEIRO: Verificar se é um usuário admin com manual_access
     if (adminEmails.includes(user.email) && currentProfile?.manual_access === true) {
@@ -190,8 +215,8 @@ serve(async (req) => {
       }
 
       // TERCEIRO: Se não encontrou assinatura no banco, verificar Stripe
-      if (plan === "gratuito") {
-        log("No active subscription in database, checking Stripe");
+      if (plan === "gratuito" || !stripeCustomerId || !subscriptionId) {
+        log("Checking Stripe (sem assinatura no banco ou IDs faltando)");
         
         try {
           // Initialize Stripe with the API key
@@ -199,16 +224,14 @@ serve(async (req) => {
           
           // Look for a customer with the user's email
           log("Searching for Stripe customer with email", { email: user.email });
-          const customers = await stripe.customers.list({ 
-            email: user.email, 
-            limit: 1 
-          });
+          const customers = stripeCustomerId
+            ? { data: [{ id: stripeCustomerId }] }
+            : await stripe.customers.list({ email: user.email, limit: 1 });
 
           // If no customer exists, user is free
           if (customers.data.length === 0) {
             log("No customer found with this email, user is free");
-            plan = "gratuito";
-            subscriptionStatus = null;
+            if (plan !== "assinante") { plan = "gratuito"; subscriptionStatus = null; }
           } else {
             // Customer exists, get their ID
             stripeCustomerId = customers.data[0].id;
@@ -223,8 +246,15 @@ serve(async (req) => {
             });
             
                         // If active subscription found, update profile with subscription details
-            if (subscriptions.data.length > 0) {
-              const subscription = subscriptions.data[0];
+            const allowedPriceIds = [
+              Deno.env.get("STRIPE_PRICE_ID"),
+              Deno.env.get("STRIPE_PRICE_ID_ANNUAL") || "price_1UquqEHkkP9uJXtOgLp8mMRO",
+            ].filter(Boolean);
+            const premiumSubscriptions = subscriptions.data.filter((s) =>
+              allowedPriceIds.includes(s.items.data[0]?.price.id)
+            );
+            if (premiumSubscriptions.length > 0) {
+              const subscription = premiumSubscriptions[0];
               subscriptionStatus = subscription.status;
               subscriptionId = subscription.id;
               subscriptionEnd = new Date(subscription.current_period_end * 1000).toISOString();       
@@ -236,6 +266,23 @@ serve(async (req) => {
                 status: subscription.status,
                 endDate: subscriptionEnd
               });
+              // Heal: fatura paga entra idempotente mesmo se webhook perdeu
+              try {
+                const invoices = await stripe.invoices.list({ subscription: subscription.id, status: "paid", limit: 1 });
+                const invoice: any = invoices.data[0];
+                if (invoice) {
+                  const paidAt = invoice.status_transitions?.paid_at || invoice.created;
+                  await supabaseClient.from("stripe_processed_invoices").upsert({
+                    invoice_id: invoice.id, user_id: user.id,
+                    amount: typeof invoice.amount_paid === "number" ? invoice.amount_paid / 100 : null,
+                    currency: invoice.currency || null,
+                    billing_reason: invoice.billing_reason || null,
+                    paid_at: paidAt ? new Date(paidAt * 1000).toISOString() : null,
+                  }, { onConflict: "invoice_id", ignoreDuplicates: true });
+                }
+              } catch (invoiceError: any) {
+                log("AVISO: fatura nao registrada no check", { error: invoiceError.message });
+              }
             } else {
               // If no active subscription, check for recent completed checkouts
               log("No active subscription found, checking recent checkouts");
@@ -267,15 +314,14 @@ serve(async (req) => {
                 });
               } else {
                 log("No active subscription or recent checkout found, user is free");
-                plan = "gratuito";
+                if (plan !== "assinante") plan = "gratuito";
               }
             }
           }
         } catch (stripeError) {
           log("ERROR: Stripe API call failed", { error: stripeError.message });
-          // Continue with free plan if Stripe fails
-          plan = "gratuito";
-          subscriptionStatus = null;
+          // Falha Stripe nao apaga Premium/IDs ja gravados
+          if (plan !== "assinante") { plan = "gratuito"; subscriptionStatus = null; }
         }
       }
     }
@@ -308,7 +354,7 @@ serve(async (req) => {
         subscription_status: subscriptionStatus,
         subscription_id: subscriptionId,
         stripe_customer_id: stripeCustomerId,
-        subscription_end_date: subscriptionEnd
+        subscription_end_date: subscriptionEnd || currentProfile.subscription_end_date || null
       })
       .eq("id", user.id);
     
@@ -335,7 +381,7 @@ serve(async (req) => {
     });
   } catch (error) {
     // Log and return any errors
-    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorMessage = redactString(error instanceof Error ? error.message : String(error));
     const errorStack = error instanceof Error ? error.stack : undefined;
     
     log("ERROR in check-subscription function", { 

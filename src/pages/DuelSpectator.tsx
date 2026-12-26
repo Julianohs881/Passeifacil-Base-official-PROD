@@ -11,6 +11,7 @@ import {
 } from "@/lib/gamification";
 import DuelArena, { type MascotMood } from "@/components/Gamification/DuelMascots";
 import DuelBetCard from "@/components/Gamification/DuelBetCard";
+import { useDuelTrial } from "@/lib/useDuelTrial";
 
 /**
  * Espectador do duelo da comunidade: só leitura. Placar parcial
@@ -26,21 +27,32 @@ interface Cheer {
 }
 
 const CHEER_EMOJIS = ["👏", "🔥", "🥊", "🎉", "💪", "⭐"];
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function DuelSpectator() {
   const { id } = useParams<{ id: string }>();
-  const { user, userProfile, isPro } = useAuth() as any;
-  const canPlayDuel = Boolean(isPro?.());
+  const { user, userProfile, isPro, isAdmin } = useAuth() as any;
+  const { trial } = useDuelTrial(user?.id, id);
+  const hasPremiumAccess = Boolean(isPro?.() || isAdmin || trial?.is_premium);
+  const canPlayDuel = Boolean(
+    hasPremiumAccess || trial?.can_play || trial?.can_play_this_duel
+  );
   const [duel, setDuel] = useState<CommunityDuel | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [cheers, setCheers] = useState<Cheer[]>([]);
-  const [watching, setWatching] = useState(1);
+  const [watching, setWatching] = useState(0);
   const channelRef = useRef<any>(null);
   const cheerKey = useRef(0);
+  const lastCheerAtRef = useRef(0);
+  const lastSentCheerAtRef = useRef(0);
 
   const myFirstName = ((userProfile?.name as string) || "Aluno").split(" ")[0];
 
   const addCheer = useCallback((emoji: string, side: Cheer["side"]) => {
+    // Só emoji da torcida e lado conhecido: nada de texto livre,
+    // emoji inventado ou lado forjado voando na arquibancada.
+    if (!CHEER_EMOJIS.includes(emoji)) return;
+    if (!["creator", "opponent", "both"].includes(side)) return;
     const base = side === "creator" ? 18 : side === "opponent" ? 72 : 45;
     const cheer: Cheer = {
       key: ++cheerKey.current,
@@ -68,44 +80,79 @@ export default function DuelSpectator() {
     return () => { cancelled = true; window.clearInterval(timer); };
   }, [id]);
 
-  // Torcida ao vivo no mesmo canal do duelo: espectador manda emoji,
-  // quem está assistindo vê voando. Jogadores ignoram o evento.
+  // Torcida ao vivo no canal privado da arquibancada: espectador
+  // manda emoji, quem assiste vê voando e o jogador só escuta.
+  // Jogador não torce neste duelo (nem para si, nem para o
+  // adversário, nem "para os dois" pelos emojis): a tela desliga,
+  // quem recebe ignora remetente jogador e a policy do servidor
+  // barra broadcast de jogador neste canal.
+  const iAmPlayer = Boolean(duel?.is_mine);
   useEffect(() => {
     if (!id || !user?.id) return;
+    let cancelled = false;
     const channel = (supabase as any).channel(`duel-live-${id}`, {
-      config: { broadcast: { self: false }, presence: { key: user.id } },
+      config: { private: true, broadcast: { self: false }, presence: { key: user.id } },
     });
     channelRef.current = channel;
     channel
       .on("broadcast", { event: "cheer" }, ({ payload }: any) => {
-        if (payload?.emoji) addCheer(payload.emoji, payload.side || "both");
+        if (!payload || !CHEER_EMOJIS.includes(payload.emoji)) return;
+        if (!["creator", "opponent", "both"].includes(payload.side)) return;
+        if (typeof payload.senderId !== "string" || !UUID_RE.test(payload.senderId)) return;
+        if (payload.senderId === user.id) return;
+        const now = Date.now();
+        if (now - lastCheerAtRef.current < 250) return;
+        lastCheerAtRef.current = now;
+        addCheer(payload.emoji, payload.side);
       })
       .on("presence", { event: "sync" }, () => {
+        // Assistindo só conta espectador: chave UUID distinta,
+        // anúncio de espectador com o mesmo id da chave e nenhum
+        // anúncio de jogador na mesma chave. Os dois jogadores
+        // anunciam player:true e ficam fora da contagem.
         const state = channel.presenceState();
-        setWatching(Math.max(1, Object.keys(state).length));
-      })
-      .subscribe(async (status: string) => {
+        const count = Object.entries(state).filter(([key, metas]: [string, any]) =>
+          UUID_RE.test(key) && Array.isArray(metas) &&
+          metas.some((m: any) => m?.spectator === true && m?.id === key) &&
+          !metas.some((m: any) => m?.player === true)).length;
+        setWatching(count);
+      });
+    const subscribe = async () => {
+      try { await (supabase as any).realtime.setAuth(); } catch { /* segue */ }
+      if (cancelled) return;
+      channel.subscribe(async (status: string) => {
         if (status === "SUBSCRIBED") {
-          await channel.track({ spectator: true, name: myFirstName });
+          await channel.track(iAmPlayer
+            ? { player: true, id: user.id }
+            : { spectator: true, id: user.id, name: myFirstName });
         }
       });
+    };
+    void subscribe();
     return () => {
+      cancelled = true;
       channelRef.current = null;
       (supabase as any).removeChannel(channel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, user?.id]);
+  }, [id, user?.id, iAmPlayer]);
 
   const sendCheer = (emoji: string, side: Cheer["side"]) => {
-    // Jogador não torce para si mesmo na própria arquibancada.
-    if (duel && ((side === "creator" && duel.is_creator) || (side === "opponent" && duel.is_opponent))) return;
+    // Jogador não torce no próprio duelo: nenhum lado e nenhum
+    // emoji (o "both" dos emojis também fica desligado).
+    if (!duel || duel.is_mine) return;
+    if (!CHEER_EMOJIS.includes(emoji)) return;
+    if (!["creator", "opponent", "both"].includes(side)) return;
+    const now = Date.now();
+    if (now - lastSentCheerAtRef.current < 400) return;
+    lastSentCheerAtRef.current = now;
     addCheer(emoji, side);
     const channel = channelRef.current;
-    if (channel) {
+    if (channel && user?.id) {
       void channel.send({
         type: "broadcast",
         event: "cheer",
-        payload: { emoji, side, name: myFirstName, at: Date.now() },
+        payload: { emoji, side, senderId: user.id, name: myFirstName, at: now },
       });
     }
   };
@@ -176,9 +223,14 @@ export default function DuelSpectator() {
   const mySide = duel.is_creator ? "creator" : duel.is_opponent ? "opponent" : null;
 
   const scoreCard = (
-    name: string, answered: number, correct: number,
+    name: string, answeredRaw: number, correctRaw: number,
     finished: boolean, duration: number | null, color: "green" | "orange"
-  ) => (
+  ) => {
+    // Placar nunca passa do total, mesmo se a RPC antiga contar
+    // resposta repetida antes da migration nova ser aplicada.
+    const answered = Math.max(0, Math.min(answeredRaw || 0, duel.total_questions));
+    const correct = Math.max(0, Math.min(correctRaw || 0, duel.total_questions));
+    return (
     <div className="min-w-0 flex-1 rounded-2xl bg-white p-4 shadow-sm">
       <p className="truncate text-center font-extrabold text-[#0B1F3A]">{name}</p>
       <p className="mt-1 text-center text-3xl font-black text-[#0B1F3A]">
@@ -196,7 +248,8 @@ export default function DuelSpectator() {
           : `respondendo · ${answered}/${duel.total_questions} respondidas`}
       </p>
     </div>
-  );
+    );
+  };
 
   return (
     <div className="relative mx-auto w-full max-w-3xl space-y-4 px-4 py-8">
@@ -235,12 +288,12 @@ export default function DuelSpectator() {
           {phaseText} · {duel.subject ? `📚 ${duel.subject}` : "📚 Duelo"} · {duel.total_questions} questões
         </p>
         <p className="text-sm font-bold text-slate-500">
-          {seriesText} · 👀 {watching} assistindo
+          {seriesText} · 👀 {Math.max(watching, duel.is_mine ? 0 : 1)} assistindo
         </p>
         {tieBreakText && (
           <p className="mt-1 text-sm font-extrabold text-slate-700">{tieBreakText}</p>
         )}
-        {duel.is_mine && canPlayDuel && duel.phase !== "finished" && (
+        {duel.is_mine && duel.phase !== "finished" && (
           <Link to={`/duelo/${duel.id}`}>
             <Button className="mt-3 bg-green-600 font-black hover:bg-green-700">
               🥊 Esse duelo é meu, entrar para jogar
@@ -263,15 +316,21 @@ export default function DuelSpectator() {
                    duel.opponent_finished, duel.opponent_duration, "orange")}
       </div>
 
-      <p className="-mt-1 text-center text-[11px] font-semibold text-slate-400">
-        Barra = acertos de {duel.total_questions} · embaixo, quantas questões cada um já respondeu.
-      </p>
 
-      {!canPlayDuel && (
-        <p className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-center text-sm font-bold text-amber-800">
-          👀 Você está assistindo liberado: torcida e palpite grátis nos primeiros 30s valem para todo aluno logado. Acertou o palpite, ganhou moeda grátis.
-          Jogar duelo é Premium 👑
-        </p>
+      {!hasPremiumAccess && (
+        <div className={`rounded-2xl border p-3 text-center text-sm font-bold ${canPlayDuel ? "border-green-200 bg-green-50 text-green-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
+          <p>
+            👀 Assistir, torcer e palpitar é grátis sempre.{" "}
+            Duelo de quiz de usuário é grátis; duelo da comunidade é Premium 👑
+          </p>
+          {!canPlayDuel && (
+            <Link to="/subscription">
+              <Button className="mt-2 bg-amber-500 font-black text-white hover:bg-amber-400">
+                Assinar Premium
+              </Button>
+            </Link>
+          )}
+        </div>
       )}
 
       <DuelBetCard
@@ -280,17 +339,18 @@ export default function DuelSpectator() {
         opponentName={duel.opponent_name}
       />
 
-      <div className="rounded-2xl border border-amber-100 bg-white p-5 shadow-sm">
-        <p className="text-center font-extrabold text-[#0B1F3A]">
-          📣 Torcida: manda um emoji voando!
+      <div className="rounded-3xl border-2 border-[#E5E5E5] border-b-4 bg-white p-4 shadow-sm">
+        <p className="text-center text-lg font-black lowercase text-[#58CC02]">
+          torcida
         </p>
         <div className="mt-3 flex flex-wrap justify-center gap-2">
           {CHEER_EMOJIS.map((emoji) => (
             <button
               key={emoji}
               type="button"
+              disabled={Boolean(duel.is_mine)}
               onClick={() => sendCheer(emoji, "both")}
-              className="rounded-full bg-amber-50 px-4 py-2 text-2xl shadow-sm transition hover:scale-110 hover:bg-amber-100 active:scale-95"
+              className="rounded-full bg-amber-50 px-4 py-2 text-2xl shadow-sm transition hover:scale-110 hover:bg-amber-100 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
               aria-label={`Torcer com ${emoji}`}
             >
               {emoji}
@@ -300,21 +360,21 @@ export default function DuelSpectator() {
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           <Button
             onClick={() => sendCheer("👏", "creator")}
-            disabled={Boolean(duel.is_creator)}
+            disabled={Boolean(duel.is_mine)}
             className="bg-green-600 font-black hover:bg-green-500 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
           >
             {duel.is_creator ? `🥊 Você é ${duel.creator_name} neste duelo` : `👏 Torcer por ${duel.creator_name}`}
           </Button>
           <Button
             onClick={() => sendCheer("👏", "opponent")}
-            disabled={Boolean(duel.is_opponent)}
+            disabled={Boolean(duel.is_mine)}
             className="bg-orange-500 font-black hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
           >
             {duel.is_opponent ? `🥊 Você é ${duel.opponent_name} neste duelo` : `👏 Torcer por ${duel.opponent_name}`}
           </Button>
         </div>
         <p className="mt-3 text-center text-xs font-semibold text-slate-500">
-          {mySide ? "Você joga este duelo: torcida para si mesmo fica desligada. " : ""}Espectador só vê o placar, sem as questões. Boa torcida! 🎉
+          {mySide ? "Você joga este duelo: a torcida fica desligada para você. " : ""}Espectador só vê o placar, sem as questões. Boa torcida! 🎉
         </p>
       </div>
     </div>

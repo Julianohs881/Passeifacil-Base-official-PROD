@@ -27,7 +27,7 @@ const Home = () => {
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [loading, setLoading] = useState(true);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
-  const { user, isPro } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
   const {
@@ -92,12 +92,9 @@ const Home = () => {
   };
 
   const handleCreateQuiz = () => {
-    if (!canCreateQuiz()) {
-      showUpgradeToast("create");
-      navigate("/subscription");
-      return;
-    }
-    navigate("/quizzes/new");
+    // Criar novo quiz é direto com IA, grátis para aluno logado.
+    // O teto mensal fica no servidor, sem anunciar quantidade.
+    navigate("/quizzes/new?mode=ai");
   };
 
   const handleDeleteQuiz = async (id: string) => {
@@ -179,34 +176,22 @@ const Home = () => {
   };
 
   return (
-    <div className="container py-8 sm:py-12">
+    <div className="pf-quiz-list-page container py-7 sm:py-10">
       <OrientationBanner />
 
-      <ProfileIncompleteAlert />
-      
-      {/* Mostrar botão de Upgrade para usuários gratuitos */}
-      {/* BOTÃO MOVIDO PARA HOMEPAGEHEADER */}
-      {/* {!isPro() && (
-        <div className="mb-6 flex justify-center">
-          <Button 
-            onClick={() => navigate("/subscription")}
-            className="bg-green-600 hover:bg-green-700 text-white"
-          >
-            Upgrade para Premium
-          </Button>
-        </div>
-      )} */}
-      
-      <HomePageHeader 
+      <HomePageHeader
         onOpenCreateQuiz={handleCreateQuiz}
         onOpenImportDialog={handleOpenImportDialog}
       />
 
+      {/* Perfil incompleto é lembrete secundário: não empurra a
+          ação principal da primeira tela. */}
+      <ProfileIncompleteAlert />
+
       {loading ? (
-        <div className="mt-6 grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label="Carregando seus quizzes">
+        <div className="mt-6 grid gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3" aria-label="Carregando seus quizzes">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="animate-pulse overflow-hidden rounded-3xl border border-slate-200/70 bg-white">
-              <div className="h-2 bg-slate-200" />
+            <div key={i} className="animate-pulse overflow-hidden rounded-[24px] border-2 border-[#e5e5e5] bg-white shadow-[0_5px_0_#e5e5e5]">
               <div className="space-y-3 p-5">
                 <div className="h-11 w-11 rounded-2xl bg-slate-200" />
                 <div className="h-5 w-4/5 rounded-full bg-slate-200" />
@@ -219,7 +204,7 @@ const Home = () => {
       ) : quizzes.length === 0 ? (
         <Card className="mt-6 rounded-[2rem] border-2 border-dashed border-green-300 bg-white shadow-none">
           <CardHeader>
-            <CardTitle className="font-display text-2xl font-extrabold text-[#0B1F3A]">
+            <CardTitle className="pf-type-card-title text-2xl text-[#3c3c3c]">
               Nenhum Quiz Criado
             </CardTitle>
             <CardDescription>
@@ -227,17 +212,17 @@ const Home = () => {
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <p className="text-gray-500">
+            <p className="pf-type-body-regular text-[#777]">
               Crie quizzes personalizados e compartilhe com seus amigos e
               alunos.
             </p>
             <Button 
               onClick={handleCreateQuiz} 
-              className="h-12 w-full rounded-full px-7 font-bold sm:w-auto"
+              className="pf-type-button h-12 w-full rounded-2xl bg-[#58cc02] px-7 text-sm text-white shadow-[0_4px_0_#46a302] hover:bg-[#61e002] active:translate-y-1 active:shadow-none sm:w-auto"
               disabled={!canCreateQuiz()}
             >
               <PlusCircle className="mr-2 h-4 w-4" />
-              Criar Primeiro Quiz
+              Criar quiz com IA
             </Button>
           </CardContent>
         </Card>

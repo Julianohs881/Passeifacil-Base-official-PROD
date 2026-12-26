@@ -1,8 +1,10 @@
+import PasseiCoin from "@/components/Gamification/PasseiCoin";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   fetchCoinStatement,
   fetchDuelCoinState,
+  fetchDuelTrialState,
   fetchMyCoins,
   type CoinStatementRow,
   type CoinWallet,
@@ -12,7 +14,8 @@ import {
 /**
  * Moedas do duelo: saldo separado dos pontos da Comunidade.
  * Ponto vale acesso; moeda é só para brincar no duelo, não vira
- * dinheiro, não compra acesso e não troca por ponto. Assinante
+ * dinheiro, não compra acesso e não troca por ponto. Duelo de
+ * quiz de usuário não cobra entrada. Assinante
  * ganha 200 moedas por período, entrada do jogador é 20 e o pote
  * de 40 vai para o vencedor. Espectador só palpita grátis nos
  * primeiros 30s e, se acertar, ganha moeda grátis com limite
@@ -25,12 +28,18 @@ export default function DuelCoinsCard() {
 
   useEffect(() => {
     let cancelled = false;
-    const load = () => {
-      fetchMyCoins().then((w) => { if (!cancelled && w) setWallet(w); });
-      fetchCoinStatement(20).then((rows) => { if (!cancelled) setStatement(rows); });
+    const load = async () => {
+      // Atualiza o estado Premium antes de ler saldo/extrato.
+      await fetchDuelTrialState();
+      const [w, rows] = await Promise.all([
+        fetchMyCoins(),
+        fetchCoinStatement(20),
+      ]);
+      if (!cancelled && w) setWallet(w);
+      if (!cancelled) setStatement(rows);
     };
     load();
-    const timer = window.setInterval(load, 15000);
+    const timer = window.setInterval(() => void load(), 15000);
     return () => { cancelled = true; window.clearInterval(timer); };
   }, []);
 
@@ -39,10 +48,10 @@ export default function DuelCoinsCard() {
 
   // Saldo compacto em 1 linha; extrato e regras só atrás de um toque.
   return (
-    <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 shadow-sm">
+    <div className="rounded-[20px] border-2 border-[#e5e5e5] bg-white px-3 py-2 shadow-[0_4px_0_#ffc800]">
       <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 truncate text-sm font-extrabold text-[#0B1F3A]">
-          🪙 {wallet.balance} moedas
+        <p className="min-w-0 pf-type-card-title truncate text-sm text-[#4b4b4b]">
+          <PasseiCoin animated className="h-7 w-7" /> {wallet.balance} moedas
           <span className="font-semibold text-slate-500">
             {" "}· entrada {wallet.entry_coins} · pote de {wallet.entry_coins * 2} por duelo
             {held > 0
@@ -50,7 +59,7 @@ export default function DuelCoinsCard() {
               : ""}
           </span>
         </p>
-        <Button size="sm" variant="outline" className="h-7 shrink-0 bg-white font-bold"
+        <Button size="sm" variant="outline" className="pf-type-button h-8 shrink-0 rounded-xl border-2 border-[#e5e5e5] bg-white px-3 text-[11px] text-[#1899d6] shadow-[0_3px_0_#e5e5e5] active:translate-y-0.5 active:shadow-none"
                 aria-expanded={showDetails}
                 onClick={() => setShowDetails((v) => !v)}>
           {showDetails ? "Fechar" : "Extrato e regras"}
@@ -61,12 +70,13 @@ export default function DuelCoinsCard() {
           Você precisa de {wallet.entry_coins} moedas para entrar num duelo.
           {wallet.is_subscriber
             ? ` Vença um pote ou acerte um palpite grátis na arquibancada (${wallet.guess_reward_coins} moedas por acerto, até ${wallet.guess_daily_reward_cap}/dia).`
-            : ` Assinando, entram ${wallet.subscription_coins} moedas na hora.`}
+            : ` Duelo de quiz de usuário não cobra entrada. Acerte um palpite grátis na arquibancada para ganhar moedas.`}
         </p>
       )}
       {showDetails && (
-        <div className="mt-3 border-t border-amber-200 pt-3">
+        <div className="mt-3 border-t-2 border-[#f0f0f0] pt-3">
           <p className="text-xs font-semibold text-slate-600">
+            Duelo de quiz de usuário não cobra entrada. Duelo da comunidade é Premium.
             Assinante ganha {wallet.subscription_coins} moedas por período. Entrada de{" "}
             {wallet.entry_coins} de cada jogador, pote de {wallet.entry_coins * 2} para o
             vencedor (empate nos acertos decide no tempo). Moeda não vira dinheiro, não
@@ -82,7 +92,7 @@ export default function DuelCoinsCard() {
             <ul className="mt-2 max-h-56 space-y-1.5 overflow-auto pr-1">
               {statement.map((row) => (
                 <li key={row.id}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-1.5 text-sm shadow-sm">
+                    className="flex items-center justify-between gap-2 rounded-xl border-2 border-[#f0f0f0] bg-white px-3 py-1.5 text-sm">
                   <span className="min-w-0">
                     <span className="block truncate font-semibold text-slate-700">
                       {row.description || row.kind}
@@ -95,7 +105,7 @@ export default function DuelCoinsCard() {
                     </span>
                   </span>
                   <span className={`shrink-0 font-black ${row.amount > 0 ? "text-green-600" : "text-red-500"}`}>
-                    {row.amount > 0 ? "+" : ""}{row.amount} 🪙
+                    {row.amount > 0 ? "+" : ""}{row.amount} <PasseiCoin className="h-[1.15em] w-[1.15em]" />
                   </span>
                 </li>
               ))}
@@ -128,21 +138,24 @@ export function DuelCoinPot({ duelId }: { duelId: string }) {
   if (!state || state.entry_coins <= 0) return null;
 
   const mine = state.my_entry_status;
+  // Depois de liquidar, pot_coins do servidor só soma held+won e
+  // cai para 20; o pote de verdade é entrada dos dois jogadores.
+  const fullPot = Math.max(state.pot_coins, state.entry_coins * 2);
   const text =
     mine === "won"
-      ? `🪙 Você levou o pote de ${state.my_entry_payout} moedas!`
+      ? `Você levou o pote de ${fullPot} moedas!`
       : mine === "lost"
-        ? `🪙 Seu amigo levou o pote de ${state.pot_coins} moedas.`
+        ? `Seu amigo levou o pote de ${fullPot} moedas.`
         : mine === "refunded"
           ? `↩️ Entrada devolvida: suas ${state.entry_coins} moedas voltaram.`
           : state.pot_coins >= state.entry_coins * 2
-            ? `🪙 Pote de ${state.pot_coins} moedas: ${state.entry_coins} de cada jogador. Vencedor leva tudo, empate nos acertos decide no tempo.`
-            : `🪙 Entrada de ${state.entry_coins} moedas por jogador · pote de ${state.entry_coins * 2} quando o amigo aceitar.`;
+            ? `Pote de ${state.pot_coins} moedas: ${state.entry_coins} de cada jogador. Vencedor leva tudo, empate nos acertos decide no tempo.`
+            : `Entrada de ${state.entry_coins} moedas por jogador · pote de ${state.entry_coins * 2} quando o amigo aceitar.`;
 
   return (
-    <p className="mx-auto mt-3 w-fit max-w-full rounded-full bg-amber-100 px-4 py-1.5 text-center text-sm font-extrabold text-amber-900">
-      {text}
-      {mine === "held" && <> · seu saldo livre: {state.balance} 🪙</>}
+    <p className="mx-auto mt-3 w-fit max-w-full rounded-full border-2 border-[#ffe28a] bg-[#fff8db] px-4 py-1.5 text-center text-sm font-extrabold text-[#8a6d00] shadow-[0_3px_0_#ffe28a]">
+      <PasseiCoin animated className="mr-1.5 h-6 w-6" />{text}
+      {mine === "held" && <> · seu saldo livre: {state.balance} <PasseiCoin className="h-[1.15em] w-[1.15em]" /></>}
     </p>
   );
 }

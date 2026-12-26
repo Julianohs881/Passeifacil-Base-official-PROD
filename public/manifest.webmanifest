@@ -1,25 +1,55 @@
 {
+  "id": "/?source=pwa",
   "name": "Passei Fácil",
   "short_name": "Passei Fácil",
-  "description": "Quizzes, comunidade e duelos de 10 ou 25 questões para estudar com amigos.",
+  "description": "Quizzes, comunidade e duelos para estudar com a turma sem estudar sozinho.",
   "lang": "pt-BR",
-  "start_url": "/desafios",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#ffffff",
-  "theme_color": "#0B1F3A",
+  "theme_color": "#58cc02",
+  "categories": ["education", "productivity"],
   "icons": [
     {
-      "src": "/icon.png?v=20261224-duelo",
-      "sizes": "750x625",
-      "type": "image/png",
+      "src": "/pwa-icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/logo.png?v=20261224-duelo",
-      "sizes": "259x113",
+      "src": "/pwa-icon-maskable.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.png?v=20261225-pwa",
+      "sizes": "750x625",
       "type": "image/png",
       "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Meus quizzes",
+      "short_name": "Quizzes",
+      "url": "/quizzes?source=pwa-shortcut",
+      "icons": [{ "src": "/pwa-icon.svg", "sizes": "512x512", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Desafios",
+      "short_name": "Desafios",
+      "url": "/desafios?source=pwa-shortcut",
+      "icons": [{ "src": "/pwa-icon.svg", "sizes": "512x512", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Comunidade",
+      "short_name": "Comunidade",
+      "url": "/explore?source=pwa-shortcut",
+      "icons": [{ "src": "/pwa-icon.svg", "sizes": "512x512", "type": "image/svg+xml" }]
     }
   ]
 }

@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import PasseiAvatar from "@/components/PasseiAvatar";
 
 interface CommentItemProps {
   comment: Comment;
@@ -72,15 +73,9 @@ const CommentItem: React.FC<CommentItemProps> = ({ comment }) => {
   return (
     <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100">
       <div className="flex items-start">
-        <Avatar className="h-8 w-8 mr-3">
-          {avatarUrl ? (
-            <AvatarImage src={avatarUrl} alt={userName || "Usuário"} />
-          ) : (
-            <AvatarFallback className="bg-green-100 text-green-700">
-              <User className="h-4 w-4" />
-            </AvatarFallback>
-          )}
-        </Avatar>
+        <span className="mr-3 shrink-0">
+          <PasseiAvatar value={avatarUrl} name={userName || "Usuário"} className="h-8 w-8 text-xs" fallbackClassName="bg-green-100 text-green-700" />
+        </span>
         
         <div className="flex-1">
           <div className="flex items-center gap-1">

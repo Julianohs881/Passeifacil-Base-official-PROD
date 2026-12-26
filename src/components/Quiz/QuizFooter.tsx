@@ -1,10 +1,7 @@
-
 import React from "react";
 import { Button } from "@/components/ui/button";
-import QuizNavigationButtons from "@/components/QuizNavigationButtons";
 import { FileCode2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { useMediaQuery } from "@/hooks/use-mobile";
 
 interface QuizFooterProps {
   quizId: string;
@@ -17,47 +14,25 @@ interface QuizFooterProps {
   onImportQuestion?: () => void;
 }
 
-const QuizFooter: React.FC<QuizFooterProps> = ({
-  quizId,
-  currentQuestionIndex,
-  totalQuestions,
-  onPrevious,
-  onNext,
-  onQuestionCreated,
-  onImportQuestion,
-}) => {
+/**
+ * Rodapé sem navegação duplicada: Anterior/Próxima ficam só
+ * dentro do card da questão. Aqui só aparece importar questão
+ * para criador Premium; sem isso, nada é renderizado.
+ */
+const QuizFooter: React.FC<QuizFooterProps> = ({ onImportQuestion }) => {
   const { isPro } = useAuth();
-  const isPROUser = isPro();
-  const isMobile = useMediaQuery("(max-width: 640px)");
-
+  if (!onImportQuestion || !isPro()) return null;
   return (
-    <div className="flex flex-col sm:flex-row justify-between items-center px-4 sm:px-6 py-4 bg-white/90 backdrop-blur-md border-t border-slate-200/70 gap-4">
-      <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-center sm:justify-start">
-        {/* Import Question Button - only show for PRO users */}
-        {onImportQuestion && isPROUser && (
-          <Button
-            onClick={onImportQuestion}
-            size="sm"
-            variant="ghost"
-            className="rounded-full font-bold text-green-700 hover:bg-green-50"
-          >
-            <FileCode2 className="mr-2 h-4 w-4" />
-            Importar Questão
-          </Button>
-        )}
-      </div>
-      
-      {/* Only show navigation buttons in footer on desktop */}
-      {!isMobile && (
-        <div className="w-full sm:w-auto flex justify-center sm:justify-end mt-2 sm:mt-0">
-          <QuizNavigationButtons
-            currentIndex={currentQuestionIndex}
-            totalQuestions={totalQuestions}
-            onPrevious={onPrevious}
-            onNext={onNext}
-          />
-        </div>
-      )}
+    <div className="border-t-2 border-[#E5E5E5] bg-white px-4 py-3 font-sans sm:px-6">
+      <Button
+        onClick={onImportQuestion}
+        size="sm"
+        variant="ghost"
+        className="rounded-full border-2 border-[#E5E5E5] border-b-4 border-b-[#D9D9D9] bg-white font-extrabold text-[#777777] shadow-none hover:bg-[#F7F7F7] active:translate-y-0.5 active:border-b-2"
+      >
+        <FileCode2 className="mr-2 h-4 w-4" />
+        Importar Questão
+      </Button>
     </div>
   );
 };

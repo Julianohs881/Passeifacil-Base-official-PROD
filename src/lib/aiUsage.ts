@@ -1,7 +1,7 @@
-// Limite de IA do assinante comum: 50 questões por mês civil
-// (America/Sao_Paulo). Ao virar o mês o uso volta a zero sozinho,
-// sem tarefa agendada, e a sobra não acumula: o teto do mês
-// seguinte continua sendo 50.
+// IA para crescer: aluno logado cria quiz com IA grátis, com teto
+// mensal escondido no servidor (não anunciar quantidade nas telas
+// do grátis). Premium tem mais IA. Mês civil America/Sao_Paulo:
+// virar o mês zera sozinho e a sobra não acumula.
 //
 // O contador guardado em profiles.ai_questions_created só vale para
 // o mês registrado em profiles.ai_questions_month (formato AAAA-MM).
@@ -9,11 +9,14 @@
 // antigo, significa ciclo novo começando limpo. Administrador não
 // usa este contador: IA ilimitada.
 
-export const AI_MONTHLY_LIMIT = 50;
+export const AI_FREE_MONTHLY_LIMIT = 100;
+export const AI_PREMIUM_MONTHLY_LIMIT = 300;
+export const AI_MONTHLY_LIMIT = AI_PREMIUM_MONTHLY_LIMIT;
 
 export interface AIUsageProfile {
   ai_questions_created?: number | null;
   ai_questions_month?: string | null;
+  ai_free_trial_quizzes_used?: number | null;
   // Verdadeiro só quando a coluna do mês ainda não existe no banco
   // (código publicado antes da migration). Nesse intervalo vale o
   // contador antigo, para não liberar nem travar ninguém por engano.
@@ -54,8 +57,10 @@ export const aiRenewalLabel = (now: Date = new Date()): string => {
 
 export const getMonthlyAIUsage = (
   profile: AIUsageProfile | null | undefined,
-  now: Date = new Date()
+  now: Date = new Date(),
+  premium = true
 ): MonthlyAIUsage => {
+  const limit = premium ? AI_PREMIUM_MONTHLY_LIMIT : AI_FREE_MONTHLY_LIMIT;
   const monthKey = currentAIMonthKey(now);
   const stored = Math.max(0, Math.floor(profile?.ai_questions_created || 0));
   const used = profile?.ai_month_column_missing
@@ -63,12 +68,12 @@ export const getMonthlyAIUsage = (
     : profile?.ai_questions_month === monthKey
       ? stored
       : 0;
-  const remaining = Math.max(0, AI_MONTHLY_LIMIT - used);
+  const remaining = Math.max(0, limit - used);
   return {
     used,
-    limit: AI_MONTHLY_LIMIT,
+    limit,
     remaining,
-    percentUsed: Math.min(100, (used / AI_MONTHLY_LIMIT) * 100),
+    percentUsed: Math.min(100, (used / limit) * 100),
     monthKey,
     renewsAtLabel: aiRenewalLabel(now),
   };

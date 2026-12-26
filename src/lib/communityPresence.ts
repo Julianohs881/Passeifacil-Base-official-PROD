@@ -10,6 +10,24 @@ export interface OnlineSpecialist {
   subjects: string[];
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Anúncio saneado, ou null se forjado/malformado. No sync, o id
+ * tem que ser a própria chave de presença. */
+function sanitizeSpecialist(raw: any, expectedId?: string): OnlineSpecialist | null {
+  const id = typeof raw?.id === "string" ? raw.id : "";
+  if (!UUID_RE.test(id)) return null;
+  if (expectedId !== undefined && id !== expectedId) return null;
+  const subjects = (Array.isArray(raw?.subjects) ? raw.subjects : [])
+    .filter((s: any) => typeof s === "string" && s.trim())
+    .map((s: string) => s.trim().slice(0, 80))
+    .slice(0, 8);
+  if (subjects.length === 0) return null;
+  const name = String(raw?.name || "Aluno").replace(/[^\p{L}\p{N} ]/gu, "")
+    .trim().slice(0, 40) || "Aluno";
+  return { id, name, subjects: [...new Set(subjects)] };
+}
+
 export function useSpecialistPresence(options: {
   userId?: string | null;
   name?: string | null;
@@ -64,14 +82,11 @@ export function useSpecialistPresence(options: {
     channel
       .on("presence", { event: "sync" }, () => {
         const state = channel.presenceState();
-        const users = Object.values(state)
-          .flat()
-          .map((p: any) => ({
-            id: p.id,
-            name: p.name || "Aluno",
-            subjects: Array.isArray(p.subjects) ? p.subjects.filter(Boolean) : [],
-          }))
-          .filter((u: OnlineSpecialist) => u.id && u.subjects.length > 0);
+        const users = Object.entries(state)
+          .flatMap(([key, metas]: [string, any]) =>
+            (Array.isArray(metas) ? metas : [])
+              .map((meta: any) => sanitizeSpecialist(meta, key))
+              .filter(Boolean) as OnlineSpecialist[]);
         const byId = new Map<string, OnlineSpecialist>();
         users.forEach((u: OnlineSpecialist) => {
           const existing = byId.get(u.id);
@@ -81,13 +96,8 @@ export function useSpecialistPresence(options: {
         merge([...byId.values()]);
       })
       .on("broadcast", { event: "specialist-ping" }, ({ payload }: any) => {
-        if (payload?.id) {
-          merge([{
-            id: payload.id,
-            name: payload.name || "Aluno",
-            subjects: Array.isArray(payload.subjects) ? payload.subjects : [],
-          }]);
-        }
+        const ping = sanitizeSpecialist(payload);
+        if (ping) merge([ping]);
       })
       .subscribe((status: string) => {
         subscribed = status === "SUBSCRIBED";

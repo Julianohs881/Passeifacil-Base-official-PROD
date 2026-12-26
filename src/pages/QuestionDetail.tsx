@@ -245,6 +245,10 @@ const QuestionDetail = () => {
       setLoginInvite("reagir às respostas");
       return;
     }
+    if (answer.user_id === user.id) {
+      toast({ title: "Essa resposta é sua", description: "Você não pode reagir na própria resposta." });
+      return;
+    }
     const previous = answers;
     setAnswers((current) =>
       current.map((item) => {
@@ -704,10 +708,10 @@ const QuestionDetail = () => {
                         <button
                           key={emoji}
                           onClick={() => handleReaction(answer, emoji)}
-                          disabled={reactingId === answer.id}
+                          disabled={mine || reactingId === answer.id}
                           aria-label={`Reagir com ${emoji}${active ? " (sua reação)" : ""}`}
                           aria-pressed={active}
-                          title={active ? "Você reagiu. Toque de novo para tirar." : `Reagir com ${emoji}`}
+                          title={mine ? "Você não pode reagir na própria resposta" : active ? "Você reagiu. Toque de novo para tirar." : `Reagir com ${emoji}`}
                           className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm transition-transform hover:scale-110 ${
                             active
                               ? "bg-amber-100 ring-2 ring-amber-400"
@@ -738,7 +742,7 @@ const QuestionDetail = () => {
 
                     <button
                       onClick={() => handleVote(answer, true)}
-                      disabled={votingId === answer.id}
+                      disabled={mine || votingId === answer.id}
                       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
                         answer.myVote === true
                           ? "bg-green-600 text-white ring-2 ring-green-300"
@@ -752,7 +756,7 @@ const QuestionDetail = () => {
                     </button>
                     <button
                       onClick={() => handleVote(answer, false)}
-                      disabled={votingId === answer.id}
+                      disabled={mine || votingId === answer.id}
                       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
                         answer.myVote === false
                           ? "bg-rose-600 text-white ring-2 ring-rose-300"

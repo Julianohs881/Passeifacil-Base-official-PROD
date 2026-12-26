@@ -23,7 +23,7 @@ import {
 } from "@/lib/examSubmission";
 
 /**
- * Mandar questão: o aluno só joga as fotos/PDF e diz matéria e faculdade.
+ * Mandar prova: o aluno só joga as fotos/PDF e diz matéria e faculdade.
  * Repetida o sistema reconhece sozinho, sem gastar revisão. Questão
  * nova aprovada entra no banco e rende pontos.
  */
@@ -108,7 +108,7 @@ export default function ExamSubmissionTab({ inModal = false }: { inModal?: boole
       return;
     }
     toast({
-      title: "Questão enviada 🎉",
+      title: "Prova enviada 🎉",
       description:
         result.duplicadas > 0
           ? `${result.novas} nova(s) para revisão e ${result.duplicadas} repetida(s) que o sistema já reconheceu.`
@@ -122,92 +122,29 @@ export default function ExamSubmissionTab({ inModal = false }: { inModal?: boole
   if (!user) return null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 font-sans">
       <section
         className={
           inModal
-            ? "rounded-3xl border border-green-200 bg-gradient-to-r from-green-50 to-emerald-50 p-4 sm:p-5"
-            : "rounded-3xl border border-green-200 bg-gradient-to-r from-green-50 to-emerald-50 p-5 sm:p-6"
+            ? "rounded-3xl border-2 border-[#d7ffb8] bg-[#f7fff0] p-4 shadow-[0_4px_0_#d7ffb8] sm:p-5"
+            : "rounded-3xl border-2 border-[#d7ffb8] bg-[#f7fff0] p-5 shadow-[0_4px_0_#d7ffb8] sm:p-6"
         }
       >
         {!inModal && (
-          <h2 className="flex items-center gap-2 font-display text-xl font-extrabold text-[#0B1F3A]">
-            <FileUp className="h-6 w-6 text-green-700" /> Mandar questão
-          </h2>
+          <>
+            <h2 className="flex items-center gap-2 font-display text-2xl font-black lowercase text-[#58cc02]">
+              <FileUp className="h-6 w-6" /> mandar prova
+            </h2>
+            <p className="mt-1 text-sm font-semibold text-[#777]">
+              Foto ou PDF vira treino para a turma.
+            </p>
+          </>
         )}
-        <p className={`${inModal ? "" : "mt-2 "}max-w-2xl text-sm text-slate-600`}>
-          Joga as fotos ou o PDF da prova da sua faculdade, mesmo se a foto
-          estiver cortada ou faltando alternativa: a gente aproveita o que dá
-          para estudar. Se você mandar a mesma questão mais completa depois,
-          ela melhora a que já está no banco. Questão nova ou versão mais
-          completa aprovada rende{" "}
-          <strong className="text-green-700">
-            {EXAM_POINTS_HINT} pontos
-          </strong>{" "}
-          por questão.
+
+        <p className={`${inModal ? "" : "mt-3 "}flex items-center gap-1.5 text-xs font-bold text-[#777]`}>
+          <Star className="h-4 w-4 fill-[#ffc800] text-[#ffc800]" />
+          Questão nova aprovada rende {EXAM_POINTS_HINT} pontos.
         </p>
-
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          <label className="text-sm font-bold text-[#0B1F3A]">
-            Matéria *
-            <Input
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              placeholder="Ex.: Dietoterapia"
-              list="materias-conhecidas"
-              className="mt-1 bg-white"
-            />
-            <datalist id="materias-conhecidas">
-              {knownSubjects.map((known) => (
-                <option key={known} value={known} />
-              ))}
-            </datalist>
-            <span className="mt-1 block text-xs font-normal text-slate-500">
-              Escolhe da lista se a matéria já existe. Matéria nova pode
-              mandar também: ela só aparece para treinar depois da aprovação.
-            </span>
-          </label>
-          <label className="text-sm font-bold text-[#0B1F3A]">
-            Faculdade *
-            <Input
-              value={institution}
-              onChange={(e) => setInstitution(e.target.value)}
-              placeholder="Ex.: UniCesumar"
-              className="mt-1 bg-white"
-            />
-          </label>
-          <label className="text-sm font-bold text-[#0B1F3A]">
-            Curso
-            <Input
-              value={course}
-              onChange={(e) => setCourse(e.target.value)}
-              placeholder="Ex.: Nutrição"
-              className="mt-1 bg-white"
-            />
-          </label>
-          <label className="text-sm font-bold text-[#0B1F3A]">
-            Ano da prova
-            <Input
-              value={examYear}
-              onChange={(e) =>
-                setExamYear(e.target.value.replace(/\D/g, "").slice(0, 4))
-              }
-              placeholder="2026"
-              inputMode="numeric"
-              className="mt-1 bg-white"
-            />
-          </label>
-        </div>
-
-        <label className="mt-3 block text-sm font-bold text-[#0B1F3A]">
-          Recado para a revisão
-          <Input
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Ex.: prova do 2º bimestre, gabarito no fim"
-            className="mt-1 bg-white"
-          />
-        </label>
 
         <input
           ref={fileRef}
@@ -223,15 +160,14 @@ export default function ExamSubmissionTab({ inModal = false }: { inModal?: boole
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          className="mt-4 flex w-full flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-green-300 bg-white px-4 py-8 text-center transition hover:border-green-500"
+          className="mt-3 flex w-full flex-col items-center gap-1.5 rounded-3xl border-2 border-dashed border-[#58cc02] bg-white px-4 py-6 text-center shadow-[0_4px_0_#d7ffb8] transition hover:bg-[#f7fff0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#58cc02] focus-visible:ring-offset-2"
         >
-          <FileUp className="h-8 w-8 text-green-700" />
-          <span className="font-extrabold text-[#0B1F3A]">
-            Toque para escolher fotos ou PDF
+          <FileUp className="h-8 w-8 text-[#58cc02]" />
+          <span className="font-display text-base font-black text-[#4b4b4b]">
+            Toque para escolher foto ou PDF
           </span>
-          <span className="text-xs text-slate-500">
-            Até {MAX_EXAM_FILES} arquivos, {MAX_EXAM_FILE_MB} MB cada. Uma
-            foto por questão ajuda a aprovar mais rápido.
+          <span className="text-xs font-semibold text-[#777]">
+            Até {MAX_EXAM_FILES} arquivos · {MAX_EXAM_FILE_MB} MB cada
           </span>
         </button>
 
@@ -240,12 +176,12 @@ export default function ExamSubmissionTab({ inModal = false }: { inModal?: boole
             {files.map((file, index) => (
               <li
                 key={`${file.name}-${index}`}
-                className="flex items-center gap-2 rounded-2xl bg-white px-3 py-2 text-sm shadow-sm"
+                className="flex items-center gap-2 rounded-2xl border-2 border-[#e5e5e5] bg-white px-3 py-2 text-sm"
               >
-                <span className="min-w-0 flex-1 truncate font-semibold text-[#0B1F3A]">
+                <span className="min-w-0 flex-1 truncate font-bold text-[#4b4b4b]">
                   {file.name}
                 </span>
-                <span className="text-xs text-slate-400">
+                <span className="text-xs font-semibold text-[#999]">
                   {(file.size / 1024 / 1024).toFixed(1)} MB
                 </span>
                 <button
@@ -256,7 +192,7 @@ export default function ExamSubmissionTab({ inModal = false }: { inModal?: boole
                       current.filter((_, i) => i !== index)
                     )
                   }
-                  className="rounded-full p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                  className="rounded-full p-1 text-[#999] hover:bg-red-50 hover:text-red-600"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -265,17 +201,94 @@ export default function ExamSubmissionTab({ inModal = false }: { inModal?: boole
           </ul>
         )}
 
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="text-sm font-extrabold text-[#4b4b4b]">
+            Matéria *
+            <Input
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              placeholder="Ex.: Dietoterapia"
+              list="materias-conhecidas"
+              className="mt-1 h-12 rounded-2xl border-2 border-[#e5e5e5] bg-white font-semibold shadow-[0_3px_0_#e5e5e5]"
+            />
+            <datalist id="materias-conhecidas">
+              {knownSubjects.map((known) => (
+                <option key={known} value={known} />
+              ))}
+            </datalist>
+          </label>
+          <label className="text-sm font-extrabold text-[#4b4b4b]">
+            Faculdade *
+            <Input
+              value={institution}
+              onChange={(e) => setInstitution(e.target.value)}
+              placeholder="Ex.: UniCesumar"
+              className="mt-1 h-12 rounded-2xl border-2 border-[#e5e5e5] bg-white font-semibold shadow-[0_3px_0_#e5e5e5]"
+            />
+          </label>
+        </div>
+
+        <details className="group mt-3 rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 py-3 shadow-[0_3px_0_#e5e5e5]">
+          <summary className="cursor-pointer list-none font-display text-sm font-black text-[#4b4b4b] marker:hidden">
+            Mais detalhes <span className="font-sans text-xs font-bold text-[#999]">(opcional)</span>
+          </summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="text-sm font-extrabold text-[#4b4b4b]">
+              Curso
+              <Input
+                value={course}
+                onChange={(e) => setCourse(e.target.value)}
+                placeholder="Ex.: Nutrição"
+                className="mt-1 h-12 rounded-2xl border-2 border-[#e5e5e5] bg-white font-semibold"
+              />
+            </label>
+            <label className="text-sm font-extrabold text-[#4b4b4b]">
+              Ano da prova
+              <Input
+                value={examYear}
+                onChange={(e) =>
+                  setExamYear(e.target.value.replace(/\D/g, "").slice(0, 4))
+                }
+                placeholder="2026"
+                inputMode="numeric"
+                className="mt-1 h-12 rounded-2xl border-2 border-[#e5e5e5] bg-white font-semibold"
+              />
+            </label>
+          </div>
+          <label className="mt-3 block text-sm font-extrabold text-[#4b4b4b]">
+            Recado para a revisão
+            <Input
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Ex.: prova do 2º bimestre, gabarito no fim"
+              className="mt-1 h-12 rounded-2xl border-2 border-[#e5e5e5] bg-white font-semibold"
+            />
+          </label>
+        </details>
+
+        <details className="mt-3 px-1">
+          <summary className="cursor-pointer list-none text-sm font-black text-[#46a302] marker:hidden">
+            Como funciona
+          </summary>
+          <div className="mt-2 space-y-1.5 text-sm font-semibold leading-relaxed text-[#777]">
+            <p>A prova cai na fila de aprovação e só entra no banco depois que a equipe conferir.</p>
+            <p>Foto cortada ou faltando alternativa pode mandar: a gente aproveita o que dá para estudar.</p>
+            <p>Questão repetida o sistema reconhece. Se mandar uma versão mais completa depois, ela melhora a que já está no banco.</p>
+            <p>Matéria nova pode mandar também. Ela aparece para treinar depois da aprovação.</p>
+          </div>
+        </details>
+
         <Button
           onClick={send}
           disabled={sending}
-          className="mt-4 h-12 w-full rounded-full bg-green-600 text-base font-extrabold text-white hover:bg-green-700 sm:w-auto sm:px-8"
+          className="mt-4 h-12 w-full rounded-2xl bg-[#58cc02] font-display text-base font-black uppercase tracking-wide text-white shadow-[0_4px_0_#46a302] transition hover:bg-[#61e002] active:translate-y-0.5 active:shadow-[0_2px_0_#46a302] sm:w-auto sm:px-8"
         >
           {sending ? (
             <Loader2 className="mr-2 h-5 w-5 animate-spin" />
           ) : (
             <Send className="mr-2 h-5 w-5" />
           )}
-          {sending ? progress || "Enviando..." : "Mandar questão"}
+          {sending ? progress || "Enviando..." : "Mandar prova"}
         </Button>
       </section>
 
@@ -290,7 +303,7 @@ export default function ExamSubmissionTab({ inModal = false }: { inModal?: boole
         )}
         {!loadError && rows.length === 0 && (
           <p className="mt-2 text-sm text-slate-500">
-            Nada enviado ainda. A primeira questão aprovada já rende pontos.
+            Nada enviado ainda. A primeira prova aprovada já rende pontos.
           </p>
         )}
         <div className="mt-3 space-y-3">

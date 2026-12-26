@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react';
 import { useToast } from './use-toast';
 import { supabase } from '@/utils/supabase';
@@ -63,10 +62,10 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
         'quizResult',
         'previousResult',
         'isRetryMode',
-        'retryIncorrectOnly'
+        'retryIncorrectOnly',
+        'retryPendingQuestionIds',
+        'retryQuestionIds'
       ];
-      
-      console.log('clearQuizStorage: Limpando localStorage (mantendo respostas)');
       keys.forEach(key => {
         localStorage.removeItem(getStorageKey(key));
       });
@@ -85,6 +84,7 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
     loadFromStorage('userAnswers', {})
   );
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [answersLoaded, setAnswersLoaded] = useState(false); // Flag para controlar se as respostas foram carregadas
 
   // Estado para rastrear o status de cada questão (respondida/não respondida)
@@ -93,14 +93,13 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
   );
   
   // Estados para resultado e retry
-  const [showResult, setShowResult] = useState(() => 
-    loadFromStorage('showResult', false)
-  );
-  const [quizResult, setQuizResult] = useState<QuizResult | null>(() => 
-    loadFromStorage('quizResult', null)
-  );
+  // Resultado não fica salvo no aparelho: ao recarregar, ele só
+  // abre de novo se o quiz estiver completo de verdade. Quiz
+  // parcial reabre na questão, nunca direto no resultado.
+  const [showResult, setShowResult] = useState(false);
+  const [quizResult, setQuizResult] = useState<QuizResult | null>(null);
   const [previousResult, setPreviousResult] = useState<QuizResult | null>(() => 
-    loadFromStorage('previousResult', null)
+    (() => { const saved = loadFromStorage('previousResult', null); return saved && saved.totalQuestions <= 25 ? saved : null; })()
   );
   const [isRetryMode, setIsRetryMode] = useState(() => 
     loadFromStorage('isRetryMode', false)
@@ -108,6 +107,20 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
   const [retryIncorrectOnly, setRetryIncorrectOnly] = useState(() => 
     loadFromStorage('retryIncorrectOnly', false)
   );
+  // Questões apagadas para refazer e ainda sem nova resposta.
+  // Sem isso, ao recarregar o banco traz a resposta antiga de
+  // volta, o quiz parece completo e abre o resultado anterior.
+  const [retryPendingQuestionIds, setRetryPendingQuestionIds] = useState<string[]>(() => {
+    const stored = loadFromStorage('retryPendingQuestionIds', []);
+    return Array.isArray(stored) ? stored : [];
+  });
+  // Conjunto inteiro da revisão de erros. Sem guardar isso, depois
+  // de responder algumas não dá para saber quais acertos vieram da
+  // prova original e quais foram corrigidos na revisão.
+  const [retryQuestionIds, setRetryQuestionIds] = useState<string[]>(() => {
+    const stored = loadFromStorage('retryQuestionIds', []);
+    return Array.isArray(stored) ? stored : [];
+  });
 
   // Hook para gerenciar limites de acesso
   const quizAccessLimits = useQuizAccessLimits(questions.length, user && quiz ? user.id === quiz.user_id : false);
@@ -115,21 +128,17 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
   // Carregar dados do quiz quando o componente for montado
   useEffect(() => {
     if (quizId) {
-      fetchQuiz();
       fetchQuestions();
     }
-  }, [quizId]);
+    // Busca de novo quando a autenticação chega, sem a página
+    // disparar outra igual em paralelo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quizId, sessionId, user?.id]);
 
   // Carregar respostas do usuário quando as questões estiverem carregadas
   useEffect(() => {
-    console.log('useEffect fetchUserAnswers: Verificando condições', {
-      questionsLength: questions.length,
-      hasUser: !!user,
-      shouldFetch: questions.length > 0
-    });
     
     if (questions.length > 0) {
-      console.log('useEffect fetchUserAnswers: Chamando fetchUserAnswers');
       fetchUserAnswers();
     } else {
       setAnswersLoaded(true);
@@ -168,6 +177,21 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
     if (typeof storedIndex === 'number' && storedIndex > 0) {
       setCurrentQuestionIndex(prev => (prev === 0 ? storedIndex : prev));
     }
+
+    const storedPreviousResult = loadFromStorage('previousResult', null);
+    if (storedPreviousResult && storedPreviousResult.totalQuestions <= 25) {
+      setPreviousResult(prev => prev ?? storedPreviousResult);
+    }
+    setIsRetryMode(Boolean(loadFromStorage('isRetryMode', false)));
+    setRetryIncorrectOnly(Boolean(loadFromStorage('retryIncorrectOnly', false)));
+    const storedPending = loadFromStorage('retryPendingQuestionIds', []);
+    if (Array.isArray(storedPending) && storedPending.length > 0) {
+      setRetryPendingQuestionIds(storedPending);
+    }
+    const storedRetryQuestions = loadFromStorage('retryQuestionIds', []);
+    if (Array.isArray(storedRetryQuestions) && storedRetryQuestions.length > 0) {
+      setRetryQuestionIds(storedRetryQuestions);
+    }
   }, [quizId, user?.id]);
 
   // Persistir estado no localStorage sempre que mudar
@@ -183,13 +207,16 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
     saveToStorage('questionsStatus', questionsStatus);
   }, [questionsStatus]);
 
+  // Limpa resultado salvo por versões anteriores neste aparelho.
   useEffect(() => {
-    saveToStorage('showResult', showResult);
-  }, [showResult]);
-
-  useEffect(() => {
-    saveToStorage('quizResult', quizResult);
-  }, [quizResult]);
+    try {
+      localStorage.removeItem(getStorageKey('showResult'));
+      localStorage.removeItem(getStorageKey('quizResult'));
+    } catch {
+      // sem localStorage, segue o jogo
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quizId, sessionId, user?.id]);
 
   useEffect(() => {
     saveToStorage('previousResult', previousResult);
@@ -202,6 +229,14 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
   useEffect(() => {
     saveToStorage('retryIncorrectOnly', retryIncorrectOnly);
   }, [retryIncorrectOnly]);
+
+  useEffect(() => {
+    saveToStorage('retryPendingQuestionIds', retryPendingQuestionIds);
+  }, [retryPendingQuestionIds]);
+
+  useEffect(() => {
+    saveToStorage('retryQuestionIds', retryQuestionIds);
+  }, [retryQuestionIds]);
 
   // Buscar informações do quiz
   const fetchQuiz = async () => {
@@ -237,6 +272,7 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
 
     try {
       setLoading(true);
+      setLoadError(null);
       
       // Buscar o quiz primeiro para pegar o user_id do criador
       const quizResponse = await supabase
@@ -246,6 +282,7 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
         .single();
       
       if (quizResponse.error) throw quizResponse.error;
+      setQuiz(quizResponse.data as Quiz);
 
       // Quiz de mais 25 em tela cheia: as questões são as 25
       // sorteadas da sessão, na ordem sorteada. Nada embutido no
@@ -262,11 +299,7 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
         const { session, error: sessionError } =
           await fetchQuizMoreSession(sessionId);
         if (!session || (session.sourceQuizId && session.sourceQuizId !== quizId)) {
-          toast({
-            title: 'Não deu para abrir o quiz de mais 25',
-            description: sessionError || 'Gera de novo a partir do resultado.',
-            variant: 'destructive',
-          });
+          setLoadError(sessionError || 'Não deu para abrir esse quiz de mais questões. Gera de novo a partir do resultado.');
           setQuestions([]);
           return;
         }
@@ -274,16 +307,16 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
         const byIds = await supabase
           .from('questions')
           .select('*')
-          .in('id', session.questionIds);
+          .in('id', session.questionIds.slice(0, 25));
         if (byIds.error) throw byIds.error;
-        const order = new Map(session.questionIds.map((qid, i) => [qid, i]));
+        const order = new Map(session.questionIds.slice(0, 25).map((qid, i) => [qid, i]));
         const sessionQuestions = (byIds.data || [])
           .sort((a: any, b: any) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
           .map((question: any) => ({
             ...question,
             user_id: quizResponse.data?.user_id,
           }));
-        setQuestions(sessionQuestions as Question[]);
+        setQuestions(sessionQuestions.slice(0, 25) as Question[]);
         setCurrentQuestionIndex((prev: number) =>
           sessionQuestions.length === 0
             ? 0
@@ -304,10 +337,10 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
         return;
       }
 
-      // Quiz da matéria/banco (quiz-coleção do OK final, ex.: 46
-      // questões aprovadas) abre com 25 sorteadas sem repetir o
-      // histórico, nunca com o banco inteiro junto. No resultado,
-      // "Gerar mais 25 questões novas" sorteia as próximas.
+      // Toda prova abre com no máximo 25 questões. Quiz-coleção e
+      // qualquer prova com mais de 25 (ex.: Alimentos Funcionais,
+      // 47) sorteia 25 sem repetir o histórico; no resultado,
+      // "Gerar mais questões" sorteia as próximas novas.
       const quizTitle = String(quizResponse.data?.title || '');
       const looksLikeBankQuiz =
         /^banco enviado pelos alunos/i.test(quizTitle) ||
@@ -332,12 +365,38 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
         const byIds = await supabase
           .from('questions')
           .select('*')
-          .in('id', bankQuestionIds);
+          .in('id', bankQuestionIds.slice(0, 25));
         if (byIds.error) throw byIds.error;
-        const order = new Map(bankQuestionIds.map((qid, i) => [qid, i]));
+        const order = new Map(bankQuestionIds.slice(0, 25).map((qid, i) => [qid, i]));
         data = (byIds.data || []).sort(
           (a: any, b: any) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)
-        );
+        ).slice(0, 25);
+        if (data.length < 25) {
+          // Banco aprovado da matéria menor que a prova: completa
+          // com questões da própria prova até 25, sem mostrar o
+          // total inteiro. A sessão do servidor continua marcando
+          // histórico para o Gerar mais sortear novas.
+          const own = await supabase
+            .from('questions')
+            .select('*')
+            .eq('quiz_id', quizId)
+            .order('created_at', { ascending: true });
+          if (!own.error && (own.data || []).length > data.length) {
+            const chosen = new Set(data.map((q: any) => q.id));
+            const savedIds: string[] = loadFromStorage('bankQuestionIds', []);
+            const ownById = new Map((own.data || []).map((q: any) => [q.id, q]));
+            const supplement = [
+              ...savedIds.map((qid) => ownById.get(qid)).filter(Boolean),
+              ...(own.data || []),
+            ].filter((q: any) => {
+              if (chosen.has(q.id)) return false;
+              chosen.add(q.id);
+              return true;
+            });
+            data = [...data, ...supplement].slice(0, 25);
+            saveToStorage('bankQuestionIds', data.map((q: any) => q.id));
+          }
+        }
       } else {
         const all = await supabase
           .from('questions')
@@ -347,8 +406,8 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
         if (all.error) throw all.error;
         data = all.data || [];
 
-        if (isBankQuiz && data.length > 25) {
-          // Sorteio local de reserva (visitante ou RPC pendente):
+        if (data.length > 25) {
+          // Sorteio local de reserva (RPC sem sessão/migration pendente):
           // seleção estável neste aparelho, preferindo questão
           // ainda não respondida aqui.
           const approved = data.filter((q: any) =>
@@ -359,7 +418,7 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
           const pool = approved.length > 25 ? approved : data;
           const savedIds: string[] = loadFromStorage('bankQuestionIds', []);
           const byId = new Map(pool.map((q: any) => [q.id, q]));
-          let picked = savedIds.map((qid) => byId.get(qid)).filter(Boolean);
+          let picked = savedIds.slice(0, 25).map((qid) => byId.get(qid)).filter(Boolean).slice(0, 25);
           if (picked.length < Math.min(25, pool.length)) {
             const answered = loadFromStorage('userAnswers', {});
             const rest = pool
@@ -373,19 +432,25 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
             saveToStorage('bankQuestionIds', picked.map((q: any) => q.id));
           }
           data = picked.slice(0, 25);
+          saveToStorage('bankQuestionIds', data.map((q: any) => q.id));
         }
       }
 
       // Adicionar o user_id do criador do quiz a cada questão
-      const enhancedQuestions = (data || []).map(question => ({
+      const enhancedQuestions = (data || []).slice(0, 25).map(question => ({
         ...question,
         user_id: quizResponse.data?.user_id // Adicionar o user_id do criador a cada questão
       }));
 
       setQuestions(enhancedQuestions as Question[]);
+      setCurrentQuestionIndex((prev: number) =>
+        enhancedQuestions.length === 0
+          ? 0
+          : Math.min(Math.max(prev, 0), enhancedQuestions.length - 1)
+      );
 
-      if (isBankQuiz) {
-        // Índice salvo da época das 46 juntas não pode passar de 25.
+      if (enhancedQuestions.length <= 25) {
+        // Índice salvo da época do total inteiro não pode passar de 25.
         setCurrentQuestionIndex((prev: number) =>
           enhancedQuestions.length === 0
             ? 0
@@ -414,11 +479,8 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
       
     } catch (error) {
       console.error('Erro ao buscar questões:', error);
-      toast({
-        title: 'Erro ao carregar questões',
-        description: 'Não foi possível carregar as questões do quiz.',
-        variant: 'destructive',
-      });
+      setLoadError('Não foi possível carregar as questões agora. Confere a conexão e tenta de novo.');
+      setQuestions([]);
     } finally {
       if (!keepLoading) setLoading(false);
     }
@@ -427,7 +489,6 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
   // Buscar respostas salvas do usuário
   const fetchUserAnswers = async () => {
     if (!quizId || !user) {
-      console.log('fetchUserAnswers: quizId ou user não disponível', { quizId, user: !!user });
       setAnswersLoaded(true); // Marcar como carregado mesmo se não houver usuário
       return;
     }
@@ -460,11 +521,6 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
     }
 
     try {
-      console.log('fetchUserAnswers: Iniciando busca de respostas...', {
-        quizId,
-        userId: user.id,
-        questionsCount: questions.length
-      });
 
       // Buscar todas as respostas do usuário para este quiz
       const { data: answers, error } = await supabase
@@ -478,34 +534,60 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
         throw error;
       }
 
-      console.log('fetchUserAnswers: Respostas encontradas:', answers);
 
       if (answers && answers.length > 0) {
+        // Refazer parcial recarregado: questão apagada para refazer
+        // não pode voltar do banco. Vale a lista salva e, para
+        // estado antigo sem lista, o que está 'unanswered' local
+        // com modo refazer ligado.
+        const storedPending = loadFromStorage('retryPendingQuestionIds', []);
+        const pendingIds = new Set<string>(
+          Array.isArray(storedPending) ? storedPending : []
+        );
+        const storedRetry =
+          Boolean(loadFromStorage('isRetryMode', false)) ||
+          Boolean(loadFromStorage('retryIncorrectOnly', false));
+        if (storedRetry) {
+          const storedStatus = loadFromStorage('questionsStatus', {});
+          const storedAnswers = loadFromStorage('userAnswers', {});
+          questions.forEach(q => {
+            if (
+              storedStatus?.[q.id] === 'unanswered' &&
+              storedAnswers?.[q.id] === undefined
+            ) {
+              pendingIds.add(q.id);
+            }
+          });
+        }
+        if (pendingIds.size > 0) {
+          setRetryPendingQuestionIds(Array.from(pendingIds));
+        }
+
         // Mapear as respostas para o estado userAnswers
         const answersMap: Record<string, number> = {};
         const statusMap: Record<string, QuestionStatus> = {};
 
         answers.forEach(answer => {
+          if (pendingIds.has(answer.question_id)) return;
           answersMap[answer.question_id] = answer.selected_option;
           statusMap[answer.question_id] = answer.is_correct ? 'correct' : 'incorrect';
         });
 
         // Mesclar as respostas do banco com as locais, sem apagar
         // respostas que estejam só no navegador (localStorage)
-        console.log('fetchUserAnswers: Mesclando respostas do banco com as locais');
         setUserAnswers(prev => ({
           ...prev,
           ...answersMap
         }));
-        setQuestionsStatus(prev => ({
-          ...prev,
-          ...statusMap
-        }));
+        setQuestionsStatus(prev => {
+          const merged = { ...prev, ...statusMap };
+          pendingIds.forEach(questionId => {
+            merged[questionId] = 'unanswered';
+          });
+          return merged;
+        });
 
-        console.log('fetchUserAnswers: Respostas carregadas do banco:', answersMap);
-        console.log('fetchUserAnswers: Status carregado do banco:', statusMap);
       } else {
-        console.log('fetchUserAnswers: Nenhuma resposta encontrada para este usuário');
       }
     } catch (error) {
       console.error('fetchUserAnswers: Erro ao carregar respostas do usuário:', error);
@@ -609,16 +691,9 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
   // Salvar resposta no banco de dados
   const saveAnswerToDatabase = async (questionId: string, optionIndex: number, isCorrect: boolean) => {
     if (!user) {
-      console.log('saveAnswerToDatabase: Usuário não logado, não salvando');
       return; // Não salvar se não estiver logado
     }
     
-    console.log('saveAnswerToDatabase: Salvando resposta no banco', {
-      questionId,
-      optionIndex,
-      isCorrect,
-      userId: user.id
-    });
     
     const attemptSave = async (): Promise<boolean> => {
       try {
@@ -638,7 +713,6 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
           return false;
         }
 
-        console.log('saveAnswerToDatabase: Resposta salva com sucesso');
         return true;
       } catch (error) {
         console.error('saveAnswerToDatabase: Erro ao salvar resposta:', error);
@@ -692,6 +766,10 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
       });
     }
 
+    setRetryPendingQuestionIds(prev =>
+      prev.includes(questionId) ? prev.filter(id => id !== questionId) : prev
+    );
+
     // Atualizar as respostas do usuário
     setUserAnswers(prev => ({
       ...prev,
@@ -700,20 +778,12 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
     
     // Atualizar status da questão como respondida (correta ou incorreta)
     const isCorrect = optionIndex === questions[currentQuestionIndex].correct_index;
-    console.log('handleAnswer: Atualizando status da questão', {
-      questionId,
-      optionIndex,
-      correctIndex: questions[currentQuestionIndex].correct_index,
-      isCorrect,
-      newStatus: isCorrect ? 'correct' : 'incorrect'
-    });
     
     setQuestionsStatus(prev => {
       const newStatus = {
         ...prev,
         [questionId]: isCorrect ? 'correct' : 'incorrect'
       };
-      console.log('handleAnswer: Novo questionsStatus', newStatus);
       return newStatus;
     });
 
@@ -726,27 +796,26 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
       void answerSubjectTraining(sessionId, questionId, optionIndex);
     }
 
-    // Se estiver no modo retry e respondeu corretamente, navegar para próxima questão incorreta
-    if (retryIncorrectOnly && isCorrect) {
-      setTimeout(() => {
-        const nextIncorrectIndex = findNextIncorrectQuestion(currentQuestionIndex);
-        if (nextIncorrectIndex !== -1) {
-          setCurrentQuestionIndex(nextIncorrectIndex);
-        }
-      }, 500); // Pequeno delay para mostrar feedback visual
-    }
   };
 
   // Calcular resultado do quiz
   const calculateResult = (): QuizResult => {
-    const totalQuestions = questions.length;
-    const correctAnswers = questions.filter(q => questionsStatus[q.id] === 'correct').length;
+    const accessible = questions.filter((_, index) =>
+      quizAccessLimits.isQuestionAccessible(index)
+    );
+    const answered = accessible.filter(q => userAnswers[q.id] !== undefined);
+    const totalQuestions = answered.length;
+    const correctAnswers = answered.filter(q => questionsStatus[q.id] === 'correct').length;
+    const incorrectAnswers = Math.max(totalQuestions - correctAnswers, 0);
     const percentage = totalQuestions > 0 ? Math.round((correctAnswers / totalQuestions) * 100) : 0;
-    
+
     return {
       correctAnswers,
       totalQuestions,
-      percentage
+      percentage,
+      incorrectAnswers,
+      quizTotalQuestions: questions.length,
+      lockedQuestions: Math.max(questions.length - accessible.length, 0),
     };
   };
 
@@ -770,48 +839,38 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
     const isComplete = accessibleQuestionsCount > 0 &&
       answeredCount === accessibleQuestionsCount;
     
-    console.log('isQuizComplete: Verificando conclusão do quiz', {
-      answeredCount,
-      accessibleQuestionsCount,
-      totalQuestions: questions.length,
-      isComplete,
-      answersLoaded,
-      showResult,
-      userAnswers: Object.keys(userAnswers),
-      accessibleQuestions: questions.map((_, index) => ({
-        index,
-        accessible: quizAccessLimits.isQuestionAccessible(index)
-      }))
-    });
     
     return isComplete && quizAccessLimits.limitsReady;
   };
 
   // Finalizar quiz e mostrar resultado
   const finishQuiz = () => {
-    console.log('finishQuiz: Tentando finalizar quiz', {
-      isComplete: isQuizComplete(),
-      answersLoaded,
-      questionsLength: questions.length,
-      userAnswersCount: Object.keys(userAnswers).length,
-      isRetryMode
-    });
     
     if (!isQuizComplete()) {
-      console.log('finishQuiz: Quiz não está completo, não finalizando');
       return;
     }
     
-    console.log('finishQuiz: Finalizando quiz e calculando resultado');
     const result = calculateResult();
-    console.log('finishQuiz: Resultado calculado', result);
     
     setQuizResult(result);
     setShowResult(true);
+    setRetryPendingQuestionIds([]);
+    setRetryQuestionIds([]);
     
     // Limpar o localStorage quando o quiz for finalizado
     clearQuizStorage();
   };
+
+  // Trava de segurança: resultado aberto com quiz incompleto
+  // (estado antigo, troca de conta ou limite) volta para a prova.
+  useEffect(() => {
+    if (!showResult || !answersLoaded || !quizAccessLimits.limitsReady || questions.length === 0) return;
+    if (!isQuizComplete()) {
+      setShowResult(false);
+      setQuizResult(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showResult, answersLoaded, quizAccessLimits.limitsReady, questions.length, userAnswers]);
 
   // Refazer apenas as questões incorretas
   const retryIncorrectQuestions = () => {
@@ -821,8 +880,8 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
     
     if (incorrectQuestionIds.length === 0) return;
     
-    // Salvar resultado anterior
-    setPreviousResult(quizResult);
+    // Salvar resultado anterior sem apagar um já guardado
+    setPreviousResult(prev => quizResult ?? prev);
     
     // Limpar respostas apenas das questões incorretas
     const newUserAnswers = { ...userAnswers };
@@ -835,6 +894,8 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
     
     setUserAnswers(newUserAnswers);
     setQuestionsStatus(newQuestionsStatus);
+    setRetryPendingQuestionIds(incorrectQuestionIds);
+    setRetryQuestionIds(incorrectQuestionIds);
     setShowResult(false);
     setIsRetryMode(true);
     setRetryIncorrectOnly(true);
@@ -847,10 +908,47 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
     }
   };
 
+  // Recomeçar a revisão de erros atual, sem voltar para a prova
+  // inteira e sem apagar acertos da prova original.
+  const restartRetryIncorrectQuestions = () => {
+    const knownIds = new Set(questions.map(q => q.id));
+    const fallbackIds = Array.from(new Set([
+      ...retryPendingQuestionIds,
+      ...Object.entries(questionsStatus)
+        .filter(([_, status]) => status === 'incorrect')
+        .map(([questionId]) => questionId),
+    ]));
+    const reviewQuestionIds = (retryQuestionIds.length > 0 ? retryQuestionIds : fallbackIds)
+      .filter(questionId => knownIds.has(questionId));
+
+    if (reviewQuestionIds.length === 0) return;
+
+    const newUserAnswers = { ...userAnswers };
+    const newQuestionsStatus = { ...questionsStatus };
+    reviewQuestionIds.forEach(questionId => {
+      delete newUserAnswers[questionId];
+      newQuestionsStatus[questionId] = 'unanswered';
+    });
+
+    setUserAnswers(newUserAnswers);
+    setQuestionsStatus(newQuestionsStatus);
+    setRetryPendingQuestionIds(reviewQuestionIds);
+    setRetryQuestionIds(reviewQuestionIds);
+    setShowResult(false);
+    setIsRetryMode(true);
+    setRetryIncorrectOnly(true);
+    if (sessionId) void resetQuizMoreSession(sessionId, reviewQuestionIds);
+
+    const firstReviewIndex = questions.findIndex(q => reviewQuestionIds.includes(q.id));
+    if (firstReviewIndex !== -1) {
+      setCurrentQuestionIndex(firstReviewIndex);
+    }
+  };
+
   // Refazer todo o quiz
   const retryAllQuestions = () => {
-    // Salvar resultado anterior
-    setPreviousResult(quizResult);
+    // Salvar resultado anterior sem apagar um já guardado
+    setPreviousResult(prev => quizResult ?? prev);
     
     // Limpar todas as respostas deste quiz/sessão
     setUserAnswers({});
@@ -862,7 +960,8 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
       return newStatus;
     });
     if (sessionId) void resetQuizMoreSession(sessionId);
-    
+    setRetryPendingQuestionIds(questions.map(q => q.id));
+    setRetryQuestionIds([]);
     setShowResult(false);
     setIsRetryMode(true);
     setRetryIncorrectOnly(false);
@@ -873,6 +972,8 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
   const resetToNormalMode = () => {
     setIsRetryMode(false);
     setRetryIncorrectOnly(false);
+    setRetryPendingQuestionIds([]);
+    setRetryQuestionIds([]);
     setPreviousResult(null);
   };
 
@@ -1005,6 +1106,7 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
     isMoreSession,
     questions,
     loading,
+    loadError,
     currentQuestionIndex,
     userAnswers,
     questionsStatus,
@@ -1028,6 +1130,7 @@ export const useQuiz = (quizId: string | undefined, sessionId?: string) => {
     isQuizComplete,
     finishQuiz,
     retryIncorrectQuestions,
+    restartRetryIncorrectQuestions,
     retryAllQuestions,
     resetToNormalMode,
     findNextIncorrectQuestion,

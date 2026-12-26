@@ -1,70 +1,58 @@
 import React from "react";
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/context/AuthContext";
 import CreateWithAIButton from "@/components/CreateWithAI/CreateWithAIButton";
 
 interface QuizHeaderProps {
   title?: string;
   quizId?: string;
+  // Mantidos por compatibilidade com quem chama o header e com fluxos
+  // internos de edição/admin. A entrada manual visível foi removida:
+  // no topo do quiz só aparece Criar com IA.
   onAddQuestion?: () => void;
   onQuestionCreated?: () => void;
   isCreator?: boolean;
   onImportQuestion?: () => void;
 }
 
-const QuizHeader: React.FC<QuizHeaderProps> = ({ 
-  title, 
-  quizId, 
-  onAddQuestion, 
+const QuizHeader: React.FC<QuizHeaderProps> = ({
+  title,
+  quizId,
   onQuestionCreated,
   isCreator,
-  onImportQuestion,
 }) => {
   const navigate = useNavigate();
-  const { isPro } = useAuth();
-  const isPROUser = isPro();
 
   return (
-    <div className="border-b border-slate-200/70 bg-white px-4 py-4 sm:bg-white/90 sm:backdrop-blur-md">
+    <div className="border-b-2 border-[#E5E5E5] bg-white px-4 py-4 font-sans">
       <div className="container mx-auto">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => navigate(-1)}
-              className="flex items-center gap-2 rounded-full font-bold text-slate-600 hover:bg-green-50 hover:text-[#0B1F3A]"
+              className="flex shrink-0 items-center gap-2 rounded-full font-extrabold text-[#777777] hover:bg-[#F7F7F7] hover:text-[#3C3C3C]"
             >
               <ArrowLeft className="h-4 w-4" />
               Voltar
             </Button>
             {title && (
-              <h1 className="font-display text-xl font-extrabold text-[#0B1F3A] truncate">
+              <h1 className="min-w-0 break-words text-xl font-extrabold tracking-[-0.01em] text-[#3C3C3C] sm:truncate">
                 {title}
               </h1>
             )}
           </div>
-          
-          {/* Action buttons - only show for creators */}
-          {isCreator && onAddQuestion && (
-            <div className="flex items-center gap-2">
-              <Button
-                onClick={onAddQuestion}
-                size="sm"
-                className="rounded-full bg-green-600 px-5 font-bold text-white hover:bg-green-700"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Adicionar Questão
-              </Button>
-              {/* Only render the CreateWithAIButton for PRO users */}
-              {isPROUser && quizId && onQuestionCreated && (
-                <CreateWithAIButton 
-                  quizId={quizId}
-                  onSuccess={onQuestionCreated}
-                />
-              )}
+
+          {/* Só Criar com IA para o criador do quiz (grátis no teste,
+              assinante e admin; a cota é conferida no botão/servidor). */}
+          {isCreator && quizId && onQuestionCreated && (
+            <div className="w-full shrink-0 [&>button]:w-full [&>button]:whitespace-nowrap sm:w-auto sm:[&>button]:w-auto">
+              <CreateWithAIButton
+                quizId={quizId}
+                onSuccess={onQuestionCreated}
+              />
             </div>
           )}
         </div>

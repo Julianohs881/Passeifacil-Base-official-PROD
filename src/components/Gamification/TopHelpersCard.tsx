@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Trophy, Crown } from "lucide-react";
 import { fetchTopHelpers, TopHelper } from "@/lib/gamification";
+import PasseiAvatar from "@/components/PasseiAvatar";
 
 /** Ranking de quem mais ajuda na Comunidade (melhor resposta/pontos da semana). */
 export default function TopHelpersCard() {
@@ -22,13 +23,9 @@ export default function TopHelpersCard() {
             <span className="flex items-center gap-2">
               <span className="w-6 text-slate-500">{i + 1}º</span>
               {i === 0 && <Crown className="h-4 w-4 text-amber-500" />}
-              {r.avatar_url ? (
-                <img src={r.avatar_url} alt={r.name} className="h-7 w-7 rounded-full object-cover ring-2 ring-amber-100" />
-              ) : (
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0B1F3A] text-xs font-extrabold text-white">
-                  {(r.name || "A").trim().charAt(0).toUpperCase()}
-                </span>
-              )}
+              <span className="rounded-full ring-2 ring-amber-100">
+                <PasseiAvatar value={r.avatar_url} name={r.name} className="h-7 w-7 text-xs" />
+              </span>
               <span className="font-semibold">{r.name}</span>
             </span>
             <span className="text-slate-600">

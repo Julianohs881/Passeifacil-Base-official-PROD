@@ -9,10 +9,35 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+
+// Nunca logar segredo, Price ID, token, assinatura, e-mail ou URL de sessao.
+// Mensagens de erro da Stripe podem embutir a chave (ex.: "Invalid API Key
+// provided: sk_..."), entao todo log passa por esta sanitizacao.
+const SENSITIVE_KEY = /(secret|api_?key|token|password|authorization|signature|price|email|url)/i;
+const redactString = (value: string): string => value
+  .replace(/\b(sk|rk|pk)_(test|live)_[A-Za-z0-9_-]+/g, "$1_$2_[redigido]")
+  .replace(/\bwhsec_[A-Za-z0-9_-]+/g, "whsec_[redigido]")
+  .replace(/\bprice_[A-Za-z0-9_-]+/g, "price_[redigido]")
+  .replace(/\bBearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redigido]")
+  .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[jwt redigido]")
+  .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email redigido]")
+  .replace(/https:\/\/checkout\.stripe\.com\/[^\s"']+/g, "[url checkout redigida]");
+const sanitizeForLog = (value: any): any => {
+  if (typeof value === "string") return redactString(value);
+  if (Array.isArray(value)) return value.map(sanitizeForLog);
+  if (value && typeof value === "object") {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = SENSITIVE_KEY.test(k) ? "[redigido]" : sanitizeForLog(v);
+    }
+    return out;
+  }
+  return value;
+};
 // Função para log de etapas (útil para depuração)
 const logStep = (step: string, details?: any) => {
-  const detailsStr = details ? ` - ${JSON.stringify(details)}` : '';
-  console.log(`[CREATE-CHECKOUT] ${step}${detailsStr}`);
+  const detailsStr = details ? ` - ${JSON.stringify(sanitizeForLog(details))}` : '';
+  console.log(`[CREATE-CHECKOUT] ${redactString(step)}${detailsStr}`);
 };
 
 serve(async (req) => {
@@ -29,10 +54,16 @@ serve(async (req) => {
     if (!stripeKey) throw new Error("STRIPE_SECRET_KEY não está configurada");
     logStep("Chave do Stripe verificada");
 
-    // Obter o Price ID do ambiente
-    const stripePriceId = Deno.env.get("STRIPE_PRICE_ID");
+    // O navegador escolhe só o plano. O Price ID vem sempre do
+    // servidor: mensal da env existente e anual da env própria,
+    // com fallback para o price anual já criado na Stripe.
+    const requestBody = await req.json().catch(() => ({}));
+    const plan = requestBody?.plan === "annual" ? "annual" : "monthly";
+    const stripePriceId = plan === "annual"
+      ? (Deno.env.get("STRIPE_PRICE_ID_ANNUAL") || "price_1UquqEHkkP9uJXtOgLp8mMRO")
+      : Deno.env.get("STRIPE_PRICE_ID");
     if (!stripePriceId) throw new Error("STRIPE_PRICE_ID não está configurada");
-    logStep("Price ID do Stripe verificado", { priceId: stripePriceId });
+    logStep("Plano e Price ID do Stripe verificados", { plan });
     
     // Criar cliente Supabase com chave de serviço para operações de escrita
     const supabaseClient = createClient(
@@ -62,40 +93,52 @@ serve(async (req) => {
       
       // Verificar se o usuário já existe como cliente no Stripe
       logStep("Buscando cliente no Stripe");
-      const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-      let customerId;
-      
-      if (customers.data.length > 0) {
+      const { data: profile } = await supabaseClient
+        .from("profiles").select("stripe_customer_id").eq("id", user.id).maybeSingle();
+      let customerId: string | undefined = profile?.stripe_customer_id || undefined;
+      if (customerId) {
+        const existing = await stripe.customers.retrieve(customerId).catch(() => null);
+        if (!existing || (existing as any).deleted) customerId = undefined;
+      }
+      const customers = customerId ? { data: [] as any[] } : await stripe.customers.list({ email: user.email, limit: 1 });
+      if (!customerId && customers.data.length > 0) {
         customerId = customers.data[0].id;
         logStep("Cliente encontrado no Stripe", { customerId });
-        
-        // Verificar se o cliente já tem uma assinatura ativa
-        const subscriptions = await stripe.subscriptions.list({
-          customer: customerId,
-          status: "active",
-          limit: 1,
-        });
-        
-        if (subscriptions.data.length > 0) {
-          logStep("Cliente já possui uma assinatura ativa");
-          return new Response(JSON.stringify({ 
-            error: "Você já possui uma assinatura ativa",
-            hasActiveSubscription: true,
-            redirectToPortal: true
-          }), {
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-            status: 200,
-          });
-        }
-      } else {
-        logStep("Cliente não encontrado no Stripe, será criado durante o checkout");
       }
+      if (customerId) {
+        const subscriptions = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 10 });
+        const active = subscriptions.data.find((s) => ["active", "trialing", "past_due"].includes(s.status));
+        if (active) {
+          await supabaseClient.from("profiles").update({
+            stripe_customer_id: customerId, subscription_id: active.id,
+            subscription_status: active.status,
+          }).eq("id", user.id);
+          logStep("Cliente já possui uma assinatura ativa");
+          return new Response(JSON.stringify({
+            error: "Você já possui uma assinatura ativa",
+            hasActiveSubscription: true, redirectToPortal: true
+          }), { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200 });
+        }
+      }
+      if (!customerId) {
+        const created = await stripe.customers.create(
+          { email: user.email, metadata: { user_id: user.id } },
+          { idempotencyKey: `passei-customer-${user.id}` },
+        );
+        customerId = created.id;
+        logStep("Cliente Stripe criado", { customerId });
+      }
+      // Grava ja no checkout: webhook/check nao dependem de e-mail e o
+      // customer nunca fica NULL depois de uma assinatura paga.
+      const { error: customerSaveError } = await supabaseClient
+        .from("profiles").update({ stripe_customer_id: customerId }).eq("id", user.id);
+      if (customerSaveError) logStep("AVISO: customer nao gravado no perfil", { error: customerSaveError.message });
       
       // Criar sessão de checkout do Stripe usando o Price ID da variável de ambiente
-      logStep("Criando sessão de checkout com Price ID", { stripePriceId });
+      logStep("Criando sessão de checkout", { plan });
       const session = await stripe.checkout.sessions.create({
         customer: customerId,
-        customer_email: customerId ? undefined : user.email,
+        
         line_items: [
           {
             price: stripePriceId, // Usando o Price ID da variável de ambiente
@@ -103,6 +146,10 @@ serve(async (req) => {
           },
         ],
         mode: "subscription",
+        payment_method_types: ["card"],
+        client_reference_id: user.id,
+        metadata: { user_id: user.id, plan },
+        subscription_data: { metadata: { user_id: user.id, plan } },
         success_url: `${req.headers.get("origin")}/success?subscription=success`,
         cancel_url: `${req.headers.get("origin")}/cancel?subscription=canceled`,
       });
@@ -111,10 +158,7 @@ serve(async (req) => {
         throw new Error("Falha ao criar URL da sessão de checkout");
       }
       
-      logStep("Sessão de checkout criada com sucesso", { 
-        sessionId: session.id,
-        url: session.url
-      });
+      logStep("Sessão de checkout criada com sucesso", { sessionId: session.id });
       
       return new Response(JSON.stringify({ url: session.url }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -141,7 +185,7 @@ serve(async (req) => {
       } else if (stripeError.type === 'StripeRateLimitError') {
         errorMessage += "Muitas solicitações ao Stripe. Tente novamente mais tarde.";
       } else {
-        errorMessage += stripeError.message || "Erro desconhecido.";
+        errorMessage += redactString(stripeError.message || "Erro desconhecido.");
       }
       
       return new Response(JSON.stringify({ error: errorMessage }), {
@@ -150,7 +194,7 @@ serve(async (req) => {
       });
     }
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorMessage = redactString(error instanceof Error ? error.message : String(error));
     logStep("ERRO em create-checkout", { message: errorMessage });
     
     return new Response(JSON.stringify({ 

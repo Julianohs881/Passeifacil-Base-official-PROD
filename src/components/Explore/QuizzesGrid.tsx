@@ -14,10 +14,9 @@ interface QuizzesGridProps {
 const QuizzesGrid = ({ quizzes, loading, onQuizClick, specialists = [], onModerated }: QuizzesGridProps) => {
   if (loading) {
     return (
-      <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-label="Carregando quizzes">
+      <div className="grid gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3" aria-label="Carregando quizzes">
         {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="animate-pulse overflow-hidden rounded-3xl border border-slate-200/70 bg-white">
-            <div className="h-2 bg-slate-200" />
+          <div key={i} className="animate-pulse overflow-hidden rounded-[24px] border-2 border-[#e5e5e5] bg-white shadow-[0_5px_0_#e5e5e5]">
             <div className="space-y-3 p-5">
               <div className="h-11 w-11 rounded-2xl bg-slate-200" />
               <div className="h-5 w-4/5 rounded-full bg-slate-200" />
@@ -36,8 +35,8 @@ const QuizzesGrid = ({ quizzes, loading, onQuizClick, specialists = [], onModera
         <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-green-50 text-green-600">
           <SearchX className="h-7 w-7" />
         </span>
-        <h3 className="font-display text-xl font-bold text-[#0B1F3A]">Nenhum quiz encontrado</h3>
-        <p className="mx-auto mt-2 max-w-sm text-slate-500">
+        <h3 className="pf-type-card-title text-xl text-[#3c3c3c]">Nenhum quiz encontrado</h3>
+        <p className="mx-auto mt-2 max-w-sm pf-type-body text-[#777]">
           Tente outro termo de busca ou ajuste os filtros para encontrar mais resultados.
         </p>
       </div>
@@ -45,7 +44,7 @@ const QuizzesGrid = ({ quizzes, loading, onQuizClick, specialists = [], onModera
   }
 
   return (
-    <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div className="grid gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
       {quizzes.map((quiz) => (
         <QuizExploreCard key={quiz.id} quiz={quiz} onQuizClick={onQuizClick} specialists={specialists} onModerated={onModerated} />
       ))}

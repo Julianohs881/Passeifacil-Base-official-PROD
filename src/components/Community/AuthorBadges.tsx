@@ -9,6 +9,7 @@ import {
 import { Crown, Flame, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import PointsCard from "./PointsCard";
+import PasseiAvatar from "@/components/PasseiAvatar";
 import {
   Specialist,
   UserCommunityStats,
@@ -40,20 +41,9 @@ export function AuthorAvatar({
       : size === "sm"
         ? "h-8 w-8 text-xs"
         : "h-10 w-10 text-sm";
-  if (avatar) {
-    return (
-      <img
-        src={avatar}
-        alt={name}
-        className={`${cls} shrink-0 rounded-full object-cover ring-2 ring-green-100`}
-      />
-    );
-  }
   return (
-    <span
-      className={`${cls} flex shrink-0 items-center justify-center rounded-full bg-[#0B1F3A] font-extrabold text-white ring-2 ring-green-100`}
-    >
-      {initials(name)}
+    <span className="shrink-0 rounded-full ring-2 ring-green-100">
+      <PasseiAvatar value={avatar} name={name} className={cls} />
     </span>
   );
 }
@@ -163,7 +153,7 @@ export function AuthorProfileDialog({
                 <EditorSeal role={editorRole} />
                 {helpStreak > 0 && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-extrabold text-orange-800 ring-1 ring-orange-300">
-                    <Flame className="h-3 w-3" /> {helpStreak} {helpStreak === 1 ? "dia" : "dias"} ajudando
+                    <Flame className="h-3 w-3" /> {helpStreak} {helpStreak === 1 ? "dia" : "dias"} de sequência ajudando na Comunidade
                   </span>
                 )}
               </span>

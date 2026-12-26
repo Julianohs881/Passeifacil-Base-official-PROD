@@ -22,8 +22,12 @@ import UserProfile from "./pages/UserProfile";
 import Subscription from "./pages/Subscription"; 
 import ProtectedRoute from "./components/ProtectedRoute";
 import NavBar from "./components/NavBar";
+import MobileBottomNav from "./components/MobileBottomNav";
 import UsageTracker from "./components/UsageTracker";
 import DuelChallengeNotice from "./components/Gamification/DuelChallengeNotice";
+import WelcomeVideoModal from "./components/WelcomeVideoModal";
+import GuidedTour from "./components/GuidedTour";
+import ErrorBoundary from "./components/ErrorBoundary";
 import CreateQuiz from "./pages/CreateQuiz";
 import AuthCallback from "./pages/AuthCallback";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -63,9 +67,14 @@ const SubscriptionVerifier = () => {
     // Desafios/arquibancada: todo aluno logado assiste, torce e palpita.
     // Jogar duelo é Premium e a trava fica na tela/RPC, sem empurrar
     // quem só veio assistir para a assinatura.
-    if (authPages.includes(location.pathname) || location.pathname.startsWith('/explore')
-        || location.pathname === '/admin/provas-enviadas'
-        || location.pathname === '/desafios' || location.pathname.startsWith('/duelo/')) {
+    // Aluno gratuito logado usa Meus quizzes/Criar com IA, treino,
+    // Desafios/duelo, revisão e perfil; Premium é travado na tela/RPC.
+    const freeRoutes = ['/quizzes', '/desafios', '/profile', '/revisao'];
+    const freePrefixes = ['/explore', '/quizzes/', '/quiz/', '/duelo/'];
+    if (authPages.includes(location.pathname)
+        || freeRoutes.includes(location.pathname)
+        || freePrefixes.some((prefix) => location.pathname.startsWith(prefix))
+        || location.pathname === '/admin/provas-enviadas') {
       return;
     }
 
@@ -138,6 +147,17 @@ const ReturnAfterLogin = () => {
     } catch {
       target = null;
     }
+    let premiumIntent = false;
+    try {
+      premiumIntent = sessionStorage.getItem("pf_assinar_apos_cadastro") === "1";
+    } catch {
+      premiumIntent = false;
+    }
+    if (premiumIntent && ["/quizzes", "/login", "/register", "/auth/callback"].includes(location.pathname)) {
+      try { sessionStorage.removeItem("pf_assinar_apos_cadastro"); } catch { /* segue */ }
+      navigate("/subscription", { replace: true });
+      return;
+    }
     if (!target || !target.startsWith("/explore")) return;
     if (["/quizzes", "/login", "/register", "/auth/callback"].includes(location.pathname)) {
       try {
@@ -170,6 +190,7 @@ const PageTitle = () => {
       "/admin/provas-enviadas": "Provas enviadas · Admin Passei Fácil",
       "/profile": "Meu perfil · Passei Fácil",
       "/subscription": "Assinatura Premium · Passei Fácil",
+      "/assinatura": "Assinatura Premium · Passei Fácil",
       "/sobre": "Sobre · Passei Fácil",
       "/contato": "Contato · Passei Fácil",
       "/termos": "Termos de uso · Passei Fácil",
@@ -182,7 +203,7 @@ const PageTitle = () => {
          : tab === "banco"
           ? "Banco de questões · Passei Fácil"
           : tab === "mandar-questao" || tab === "mandar-prova"
-            ? "Mandar questão · Passei Fácil"
+            ? "Mandar prova · Passei Fácil"
           : tab === "atividades"
           ? "Atividades · Comunidade Passei Fácil"
           : "Provas da comunidade · Passei Fácil";
@@ -204,8 +225,12 @@ function AppContent() {
       <UsageTracker />
       <SubscriptionVerifier />
       <ReturnAfterLogin />
-      <DuelChallengeNotice />
-      <main className="pt-[72px]">
+      <ErrorBoundary fallback={null}><DuelChallengeNotice /></ErrorBoundary>
+      <WelcomeVideoModal />
+      <ErrorBoundary fallback={null}><GuidedTour /></ErrorBoundary>
+      {/* Respiro inferior no celular para a barra de acessos não cobrir o fim do conteúdo */}
+      <main className="pb-[calc(84px+env(safe-area-inset-bottom))] pt-[72px] md:pb-0">
+        <ErrorBoundary>
         <Routes>
           {/* Rotas públicas */}
           <Route path="/" element={<Landing />} />
@@ -235,6 +260,7 @@ function AppContent() {
           
           {/* Página de assinatura - aberta */}
           <Route path="/subscription" element={<Subscription />} />
+          <Route path="/assinatura" element={<Navigate to="/subscription" replace />} />
           <Route path="/success" element={<Subscription />} />
           <Route path="/cancel" element={<Subscription />} />
 
@@ -350,7 +376,9 @@ function AppContent() {
           {/* 404 */}
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </ErrorBoundary>
       </main>
+      <MobileBottomNav />
       <Toaster />
     </div>
   );

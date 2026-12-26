@@ -1,23 +1,21 @@
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Edit, Trash2, Share2, Info, MoreVertical } from "lucide-react";
+import { Edit, Trash2, Share2, MoreVertical } from "lucide-react";
 import { Question } from "@/types";
 import { useAuth } from "@/context/AuthContext";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem
 } from "@/components/ui/dropdown-menu";
-import { getMonthlyAIUsage } from "@/lib/aiUsage";
 
 interface QuestionActionsProps {
   question: Question;
   isCreator: boolean;
-  onOpenEditModal: (question: Question) => void;
-  onOpenDeleteDialog: () => void;
-  onOpenShareDialog: () => void;
+  onOpenEditModal?: (question: Question) => void;
+  onOpenDeleteDialog?: () => void;
+  onOpenShareDialog?: () => void;
 }
 
 const QuestionActions: React.FC<QuestionActionsProps> = ({
@@ -27,68 +25,36 @@ const QuestionActions: React.FC<QuestionActionsProps> = ({
   onOpenDeleteDialog,
   onOpenShareDialog
 }) => {
-  const { isPro, isAdmin, userProfile } = useAuth();
+  const { isPro } = useAuth();
   const isPROUser = isPro();
   
-  // Calculate AI usage metrics for Pro users
-  const aiUsage = getMonthlyAIUsage(userProfile);
-  const aiQuestionsCreated = aiUsage.used;
-  const aiQuestionsLimit = aiUsage.limit;
-  const aiQuestionsRemaining = aiUsage.remaining;
+  const canShare = isPROUser && Boolean(onOpenShareDialog);
+  const canEdit = isCreator && Boolean(onOpenEditModal);
+  const canDelete = isCreator && Boolean(onOpenDeleteDialog);
+  if (!canShare && !canEdit && !canDelete) return null;
 
   return (
     <div className="action-buttons-container py-[4px] flex items-center gap-2 justify-end w-full">
-      {/* AI Usage Info for PRO users */}
-      {isPROUser && (
-        <TooltipProvider>
-          <Tooltip delayDuration={300}>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" className="text-green-600 hover:text-green-700">
-                <Info className="h-4 w-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent className="p-4 max-w-xs bg-white">
-              <div className="space-y-2">
-                <p className="font-medium">Uso de IA</p>
-                {isAdmin ? (
-                  <p className="text-sm text-gray-600">
-                    Administrador: criação com IA ilimitada, sem limite mensal.
-                  </p>
-                ) : (
-                  <>
-                    <p className="text-sm text-gray-600">
-                      Você já criou {aiQuestionsCreated} de {aiQuestionsLimit} questões com IA neste mês.
-                    </p>
-                    <p className="text-sm text-gray-600">
-                      Restam {aiQuestionsRemaining} de {aiQuestionsLimit} neste mês, renova em {aiUsage.renewsAtLabel}.
-                    </p>
-                  </>
-                )}
-              </div>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      )}
       {/* Menu de três pontos */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="text-gray-600 hover:text-green-700">
+          <Button type="button" variant="ghost" size="icon" className="rounded-full text-[#AFAFAF] hover:bg-[#F7F7F7] hover:text-[#4B4B4B]" aria-label="Ações da questão">
             <MoreVertical className="h-5 w-5" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="bg-white border border-gray-200 shadow-lg">
-          {isPROUser && (
+        <DropdownMenuContent align="end" className="border-2 border-[#E5E5E5] border-b-4 border-b-[#D9D9D9] bg-white font-sans font-semibold text-[#4B4B4B] shadow-none">
+          {canShare && (
             <DropdownMenuItem onClick={onOpenShareDialog} className="flex items-center gap-2">
               <Share2 className="h-4 w-4" /> Compartilhar
             </DropdownMenuItem>
           )}
-          {isCreator && (
-            <DropdownMenuItem onClick={() => onOpenEditModal(question)} className="flex items-center gap-2">
+          {canEdit && (
+            <DropdownMenuItem onClick={() => onOpenEditModal?.(question)} className="flex items-center gap-2">
               <Edit className="h-4 w-4" /> Editar
             </DropdownMenuItem>
           )}
-          {isCreator && (
-            <DropdownMenuItem onClick={onOpenDeleteDialog} className="flex items-center gap-2 text-red-600">
+          {canDelete && (
+            <DropdownMenuItem onClick={onOpenDeleteDialog} className="flex items-center gap-2 font-semibold text-[#EA2B2B]">
               <Trash2 className="h-4 w-4" /> Excluir
             </DropdownMenuItem>
           )}

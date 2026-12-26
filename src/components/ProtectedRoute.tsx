@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { AlertCircle } from "lucide-react";
@@ -11,6 +11,7 @@ type ProtectedRouteProps = {
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const { user, loading, userProfile, signOut, updateUserProfile } = useAuth();
+  const location = useLocation();
   const [loadingTimeout, setLoadingTimeout] = useState(false);
   const [profileRefreshed, setProfileRefreshed] = useState(false);
 
@@ -103,13 +104,21 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   
   // Check if user has access based on profile fields
   if (userProfile) {
-    // Define as rotas permitidas para usuários não-PRO
-    const allowedRoutesForFree = ['/meus-quizzes', '/perfil', '/subscription']; // Incluindo /subscription para evitar loop
+    // Rotas do aluno gratuito logado: criar quiz com IA, treinar,
+    // Desafios/duelo (assistir, torcer, palpitar e testes grátis),
+    // revisão e perfil. A trava Premium fica dentro de cada tela/RPC.
+    // Sem /desafios aqui, clicar em Desafios na assinatura piscava e
+    // voltava para /subscription.
+    const allowedRoutesForFree = ['/quizzes', '/desafios', '/profile', '/revisao', '/subscription'];
+    const allowedPrefixesForFree = ['/quizzes/', '/quiz/', '/duelo/'];
+    const isAllowedForFree =
+      allowedRoutesForFree.includes(location.pathname) ||
+      allowedPrefixesForFree.some((prefix) => location.pathname.startsWith(prefix));
 
     // Primary check: if has_access is explicitly false, redirect to subscription page
     // But only if we're not on an allowed route for free users
     if (userProfile.has_access === false && 
-        !allowedRoutesForFree.includes(window.location.pathname)) {
+        !isAllowedForFree) {
       console.log("User does not have subscription access, redirecting to subscription page");
       return <Navigate to="/subscription" replace />;
     }
@@ -121,7 +130,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
         userProfile.manual_access !== true &&
         userProfile.plan !== 'pro' && 
         userProfile.plan !== 'assinante' &&
-        !allowedRoutesForFree.includes(window.location.pathname)) {
+        !isAllowedForFree) {
       console.log("User has no subscription access rights, redirecting to subscription page");
       return <Navigate to="/subscription" replace />;
     }

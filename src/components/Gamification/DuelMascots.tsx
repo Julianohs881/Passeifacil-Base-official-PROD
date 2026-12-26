@@ -118,7 +118,7 @@ function Mascot({ mood, variant, flip }: { mood: MascotMood; variant: "green" | 
   return (
     <div style={flip ? { transform: "scaleX(-1)" } : undefined}>
     <div className={`mascot mascot-${mood}`}>
-      <svg viewBox="0 0 180 190" className="h-28 w-28 overflow-visible sm:h-36 sm:w-36" role="img" aria-label="Mascote estudante de luvas de boxe">
+      <svg viewBox="0 0 180 190" className="h-24 w-24 overflow-visible sm:h-32 sm:w-32" role="img" aria-label="Mascote estudante de luvas de boxe">
         {/* sombra / chão */}
         <ellipse cx="90" cy="176" rx="52" ry="9" fill="#0f172a" opacity="0.14" />
         {(mood === "waiting" || mood === "countdown" || mood === "cheer" || mood === "win" || mood === "punch" || mood === "combo") && (
@@ -265,7 +265,7 @@ export default function DuelArena({
   const impact = starSide !== null;
 
   return (
-    <div className={`sticky top-[76px] z-30 mt-4 overflow-hidden rounded-3xl border-2 border-green-200 bg-gradient-to-b from-sky-100 via-emerald-50 to-amber-50 px-2 pb-3 pt-5 shadow-md sm:px-5 ${impact ? "arena-impact" : ""}`}>
+    <div className={`relative z-0 mt-4 overflow-hidden rounded-3xl border-2 border-green-200 bg-gradient-to-b from-sky-100 via-emerald-50 to-amber-50 px-2 pb-3 pt-5 shadow-md sm:px-5 ${impact ? "arena-impact" : ""}`}>
       <style>{duelMascotCss}</style>
       {topContent && <div className="relative z-40 -mt-2 mb-1">{topContent}</div>}
       {/* cordas do ringue */}

@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileText, Loader2, Sparkles, X } from "lucide-react";
@@ -17,9 +16,15 @@ export interface AIGenerateOptions {
   pdfGenerationCount?: PDFGenerationCount;
   pdfQuestionStart?: number;
   pdfImportBatchSize?: 10;
+  // Só no fluxo de quiz novo: nome e matéria mínimos, na mesma tela.
+  quizTitle?: string;
+  quizSubject?: string;
 }
 
 interface AIQuestionModalProps {
+  // "newQuiz": criar quiz novo direto com IA, sem formulário manual.
+  variant?: "question" | "newQuiz";
+  maxPdfGenerationCount?: PDFGenerationCount;
   isOpen: boolean;
   onClose: () => void;
   isLoading: boolean;
@@ -33,6 +38,8 @@ interface AIQuestionModalProps {
 }
 
 const AIQuestionModal: React.FC<AIQuestionModalProps> = ({
+  variant = "question",
+  maxPdfGenerationCount = 30,
   isOpen,
   onClose,
   isLoading,
@@ -41,7 +48,9 @@ const AIQuestionModal: React.FC<AIQuestionModalProps> = ({
 }) => {
   const [content, setContent] = useState("");
   const [contentType, setContentType] = useState<AIContentType>("text");
-  const [selectedMode, setSelectedMode] = useState<AIQuestionMode>("single");
+  const [selectedMode, setSelectedMode] = useState<AIQuestionMode>(variant === "newQuiz" ? "batch" : "single");
+  const [quizTitle, setQuizTitle] = useState("");
+  const [quizSubject, setQuizSubject] = useState("");
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [pdfFileName, setPdfFileName] = useState("");
   const [pdfError, setPdfError] = useState("");
@@ -90,6 +99,8 @@ const AIQuestionModal: React.FC<AIQuestionModalProps> = ({
       pdfGenerationCount,
       pdfQuestionStart,
       pdfImportBatchSize: 10,
+      quizTitle: quizTitle.trim() || undefined,
+      quizSubject: quizSubject.trim() || undefined,
     });
     if (success) {
       // Reset form
@@ -99,18 +110,20 @@ const AIQuestionModal: React.FC<AIQuestionModalProps> = ({
 
   const isSingleMode = selectedMode === "single";
   const isPDFMode = selectedMode === "pdf";
-  const selectedCount = isSingleMode ? 1 : 10;
-  const modalTitle = isPDFMode
-    ? "Usar PDF com IA"
-    : isSingleMode
-      ? "Criar 1 questão com IA"
-      : "Gerar 10 questões com IA";
-  const submitLabel = isPDFMode ? "Processar PDF" : isSingleMode ? "Criar questão" : "Gerar 10 questões";
+  const isNewQuiz = variant === "newQuiz";
+  const modalTitle = isNewQuiz
+    ? "Criar quiz com IA"
+    : isPDFMode
+      ? "Usar PDF com IA"
+      : isSingleMode
+        ? "Criar 1 questão com IA"
+        : "Gerar 10 questões com IA";
+  const submitLabel = isNewQuiz
+    ? "Criar quiz com IA"
+    : isPDFMode ? "Processar PDF" : isSingleMode ? "Criar questão" : "Gerar 10 questões";
   const supportText = isPDFMode
-    ? "Envie um PDF com questões prontas ou conteúdo de estudo. A IA irá importar as questões existentes ou criar questões a partir do conteúdo."
-    : isSingleMode
-      ? "Cole uma questão pronta, envie um print ou digite um conteúdo para a IA criar apenas uma questão."
-      : "Digite um tema ou envie uma imagem para a IA criar 10 questões.";
+    ? "Envie o PDF e a IA monta as questões."
+    : "Cole o conteúdo ou envie um print. A IA monta para você.";
   const textPlaceholder = isPDFMode
     ? ""
     : isSingleMode
@@ -196,59 +209,39 @@ const AIQuestionModal: React.FC<AIQuestionModalProps> = ({
           <X size={24} />
         </button>
         
-        <h2 className="text-xl font-semibold mb-2">{modalTitle}</h2>
-        <p className="mb-3 text-sm text-gray-600">{supportText}</p>
+        <h2 className="mb-1 text-2xl font-black lowercase text-[#46A302]">{modalTitle}</h2>
+        <p className="mb-4 text-sm font-semibold text-gray-500">{supportText}</p>
 
-        <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <button
-            type="button"
-            onClick={() => selectMode("single")}
-            disabled={isLoading}
-            className={`rounded-md border p-2.5 text-left transition-colors ${
-              isSingleMode
-                ? "border-green-600 bg-green-50 text-green-800"
-                : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            <span className="block text-sm font-semibold">Criar 1 questão</span>
-            <span className="mt-1 block text-xs text-gray-500">Organiza uma questão pronta ou cria apenas uma nova.</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => selectMode("batch")}
-            disabled={isLoading}
-            className={`rounded-md border p-2.5 text-left transition-colors ${
-              selectedMode === "batch"
-                ? "border-green-600 bg-green-50 text-green-800"
-                : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            <span className="block text-sm font-semibold">Gerar 10 questões</span>
-            <span className="mt-1 block text-xs text-gray-500">Cria 10 questões novas a partir do conteúdo.</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => selectMode("pdf")}
-            disabled={isLoading}
-            className={`rounded-md border p-2.5 text-left transition-colors ${
-              isPDFMode
-                ? "border-green-600 bg-green-50 text-green-800"
-                : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
-            }`}
-          >
-            <span className="block text-sm font-semibold">Usar PDF</span>
-            <span className="mt-1 block text-xs text-gray-500">Importa questões ou cria a partir de estudo.</span>
-          </button>
+        <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Quantidade de questões">
+          {([
+            { mode: "single" as AIQuestionMode, label: "1 questão" },
+            { mode: "batch" as AIQuestionMode, label: "10 questões" },
+            { mode: "pdf" as AIQuestionMode, label: "PDF" },
+          ]).map(({ mode, label }) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => selectMode(mode)}
+              disabled={isLoading}
+              aria-pressed={selectedMode === mode}
+              className={`rounded-full border-2 px-3.5 py-1.5 text-sm font-extrabold transition-colors ${
+                selectedMode === mode
+                  ? "border-[#58CC02] bg-[#D7FFB8] text-[#46A302]"
+                  : "border-[#E5E5E5] bg-white text-gray-500 hover:border-gray-300"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        
+
         <div className="mb-4">
           {isPDFMode ? (
-            <div className="space-y-4">
-              <label className="block text-sm font-medium">Envie um PDF com texto selecionável</label>
-              <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-300 bg-gray-50 p-4 text-center transition-colors hover:bg-gray-100">
-                <FileText className="mb-2 h-8 w-8 text-gray-400" />
-                <span className="text-sm font-medium text-green-700">Clique para enviar um PDF</span>
-                <span className="mt-1 text-xs text-gray-400">Máx. 10MB</span>
+            <div className="space-y-3">
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#E5E5E5] bg-white px-4 py-3 text-center transition-colors hover:bg-gray-50">
+                <FileText className="h-5 w-5 text-[#46A302]" />
+                <span className="text-sm font-extrabold text-[#46A302]">Enviar PDF</span>
+                <span className="text-xs font-semibold text-gray-400">máx. 10MB</span>
                 <input
                   type="file"
                   accept="application/pdf"
@@ -280,8 +273,8 @@ const AIQuestionModal: React.FC<AIQuestionModalProps> = ({
                     disabled={isLoading}
                   >
                     <option value={10}>Gerar 10 questões</option>
-                    <option value={20}>Gerar 20 questões</option>
-                    <option value={30}>Gerar 30 questões</option>
+                    {maxPdfGenerationCount >= 20 && <option value={20}>Gerar 20 questões</option>}
+                    {maxPdfGenerationCount >= 30 && <option value={30}>Gerar 30 questões</option>}
                   </select>
                 </label>
 
@@ -305,24 +298,19 @@ const AIQuestionModal: React.FC<AIQuestionModalProps> = ({
             </div>
           ) : (
             <>
-              <label className="block text-sm font-medium mb-2">
-                {contentType === "image"
-                  ? "Envie uma imagem da questão ou do conteúdo base"
-                  : `Digite ou cole o conteúdo para ${selectedCount === 1 ? "criar 1 questão" : "gerar 10 questões"}`}
+              <label className="mb-2 block text-sm font-extrabold text-gray-700">
+                {contentType === "image" ? "Imagem enviada" : "Conteúdo"}
               </label>
 
               {!imagePreview && (
                 <div className="mb-3">
                   <textarea
-                    className="w-full border rounded-md p-3 h-24 focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                    className="h-32 w-full rounded-2xl border-2 border-[#E5E5E5] p-3 font-semibold text-gray-700 outline-none transition-colors placeholder:font-semibold placeholder:text-gray-400 focus:border-[#58CC02]"
                     placeholder={textPlaceholder}
                     value={contentType === "text" ? content : ""}
                     onChange={handleTextChange}
                     disabled={isLoading}
                   />
-                  <p className="text-xs text-gray-500 mt-1">
-                    {supportText}
-                  </p>
                 </div>
               )}
 
@@ -331,15 +319,37 @@ const AIQuestionModal: React.FC<AIQuestionModalProps> = ({
                 onImageChange={handleImageChange}
                 disabled={isLoading}
               />
-              {imagePreview && (
-                <p className="text-xs text-gray-500 mt-1">
-                  {supportText}
-                </p>
-              )}
             </>
           )}
         </div>
         
+        {isNewQuiz && (
+          <details className="mb-4 rounded-2xl border-2 border-[#E5E5E5] px-3.5 py-2.5">
+            <summary className="cursor-pointer text-sm font-extrabold text-gray-500">Nome e matéria <span className="font-semibold text-gray-400">(opcional)</span></summary>
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                value={quizTitle}
+                onChange={(e) => setQuizTitle(e.target.value)}
+                placeholder="Nome do quiz"
+                aria-label="Nome do quiz (opcional)"
+                disabled={isLoading}
+                className="w-full rounded-xl border-2 border-[#E5E5E5] p-2.5 text-sm font-semibold outline-none focus:border-[#58CC02]"
+              />
+              <input
+                type="text"
+                value={quizSubject}
+                onChange={(e) => setQuizSubject(e.target.value)}
+                placeholder="Matéria"
+                aria-label="Matéria (opcional)"
+                disabled={isLoading}
+                className="w-full rounded-xl border-2 border-[#E5E5E5] p-2.5 text-sm font-semibold outline-none focus:border-[#58CC02]"
+              />
+            </div>
+            <p className="mt-2 text-xs font-semibold text-gray-400">Se deixar vazio, sai do conteúdo.</p>
+          </details>
+        )}
+
         {processingStep && (
           <div className="mb-4 p-3 bg-green-50 border border-green-100 rounded-md">
             <div className="flex items-center">
@@ -360,7 +370,7 @@ const AIQuestionModal: React.FC<AIQuestionModalProps> = ({
           <Button
             onClick={handleSubmit}
             disabled={isSubmitDisabled}
-            className="bg-green-600 hover:bg-green-700"
+            className="bg-[#58CC02] font-black uppercase shadow-[0_4px_0_#46A302] hover:bg-[#61E002] active:translate-y-0.5 active:shadow-[0_2px_0_#46A302]"
           >
             {isLoading ? (
               <>

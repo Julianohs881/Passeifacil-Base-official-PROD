@@ -22,6 +22,7 @@ export interface Quiz {
   area_of_interest?: string | null;
   subarea_of_interest?: string | null;
   share_code: string | null;
+  from_student_submissions?: boolean | null;
 }
 
 export interface Question {
@@ -65,8 +66,12 @@ export interface AnswerStats {
 
 export interface QuizResult {
   correctAnswers: number;
+  // Questões respondidas/acessíveis que entraram no resultado.
   totalQuestions: number;
   percentage: number;
+  incorrectAnswers?: number;
+  quizTotalQuestions?: number;
+  lockedQuestions?: number;
 }
 
 export interface UserProfile {
@@ -77,6 +82,7 @@ export interface UserProfile {
   avatar_url?: string;
   ai_questions_created?: number;
   ai_questions_month?: string | null;
+  ai_free_trial_quizzes_used?: number;
   ai_month_column_missing?: boolean;
   interest_areas?: string[];
   interest_subareas?: string[];

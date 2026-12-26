@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { Question } from "../types";
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/context/AuthContext";
 import { ShareCodeDialog } from "./Share/ShareCodeDialog";
 import QuizNavigationButtons from "./QuizNavigationButtons";
@@ -15,13 +14,16 @@ import QuestionExplanation from "./Question/QuestionExplanation";
 import DeleteQuestionDialog from "./Question/DeleteQuestionDialog";
 import { useQuestionShare } from "./Question/useQuestionShare";
 import FormattedText from "./Question/FormattedText";
-import { Flag } from "lucide-react";
+import { ArrowRight, Flag } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useAnswerStats } from "@/hooks/useAnswerStats";
+import AnswerStatsComponent from "./Question/AnswerStats";
 import { reportQuestion } from "@/lib/questionBank";
 import { useToast } from "@/hooks/use-toast";
 interface QuestionCardProps {
   question: Question;
   userAnswers: Record<string, number>;
-  handleAnswer: (optionIndex: number) => void;
+  handleAnswer: (optionIndex: number) => boolean | void;
   onOpenAddModal: () => void;
   onOpenEditModal: (question: Question) => void;
   onDeleteQuestion: (id: string) => void;
@@ -33,6 +35,19 @@ interface QuestionCardProps {
   isQuestionAccessible?: (index: number) => boolean;
   isProUser?: boolean;
   onUpgradeClick?: () => void;
+  answeredCount?: number;
+  progressTotal?: number;
+  retryIncorrectOnly?: boolean;
+  retryRemaining?: number;
+  showNextButton?: boolean;
+  nextButtonLabel?: string;
+  onNextButton?: () => void;
+  missingCount?: number;
+  onGoFirstUnanswered?: () => void;
+  floatingTimerActive?: boolean;
+  onRestart?: () => void;
+  restartLabel?: string;
+  restartDescription?: string;
 }
 const QuestionCard: React.FC<QuestionCardProps> = ({
   question,
@@ -48,13 +63,34 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
   onNext,
   isQuestionAccessible,
   isProUser = true,
-  onUpgradeClick
+  onUpgradeClick,
+  answeredCount = 0,
+  progressTotal,
+  retryIncorrectOnly = false,
+  retryRemaining = 0,
+  showNextButton = false,
+  nextButtonLabel = "Próxima questão",
+  onNextButton,
+  missingCount = 0,
+  onGoFirstUnanswered,
+  floatingTimerActive = false,
+  onRestart,
+  restartLabel,
+  restartDescription
 }) => {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [reported, setReported] = useState(false);
   const { toast } = useToast();
   const userAnswer = userAnswers[question.id];
   const isAnswered = userAnswer !== undefined;
+  const progressDenominator = Math.max(progressTotal || totalQuestions, 1);
+  const progressPercent = Math.min(100, Math.round((answeredCount / progressDenominator) * 100));
+  const { stats, loading: statsLoading, error: statsError } = useAnswerStats(
+    question.id,
+    isAnswered,
+    question.options.length,
+    question.correct_index,
+  );
   const {
     user,
     isPro
@@ -72,31 +108,42 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
     handleOpenShareDialog,
     handleCloseShareDialog
   } = useQuestionShare(question, isPROUser);
-  return <div className="flex flex-col h-full">
-      <Card className="mx-auto w-full max-w-3xl flex-1 rounded-[2rem] border-slate-200/70 p-5 shadow-none sm:overflow-auto sm:p-8 sm:shadow-[0_2px_10px_rgba(11,31,58,0.06),0_16px_40px_rgba(11,31,58,0.07)]">
-        {/* No celular, questão e progresso ficam fixos no topo ao rolar. */}
-        <div className="sticky top-[76px] z-20 -mx-2 mb-6 rounded-2xl bg-white px-2 py-2 shadow-[0_6px_18px_rgba(11,31,58,0.10)] ring-1 ring-slate-200/70 sm:static sm:mx-0 sm:rounded-none sm:p-0 sm:shadow-none sm:ring-0">
-          <div className="mb-2 flex items-center justify-between gap-3 sm:mb-3">
-            <Badge className="rounded-full bg-green-100 px-3 py-1 text-sm font-bold text-green-700 hover:bg-green-100">
-              Questão {currentIndex + 1} de {totalQuestions}
-            </Badge>
-            <span className="text-sm font-semibold text-slate-500">
-              {totalQuestions > 0 ? Math.round(((currentIndex + 1) / totalQuestions) * 100) : 0}%
+  return <div className={`flex flex-col ${showNextButton && onNextButton ? "pb-32 sm:pb-36" : ""}`}>
+      <Card className="mx-auto w-full max-w-3xl rounded-[1.75rem] border-2 border-[#E5E5E5] border-b-4 border-b-[#D9D9D9] bg-white p-5 font-sans shadow-none sm:p-8">
+        {/* Linha discreta de orientação, sem card fixo tampando o enunciado.
+            Com o cronômetro ativo, ele já mostra a questão atual no topo. */}
+        <div className="mb-5">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-semibold text-[#777777] sm:text-sm">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {!floatingTimerActive && (
+                <span className="font-extrabold text-[#1CB0F6]">
+                  Questão {currentIndex + 1} de {totalQuestions}
+                </span>
+              )}
+              {retryIncorrectOnly && (
+                <span className="font-extrabold text-[#B77900]">
+                  Revisão dos erros · faltam {retryRemaining}
+                </span>
+              )}
+            </div>
+            <span>
+              {answeredCount} respondida{answeredCount === 1 ? "" : "s"} · {progressPercent}%
             </span>
           </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={currentIndex + 1} aria-valuemin={1} aria-valuemax={totalQuestions}>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5E5E5]" role="progressbar" aria-valuenow={answeredCount} aria-valuemin={0} aria-valuemax={progressDenominator} aria-label="Questões respondidas">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-green-500 to-emerald-500 transition-[width] duration-300"
-              style={{ width: `${totalQuestions > 0 ? ((currentIndex + 1) / totalQuestions) * 100 : 0}%` }}
+              className="h-full rounded-full bg-[#58CC02]"
+              style={{ width: `${progressPercent}%` }}
             />
           </div>
         </div>
-        <div className="flex flex-col sm:flex-row justify-end items-start gap-3 mb-4">
-          
+        {(isCreator || isPROUser) && (
+        <div className="mb-2 flex justify-end">
           <QuestionActions question={question} isCreator={isCreator} onOpenEditModal={onOpenEditModal} onOpenDeleteDialog={() => setIsDeleteDialogOpen(true)} onOpenShareDialog={handleOpenShareDialog} />
         </div>
+        )}
 
-        <div className="mb-6 whitespace-pre-line text-lg font-medium leading-relaxed text-[#0B1F3A]">
+        <div className="mb-6 whitespace-pre-line text-[17px] font-extrabold leading-[1.55] tracking-[-0.01em] text-[#3C3C3C] [font-family:Nunito,system-ui,sans-serif] sm:text-xl">
           <FormattedText text={question.statement} />
         </div>
 
@@ -106,7 +153,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
             <img
               src={question.image_url}
               alt="Imagem da questão"
-              className="w-full max-h-96 object-contain rounded-3xl border border-slate-200 shadow-sm"
+              className="w-full max-h-96 rounded-3xl border-2 border-[#E5E5E5] border-b-4 border-b-[#D9D9D9] bg-white object-contain shadow-none"
               onError={(e) => {
                 // Fallback caso a imagem não carregue
                 const target = e.target as HTMLImageElement;
@@ -118,23 +165,54 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
 
         <QuestionOptions question={question} userAnswer={userAnswer} handleAnswer={handleAnswer} />
 
-        {/* Navigation Buttons - show for all devices below the question */}
+        <QuestionExplanation explanation={question.explanation} isVisible={isAnswered} />
+
+        {showNextButton && onNextButton && (
+          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:px-4 md:pl-[296px] md:pr-0">
+            <div className="mx-auto w-full max-w-[816px] md:px-6">
+              <div className="pointer-events-auto mx-auto w-full max-w-3xl rounded-[1.75rem] border-2 border-[#E5E5E5] border-b-4 border-b-[#D9D9D9] bg-white p-2 shadow-none">
+                <Button
+                  type="button"
+                  onClick={onNextButton}
+                  className="h-14 w-full touch-manipulation rounded-2xl border-b-4 border-b-[#46A302] bg-[#58CC02] text-base font-black uppercase tracking-wide text-white shadow-none transition duration-100 hover:bg-[#61E002] focus-visible:ring-[#58CC02] active:translate-y-[2px] active:border-b-2"
+                >
+                  {nextButtonLabel}
+                  <ArrowRight className="ml-2 h-5 w-5" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {isAnswered && (
+          <AnswerStatsComponent
+            stats={stats}
+            userAnswer={userAnswer}
+            loading={statsLoading}
+            error={statsError}
+          />
+        )}
+
+        {/* Uma navegação só, dentro do card e com texto. */}
         {onPrevious && onNext && (
-          <div className="mt-8 flex justify-center border-t border-slate-100 pt-6">
-            <QuizNavigationButtons 
-              currentIndex={currentIndex} 
-              totalQuestions={totalQuestions} 
-              onPrevious={onPrevious} 
+          <div className="mt-6 border-t-2 border-[#E5E5E5] pt-5">
+            <QuizNavigationButtons
+              currentIndex={currentIndex}
+              totalQuestions={totalQuestions}
+              onPrevious={onPrevious}
               onNext={onNext}
               isQuestionAccessible={isQuestionAccessible}
               isProUser={isProUser}
               onUpgradeClick={onUpgradeClick}
+              missingCount={missingCount}
+              onGoFirstUnanswered={onGoFirstUnanswered}
+              hideNext={showNextButton}
+              onRestart={onRestart}
+              restartLabel={restartLabel}
+              restartDescription={restartDescription}
             />
           </div>
         )}
-
-
-        <QuestionExplanation explanation={question.explanation} isVisible={isAnswered} />
 
         {isAnswered && user && (
           <div className="mt-4 flex justify-end">
@@ -152,7 +230,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
                   variant: result.ok ? "default" : "destructive",
                 });
               }}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-slate-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-extrabold text-[#777777] transition hover:bg-[#FFF1F1] hover:text-[#EA2B2B] disabled:opacity-60"
             >
               <Flag className="h-3.5 w-3.5" />
               {reported ? "Gabarito reclamado" : "Reclamar do gabarito"}

@@ -23,20 +23,18 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
 });
 
 export const signInWithGoogle = async () => {
-  // Detectar se está em produção ou desenvolvimento
-  const isProduction = window.location.hostname !== 'localhost';
-  const redirectUrl = isProduction 
-    ? `${window.location.origin}/auth/callback`
-    : `${window.location.origin.replace(':5173', ':8080')}/auth/callback`;
-  
+  // O retorno tem que ser na mesma origem de onde saiu: o codigo
+  // PKCE guarda o verificador no localStorage desta origem, e
+  // voltar para outra porta/dominio perde a sessao na troca.
+  const redirectUrl = `${window.location.origin}/auth/callback`;
+
+  // Sem pedir acesso offline nem forcar consentimento: nao
+  // usamos token do Google fora do login, e forcar a tela de
+  // consentimento a cada entrada so atrasa e pode derrubar o retorno.
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: redirectUrl,
-      queryParams: {
-        access_type: 'offline',
-        prompt: 'consent'
-      }
+      redirectTo: redirectUrl
     }
   });
 
@@ -55,11 +53,7 @@ export const signInWithEmail = async (email: string, password: string) => {
 };
 
 export const signUpWithEmail = async (email: string, password: string) => {
-  // Detectar se está em produção ou desenvolvimento
-  const isProduction = window.location.hostname !== 'localhost';
-  const redirectUrl = isProduction 
-    ? `${window.location.origin}/auth/callback`
-    : `${window.location.origin.replace(':5173', ':8080')}/auth/callback`;
+  const redirectUrl = `${window.location.origin}/auth/callback`;
   
   const { data, error } = await supabase.auth.signUp({
     email,

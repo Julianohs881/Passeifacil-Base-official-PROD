@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Question } from "@/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import {
   Drawer,
   DrawerContent,
-  DrawerTrigger,
   DrawerClose,
 } from "@/components/ui/drawer";
 import {
@@ -75,36 +74,7 @@ const SidebarQuestionList = ({
     }
     
     const status = questionsStatus[questionId] || 'unanswered';
-    console.log('SidebarQuestionList: getQuestionStatusClass', {
-      questionId,
-      index,
-      status,
-      questionsStatus: questionsStatus[questionId],
-      allQuestionsStatus: questionsStatus
-    });
     
-    switch (status) {
-      case 'correct':
-        return "correct";
-      case 'incorrect':
-        return "incorrect";
-      default:
-        return "pending";
-    }
-  };
-
-  // Get status class for question number
-  const getNumberStatusClass = (questionId: string, index: number) => {
-    if (currentQuestionIndex === index) {
-      return "current";
-    }
-    
-    // Verificar se a questão está bloqueada para usuários não-PRO
-    if (!isProUser && isQuestionAccessible && !isQuestionAccessible(index)) {
-      return "locked";
-    }
-    
-    const status = questionsStatus[questionId] || 'unanswered';
     switch (status) {
       case 'correct':
         return "correct";
@@ -119,7 +89,7 @@ const SidebarQuestionList = ({
   const getAriaLabel = (index: number, questionId: string) => {
     // Verificar se a questão está bloqueada para usuários não-PRO
     if (!isProUser && isQuestionAccessible && !isQuestionAccessible(index)) {
-      return `Questão ${index + 1} — bloqueada (requer plano PRO)`;
+      return `Questão ${index + 1} — bloqueada, recurso Premium`;
     }
     
     const status = questionsStatus[questionId] || 'unanswered';
@@ -132,253 +102,192 @@ const SidebarQuestionList = ({
     return `Questão ${index + 1} — ${statusText}`;
   };
 
-  // The actual question list component
-  const QuestionList = () => (
-    <>
-      <div className="p-4 border-b flex items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-extrabold text-[#0B1F3A]">Questões</h2>
+  const statusStyles = {
+    current: {
+      card: "border-[#BFE9FF] border-b-[#1CB0F6]",
+      number: "bg-[#1CB0F6] text-white",
+      text: "font-extrabold text-[#3C3C3C]",
+    },
+    correct: {
+      card: "border-[#D7FFB8] border-b-[#58CC02]",
+      number: "bg-[#58CC02] text-white",
+      text: "font-semibold text-[#4B4B4B]",
+    },
+    incorrect: {
+      card: "border-[#FFD7D7] border-b-[#FF4B4B]",
+      number: "bg-[#FF4B4B] text-white",
+      text: "font-semibold text-[#4B4B4B]",
+    },
+    locked: {
+      card: "border-[#E5E5E5] border-b-[#CFCFCF]",
+      number: "bg-[#AFAFAF] text-white",
+      text: "font-semibold text-[#777777]",
+    },
+    pending: {
+      card: "border-[#E5E5E5] border-b-[#D9D9D9]",
+      number: "bg-[#D9D9D9] text-[#777777]",
+      text: "font-semibold text-[#4B4B4B]",
+    },
+  } as const;
+
+  // Lista única para celular e computador: mesmo visual, mesmo clique
+  // e mesma acessibilidade nos dois lugares.
+  const QuestionList = ({ showClose = false }: { showClose?: boolean }) => (
+    <div className="flex h-full min-h-0 flex-col bg-white font-sans">
+      <div className="flex items-center justify-between gap-3 border-b-2 border-[#E5E5E5] px-4 py-3">
+        <h2 className="text-2xl font-black lowercase leading-none tracking-[-0.02em] text-[#58CC02]">
+          questões
+        </h2>
+        {showClose && (
+          <DrawerClose asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10 shrink-0 rounded-full border-2 border-[#E5E5E5] border-b-4 border-b-[#D9D9D9] bg-white text-[#777777] shadow-none hover:bg-[#F7F7F7] hover:text-[#4B4B4B] active:translate-y-0.5 active:border-b-2"
+              aria-label="Fechar questões"
+            >
+              <X size={20} strokeWidth={3} aria-hidden />
+            </Button>
+          </DrawerClose>
+        )}
       </div>
-      <div className="p-2 border-b bg-gray-50">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-medium text-slate-500">
-          <span className="flex items-center gap-1">
-            <span className="inline-block w-3 h-3 rounded-full bg-green-600"></span>
+
+      <div className="border-b-2 border-[#E5E5E5] bg-white px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-semibold text-[#777777]">
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-full bg-[#58CC02]" aria-hidden />
             Correta
           </span>
-          <span className="flex items-center gap-1">
-            <span className="inline-block w-3 h-3 rounded-full bg-red-500"></span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-full bg-[#FF4B4B]" aria-hidden />
             Incorreta
           </span>
-          <span className="flex items-center gap-1">
-            <span className="inline-block w-3 h-3 rounded-full bg-slate-300"></span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-full bg-[#D9D9D9]" aria-hidden />
             Não respondida
           </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-full bg-[#1CB0F6]" aria-hidden />
+            Atual
+          </span>
           {!isProUser && (
-            <span className="flex items-center gap-1">
-              <Lock className="w-3 h-3 text-gray-400" />
+            <span className="flex items-center gap-1.5">
+              <Lock className="h-3.5 w-3.5 text-[#AFAFAF]" aria-hidden />
               Bloqueada
             </span>
           )}
         </div>
       </div>
-      <ScrollArea className="h-[calc(100%-110px)]">
-        <div className="p-3">
+
+      <ScrollArea className="min-h-0 flex-1">
+        <div className="space-y-2.5 p-3">
           {questions.map((question, index) => {
-            const statusClass = getQuestionStatusClass(question.id, index);
-            const numberStatusClass = getNumberStatusClass(question.id, index);
+            const statusClass = getQuestionStatusClass(question.id, index) as keyof typeof statusStyles;
+            const styles = statusStyles[statusClass];
             const isCurrent = currentQuestionIndex === index;
 
             return (
-              <div
+              <button
+                type="button"
                 key={question.id}
                 onClick={() => handleQuestionSelect(index)}
-                className={`flex cursor-pointer mb-2 p-3 rounded-2xl transition-colors
-                  ${
-                    isCurrent
-                      ? "bg-[#E7F1FF] border-l-4 border-[#16A34A]"
-                      : statusClass === "locked"
-                        ? "bg-gray-100 border-l-4 border-gray-300 opacity-60"
-                        : statusClass === "correct"
-                          ? "bg-[#D1F7E9] border-l-4 border-[#198754]"
-                          : statusClass === "incorrect"
-                            ? "bg-[#FDEDEB] border-l-4 border-[#DC3545]"
-                            : "bg-white border-l-4 border-[#ADB5BD]"
-                  }`}
-                aria-current={isCurrent}
+                className={`flex w-full cursor-pointer items-start gap-3 rounded-2xl border-2 border-b-4 bg-white p-3 text-left shadow-none transition-[border-color,transform] duration-100 [font-family:Nunito,system-ui,sans-serif] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1CB0F6] focus-visible:ring-offset-2 active:translate-y-0.5 active:border-b-2 ${styles.card}`}
+                aria-current={isCurrent ? "true" : undefined}
                 aria-label={getAriaLabel(index, question.id)}
               >
-                <div className="flex-shrink-0 mr-3">
-                  <div 
-                    className={`w-8 h-8 flex items-center justify-center text-white font-medium rounded ${
-                      numberStatusClass === "current"
-                        ? "bg-[#16A34A]"
-                        : numberStatusClass === "locked"
-                          ? "bg-gray-400"
-                          : numberStatusClass === "correct"
-                            ? "bg-green-600"
-                            : numberStatusClass === "incorrect"
-                              ? "bg-red-500"
-                              : "bg-slate-300"
-                    }`}
-                  >
-                    {numberStatusClass === "locked" ? (
-                      <Lock className="w-4 h-4" />
-                    ) : (
-                      index + 1
-                    )}
-                  </div>
-                </div>
-                <div className="overflow-hidden">
-                  <p className={`text-[14px] line-clamp-2 ${
-                    statusClass === "locked"
-                      ? "text-gray-500"
-                      : statusClass === "correct"
-                        ? "text-[#155D40]"
-                        : statusClass === "incorrect"
-                          ? "text-[#B02A1D]"
-                          : "text-[#212529]"
-                  }`}>
-                    {question.statement}
-                  </p>
-                </div>
-              </div>
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-black ${styles.number}`}
+                  aria-hidden
+                >
+                  {statusClass === "locked" ? (
+                    <Lock className="h-4 w-4" strokeWidth={3} />
+                  ) : (
+                    index + 1
+                  )}
+                </span>
+                <span className={`min-w-0 flex-1 pt-1 text-[15px] leading-snug ${styles.text}`}>
+                  <span className="line-clamp-2">{question.statement}</span>
+                </span>
+              </button>
             );
           })}
         </div>
       </ScrollArea>
-    </>
+    </div>
+  );
+
+  const upgradeDialog = (
+    <Dialog open={isUpgradeModalOpen} onOpenChange={setIsUpgradeModalOpen}>
+      <DialogContent className="border-2 border-[#E5E5E5] border-b-4 border-b-[#D9D9D9] bg-white font-sans shadow-none sm:max-w-md">
+        <DialogHeader>
+          <div className="mb-2 flex items-center gap-2">
+            <Crown className="h-6 w-6 text-[#FFC800]" aria-hidden />
+            <DialogTitle className="text-xl font-extrabold text-[#3C3C3C]">
+              Questão Premium
+            </DialogTitle>
+          </div>
+          <DialogDescription className="font-semibold text-[#777777]">
+            Esta questão está bloqueada no plano gratuito. Assine para liberar todas as questões do quiz.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="border-2 border-[#E5E5E5] border-b-4 border-b-[#D9D9D9] bg-white font-extrabold text-[#777777] shadow-none hover:bg-[#F7F7F7] active:translate-y-0.5 active:border-b-2"
+            onClick={() => setIsUpgradeModalOpen(false)}
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            className="border-b-4 border-b-[#46A302] bg-[#58CC02] font-black uppercase tracking-wide text-white shadow-none hover:bg-[#61E002] active:translate-y-0.5 active:border-b-2"
+            onClick={() => {
+              setIsUpgradeModalOpen(false);
+              onUpgradeClick?.();
+            }}
+          >
+            Assinar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 
   if (isMobile) {
     return (
       <>
         <Button
-          variant="ghost"
-          size="icon"
-          className="fixed top-4 left-4 z-50 md:hidden"
+          type="button"
+          variant="outline"
+          size="sm"
+          className="m-2 self-start rounded-full border-2 border-[#E5E5E5] border-b-4 border-b-[#D9D9D9] bg-white font-black text-[#4B4B4B] shadow-none hover:bg-[#F7F7F7] active:translate-y-0.5 active:border-b-2 md:hidden"
           onClick={() => setIsDrawerOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={isDrawerOpen}
         >
-          <Menu size={24} />
-          <span className="sr-only">Open question list</span>
+          <Menu size={18} strokeWidth={3} className="mr-2" aria-hidden />
+          Questões
         </Button>
 
         <Drawer open={isDrawerOpen} onOpenChange={setIsDrawerOpen}>
-          <DrawerContent className="w-[80vw] max-w-[320px] h-full p-0">
-            <div className="flex flex-col h-full">
-              <div className="p-4 border-b flex items-center justify-between gap-2">
-                <h2 className="font-display text-lg font-extrabold text-[#0B1F3A]">Questões</h2>
-                <DrawerClose asChild>
-                  <Button variant="ghost" size="icon">
-                    <X size={18} />
-                    <span className="sr-only">Close</span>
-                  </Button>
-                </DrawerClose>
-              </div>
-              <div className="p-2 border-b bg-gray-50">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-medium text-slate-500">
-                  <span className="flex items-center gap-1">
-                    <span className="inline-block w-3 h-3 rounded-full bg-green-600"></span>
-                    Correta
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="inline-block w-3 h-3 rounded-full bg-red-500"></span>
-                    Incorreta
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <span className="inline-block w-3 h-3 rounded-full bg-slate-300"></span>
-                    Não respondida
-                  </span>
-                </div>
-              </div>
-              <ScrollArea className="h-[calc(100%-110px)]">
-                <div className="p-3">
-                  {questions.map((question, index) => {
-                    const statusClass = getQuestionStatusClass(question.id, index);
-                    const numberStatusClass = getNumberStatusClass(question.id, index);
-                    const isCurrent = currentQuestionIndex === index;
-
-                    return (
-                      <div
-                        key={question.id}
-                        onClick={() => handleQuestionSelect(index)}
-                        className={`flex cursor-pointer mb-2 p-3 rounded-2xl transition-colors
-                          ${
-                            isCurrent
-                              ? "bg-[#E7F1FF] border-l-4 border-[#16A34A]"
-                              : statusClass === "correct"
-                                ? "bg-[#D1F7E9] border-l-4 border-[#198754]"
-                                : statusClass === "incorrect"
-                                  ? "bg-[#FDEDEB] border-l-4 border-[#DC3545]"
-                                  : "bg-white border-l-4 border-[#ADB5BD]"
-                          }`}
-                        aria-current={isCurrent}
-                        aria-label={getAriaLabel(index, question.id)}
-                      >
-                        <div className="flex-shrink-0 mr-3">
-                          <div 
-                            className={`w-8 h-8 flex items-center justify-center text-white font-medium rounded ${
-                              numberStatusClass === "current"
-                                ? "bg-[#16A34A]"
-                                : numberStatusClass === "correct"
-                                  ? "bg-green-600"
-                                  : numberStatusClass === "incorrect"
-                                    ? "bg-red-500"
-                                    : "bg-slate-300"
-                            }`}
-                          >
-                            {index + 1}
-                          </div>
-                        </div>
-                        <div className="overflow-hidden">
-                          <p className={`text-[14px] line-clamp-2 ${
-                            statusClass === "correct"
-                              ? "text-[#155D40]"
-                              : statusClass === "incorrect"
-                                ? "text-[#B02A1D]"
-                                : "text-[#212529]"
-                          }`}>
-                            {question.statement}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </ScrollArea>
-            </div>
+          <DrawerContent className="h-full w-[86vw] max-w-[340px] border-r-2 border-[#E5E5E5] bg-white p-0 shadow-none">
+            <QuestionList showClose />
           </DrawerContent>
         </Drawer>
+        {upgradeDialog}
       </>
     );
   }
 
   return (
     <>
-      <div className="w-[280px] border-r flex-shrink-0 h-full bg-gray-50 hidden md:flex md:flex-col">
+      <aside className="sticky top-24 m-4 mr-0 hidden h-[calc(100vh-8rem)] w-[300px] flex-shrink-0 flex-col overflow-hidden rounded-3xl border-2 border-[#E5E5E5] border-b-4 border-b-[#D9D9D9] bg-white shadow-none md:flex" aria-label="Lista de questões">
         <QuestionList />
-      </div>
+      </aside>
       
-      {/* Modal de Upgrade PRO */}
-      <Dialog open={isUpgradeModalOpen} onOpenChange={setIsUpgradeModalOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <div className="flex items-center gap-2 mb-2">
-              <Crown className="h-6 w-6 text-amber-500" />
-              <DialogTitle>Upgrade para PRO</DialogTitle>
-            </div>
-            <DialogDescription>
-              Esta questão está bloqueada no plano gratuito. Faça upgrade para PRO e tenha acesso a todas as questões do quiz!
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4">
-            <div className="bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-200 rounded-2xl p-4">
-              <h4 className="font-semibold text-amber-800 mb-2">Benefícios do PRO:</h4>
-              <ul className="text-sm text-amber-700 space-y-1">
-                <li>• Acesso a 100% das questões</li>
-                <li>• Criação ilimitada de quizzes</li>
-                <li>• Recursos avançados de IA</li>
-                <li>• Suporte prioritário</li>
-              </ul>
-            </div>
-          </div>
-          <DialogFooter className="flex gap-2">
-            <Button 
-              variant="outline" 
-              onClick={() => setIsUpgradeModalOpen(false)}
-            >
-              Cancelar
-            </Button>
-            <Button 
-              className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 border-0"
-              onClick={() => {
-                setIsUpgradeModalOpen(false);
-                onUpgradeClick?.();
-              }}
-            >
-              Fazer Upgrade
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {upgradeDialog}
     </>
   );
 };

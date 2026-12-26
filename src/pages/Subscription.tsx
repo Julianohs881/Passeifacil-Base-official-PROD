@@ -5,13 +5,14 @@ import { useToast } from "@/hooks/use-toast";
 import { useStripeSubscription } from "@/hooks/useStripeSubscription";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Check, X, Loader2, RefreshCw, AlertCircle } from "lucide-react";
+import { Check, Loader2, RefreshCw, AlertCircle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import PlanUpgradeDialog from '@/components/PlanUpgradeDialog';
+import ChoosePaymentModal from '@/components/ChoosePaymentModal';
+import PasseiCharacter from '@/components/PasseiCharacters';
 
 const Subscription = () => {
   const { user, userProfile, updateUserProfile, signOut, isPro } = useAuth();
-  const { createCheckoutSession, verifySubscriptionStatus, isLoading, fixInconsistentProfile } = useStripeSubscription();
+  const { createCheckoutSession, verifySubscriptionStatus, isLoading, fixInconsistentProfile, openCustomerPortal } = useStripeSubscription();
   const { toast } = useToast();
   const navigate = useNavigate();
   
@@ -23,7 +24,8 @@ const Subscription = () => {
   const [isRetrying, setIsRetrying] = useState(false);
   const [shouldContinueChecking, setShouldContinueChecking] = useState(true);
   const timeoutsRef = useRef<NodeJS.Timeout[]>([]);
-  const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(false);
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'annual'>('monthly');
 
   useEffect(() => {
     const checkSubscriptionStatus = async () => {
@@ -339,123 +341,100 @@ const Subscription = () => {
   }
 
   return (
-    <div className="container max-w-5xl py-10 sm:py-14 px-4">
-      <div className="mb-12 text-center"><span className="mb-3 inline-flex items-center rounded-full bg-green-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-green-700">Planos</span><h1 className="page-title">Assinatura Passei Fácil</h1><p className="page-subtitle mx-auto mt-3 max-w-xl">Comece grátis e evolua para o Premium quando quiser criar sem limites de questões.</p></div>
-      
-      <div className="grid items-stretch gap-6 mb-12 md:grid-cols-2">
-        {/* Plano Gratuito */}
-        <Card className="rounded-[2rem] border-slate-200/80 shadow-[0_2px_10px_rgba(11,31,58,0.06)]">
-          <CardHeader className="rounded-t-[2rem] bg-slate-50 pb-6">
-            <CardTitle className="font-display text-2xl font-extrabold text-center text-[#0B1F3A]">Plano Gratuito</CardTitle>
-            <CardDescription className="text-gray-600 text-center">
-              Limitado mas funcional
-            </CardDescription>
+    <div className="mx-auto w-full max-w-5xl bg-white px-4 pb-28 pt-4 font-sans sm:px-6 sm:pt-7 md:pb-12">
+      <div className="mb-4 flex flex-col items-center text-center">
+        <PasseiCharacter variant="plan" bodyColor="#58cc02" className="h-24 w-24 sm:h-28 sm:w-28" label="" />
+        <span className="mb-2 inline-flex rounded-full bg-[#d7ffb8] px-3 py-1 text-[11px] font-black uppercase tracking-wide text-[#46a302]">planos</span>
+        <h1 className="font-display text-[30px] font-black lowercase leading-none text-[#58CC02] sm:text-4xl">assinatura passei fácil</h1>
+        <p className="mt-2 max-w-md text-sm font-bold leading-snug text-[#777] sm:text-base">No anual no cartão, Premium sai por metade. Pix continua no mensal.</p>
+      </div>
+
+      <div className="grid items-stretch gap-4 pt-3 lg:grid-cols-3 lg:pt-12">
+        <Card className="order-3 flex w-full flex-col overflow-hidden rounded-[28px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#1cb0f6] lg:order-1">
+          <CardHeader className="space-y-1 px-5 pb-2 pt-5">
+            <CardTitle className="text-center font-display text-[22px] font-black lowercase text-[#4b4b4b]">grátis</CardTitle>
+            <CardDescription className="text-center font-bold text-[#777]">Para criar e desafiar</CardDescription>
           </CardHeader>
-          
-          <CardContent className="pt-6">
-            <div className="text-center mb-4">
-              <p className="font-display text-4xl font-extrabold text-[#0B1F3A]">R$ 0,00<span className="text-base font-normal text-gray-500">/mês</span></p>
-            </div>
-            
-            <ul className="space-y-3">
-              {[
-                "Criar seus próprios quizzes",
-                "Explorar quizzes da comunidade",
-                "Responder até 3 questões por quiz da comunidade",
-                "Perguntas e respostas gratuitas na comunidade",
-                "Suporte básico"
-              ].map((feature, index) => (
-                <li key={index} className="flex items-center">
-                  <Check className="h-4 w-4 text-green-500 mr-2 flex-shrink-0" />
-                  <span className="text-sm">{feature}</span>
-                </li>
-              ))}
-              
-              {[
-                "Sem criação com IA",
-                "Sem compartilhamento",
-                "Sem importação"
-              ].map((feature, index) => (
-                <li key={index} className="flex items-center">
-                  <X className="h-4 w-4 text-red-500 mr-2 flex-shrink-0" />
-                  <span className="text-sm text-gray-500">{feature}</span>
-                </li>
+          <CardContent className="flex-1 px-5 pb-4 pt-2">
+            <p className="mb-4 text-center font-display text-4xl font-black text-[#3d3d3d]">R$ 0<span className="text-base font-bold text-[#999]">/mês</span></p>
+            <ul className="space-y-2">
+              {["Criar quiz com IA","Duelo de quiz de usuário","Perguntas grátis","Assistir, torcer e palpitar","Mandar prova"].map((feature) => (
+                <li key={feature} className="flex items-start gap-2"><Check className="mt-0.5 h-5 w-5 shrink-0 text-[#58cc02]" strokeWidth={3} /><span className="text-sm font-bold leading-snug text-[#4b4b4b]">{feature}</span></li>
               ))}
             </ul>
           </CardContent>
-          
-          <CardFooter>
-            <Button variant="outline" className="w-full" disabled>
-              Plano Atual
-            </Button>
+          <CardFooter className="px-5 pb-5 pt-0">
+            {user && !isPro() ? (
+              <Button variant="outline" className="h-12 w-full rounded-2xl border-2 border-[#e5e5e5] bg-white font-black uppercase text-[#afafaf] shadow-[0_4px_0_#e5e5e5]" disabled>Seu plano atual</Button>
+            ) : (
+              <Button variant="outline" className="h-12 w-full rounded-2xl border-2 border-[#e5e5e5] bg-white font-black uppercase text-[#1cb0f6] shadow-[0_4px_0_#e5e5e5] transition active:translate-y-[2px] active:shadow-[0_2px_0_#e5e5e5]" onClick={() => navigate("/register")}>Começar grátis</Button>
+            )}
           </CardFooter>
         </Card>
 
-        {/* Plano Premium */}
-        <Card className="relative rounded-[2rem] border-2 border-green-500 shadow-[0_20px_48px_rgba(22,163,74,0.20)] md:-my-3">
-          <div className="absolute -top-3 left-1/2 transform -translate-x-1/2">
-            <span className="rounded-full bg-green-600 px-4 py-1.5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(22,163,74,0.35)]">
-              Recomendado
-            </span>
-          </div>
-          
-          <CardHeader className="brand-hero rounded-t-[1.9rem] pb-7 pt-9 text-white">
-            <CardTitle className="font-display text-[28px] font-extrabold text-center text-white">Assinatura Premium</CardTitle>
-            <CardDescription className="text-green-100 text-center">
-              Acesso completo a todas as funcionalidades
-            </CardDescription>
+        <Card className="order-2 flex w-full flex-col overflow-hidden rounded-[28px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#ff9600] lg:order-3">
+          <CardHeader className="space-y-1 px-5 pb-2 pt-5">
+            <CardTitle className="text-center font-display text-[22px] font-black lowercase text-[#4b4b4b]">premium mensal</CardTitle>
+            <CardDescription className="text-center font-bold text-[#777]">Pix ou cartão</CardDescription>
           </CardHeader>
-          
-          <CardContent className="pt-6">
-            <div className="text-center mb-4">
-              <p className="font-display text-5xl font-extrabold text-[#0B1F3A]">R$ 19,90<span className="text-base font-normal text-gray-500">/mês</span></p>
-            </div>
-            
-            <ul className="space-y-3 mt-6">
-              {[
-                "Criação de quizzes sem limite de quantidade",
-                "Responder quizzes da comunidade sem limite de questões",
-                "Atividades e materiais da comunidade para baixar",
-                "Compartilhamento de quizzes",
-                "Geração de questões com IA (50/mês)",
-                "Importação de quizzes",
-                "Quizzes públicos e privados",
-                "Suporte prioritário"
-              ].map((feature, index) => (
-                <li key={index} className="flex items-center">
-                  <Check className="h-5 w-5 text-green-500 mr-2 flex-shrink-0" />
-                  <span>{feature}</span>
-                </li>
+          <CardContent className="flex-1 px-5 pb-4 pt-2">
+            <p className="text-center font-display text-4xl font-black text-[#3d3d3d]">R$ 19,90<span className="text-base font-bold text-[#999]">/mês</span></p>
+            <p className="mb-4 mt-1 text-center text-sm font-bold text-[#999]">R$ 238,80 em 12 meses</p>
+            <ul className="space-y-2">
+              {["Provas da comunidade","Duelo da comunidade","Mais IA para criar quizzes","Moedas para duelos"].map((feature) => (
+                <li key={feature} className="flex items-start gap-2"><Check className="mt-0.5 h-5 w-5 shrink-0 text-[#58cc02]" strokeWidth={3} /><span className="text-sm font-bold leading-snug text-[#4b4b4b]">{feature}</span></li>
               ))}
             </ul>
           </CardContent>
-          
-          <CardFooter>
-            {/* Se o usuário for PRO, mostra botão de gerenciar. Caso contrário, mostra assinar. */}
+          <CardFooter className="px-5 pb-5 pt-0">
             {isPro() ? (
-               <Button 
-                className="h-14 w-full rounded-full bg-green-600 text-lg font-bold text-white shadow-[0_12px_28px_rgba(22,163,74,0.35)] hover:bg-green-700"
-                onClick={() => navigate("/profile")}
-                disabled={isLoading}
-              >
-                Gerenciar Assinatura
-              </Button>
+              <Button className="h-12 w-full whitespace-normal rounded-2xl bg-[#58CC02] px-3 text-base font-black uppercase leading-tight text-white shadow-[0_4px_0_#46A302] transition hover:bg-[#61E002] active:translate-y-[2px] active:shadow-[0_2px_0_#46A302]" onClick={() => void openCustomerPortal()} disabled={isLoading}>{isLoading ? "Abrindo gestão..." : "Gerenciar assinatura"}</Button>
             ) : (
-               <Button 
-                className="h-14 w-full rounded-full bg-green-600 text-lg font-bold text-white shadow-[0_12px_28px_rgba(22,163,74,0.35)] hover:bg-green-700"
-                onClick={() => setUpgradeDialogOpen(true)}
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <span className="flex items-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin" /> Processando...
-                  </span>
-                ) : "Assinar Agora"}
+              <Button className="h-12 w-full whitespace-normal rounded-2xl bg-[#58CC02] px-3 text-base font-black uppercase leading-tight text-white shadow-[0_4px_0_#46A302] transition hover:bg-[#61E002] active:translate-y-[2px] active:shadow-[0_2px_0_#46A302]" onClick={() => { setSelectedPlan("monthly"); user ? setPaymentModalOpen(true) : navigate("/register?plano=premium"); }} disabled={isLoading}>
+                {isLoading ? <span className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Processando...</span> : "Assinar mensal"}
+              </Button>
+            )}
+          </CardFooter>
+        </Card>
+
+        <Card className="relative order-1 flex w-full flex-col overflow-visible rounded-[28px] border-2 border-[#58CC02] bg-[#f7fff0] shadow-[0_4px_0_#46A302] lg:order-2 lg:-translate-y-8">
+          <div className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap">
+            <span className="rounded-full bg-[#ffc800] px-4 py-1.5 text-sm font-black text-[#7a5b00] shadow-[0_3px_0_#e0a800]">metade do preço</span>
+          </div>
+          <CardHeader className="space-y-1 rounded-t-[26px] bg-[#d7ffb8] px-5 pb-3 pt-7">
+            <CardTitle className="text-center font-display text-[24px] font-black lowercase text-[#46a302]">premium anual</CardTitle>
+            <CardDescription className="text-center font-bold text-[#4b7a2b]">Só no cartão · cancele quando quiser</CardDescription>
+          </CardHeader>
+          <CardContent className="flex-1 px-5 pb-4 pt-4">
+            <p className="text-center font-display text-[42px] font-black leading-none text-[#3d3d3d]">R$ 9,90<span className="text-base font-bold text-[#999]">/mês</span></p>
+            <div className="mx-auto mt-3 max-w-xs rounded-2xl bg-white px-3 py-2 text-center text-sm font-black leading-snug text-[#46a302]">Total R$ 118,80/ano no cartão<br /><span className="font-bold">Você economiza R$ 120,00</span></div>
+            <p className="mt-2 text-center text-xs font-bold text-[#777]">Cobrança anual recorrente. Cancele quando quiser.</p>
+            <ul className="mt-4 space-y-2">
+              {["Tudo do Premium mensal","Sem pagar Pix todo mês","Provas e duelo liberados","Mais IA para criar quizzes"].map((feature) => (
+                <li key={feature} className="flex items-start gap-2"><Check className="mt-0.5 h-5 w-5 shrink-0 text-[#58cc02]" strokeWidth={3} /><span className="text-sm font-bold leading-snug text-[#4b4b4b]">{feature}</span></li>
+              ))}
+            </ul>
+          </CardContent>
+          <CardFooter className="px-5 pb-5 pt-0">
+            {isPro() ? (
+              <Button className="h-12 w-full whitespace-normal rounded-2xl bg-[#58CC02] px-3 text-base font-black uppercase leading-tight text-white shadow-[0_4px_0_#46A302] transition hover:bg-[#61E002] active:translate-y-[2px] active:shadow-[0_2px_0_#46A302]" onClick={() => void openCustomerPortal()} disabled={isLoading}>{isLoading ? "Abrindo gestão..." : "Gerenciar assinatura"}</Button>
+            ) : (
+              <Button className="h-12 w-full whitespace-normal rounded-2xl bg-[#58CC02] px-3 text-base font-black uppercase leading-tight text-white shadow-[0_4px_0_#46A302] transition hover:bg-[#61E002] active:translate-y-[2px] active:shadow-[0_2px_0_#46A302]" onClick={() => { setSelectedPlan("annual"); user ? setPaymentModalOpen(true) : navigate("/register?plano=premium-anual"); }} disabled={isLoading}>
+                {isLoading ? <span className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Processando...</span> : "Assinar anual"}
               </Button>
             )}
           </CardFooter>
         </Card>
       </div>
+
+      <details className="mx-auto mt-5 max-w-3xl rounded-[24px] border-2 border-[#e5e5e5] bg-white px-5 py-4 text-left shadow-[0_4px_0_#e5e5e5]">
+        <summary className="cursor-pointer font-display text-base font-black lowercase text-[#4b4b4b]">como funciona</summary>
+        <div className="mt-3 space-y-2 text-sm font-semibold leading-relaxed text-[#777]">
+          <p><strong className="text-[#4b4b4b]">Anual no cartão:</strong> cobrança de R$ 118,80 hoje, equivalente a R$ 9,90/mês. Renova uma vez por ano pelo mesmo valor, salvo mudança avisada antes. Você pode cancelar quando quiser e continua Premium até o fim do período já pago.</p>
+          <p><strong className="text-[#4b4b4b]">Mensal no cartão:</strong> R$ 19,90 por mês, com renovação mensal até cancelar.</p>
+          <p><strong className="text-[#4b4b4b]">Mensal no Pix:</strong> R$ 19,90 por 30 dias. Para continuar depois, é preciso pagar novamente.</p>
+        </div>
+      </details>
 
       {/* Se o usuário for PRO, não mostra a seção de erro/retry. */}
 
@@ -486,7 +465,7 @@ const Subscription = () => {
         </Alert>
       )}
 
-      <PlanUpgradeDialog isOpen={upgradeDialogOpen} onClose={() => setUpgradeDialogOpen(false)} />
+      <ChoosePaymentModal open={paymentModalOpen} onOpenChange={setPaymentModalOpen} userEmail={userProfile?.email || user?.email || ""} plan={selectedPlan} />
     </div>
   );
 };

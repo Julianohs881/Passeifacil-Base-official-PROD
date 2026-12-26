@@ -206,19 +206,14 @@ const ProfileInterestAreas: React.FC = () => {
 
   if (interestAreasLoading) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <span>🎯</span>
-            Áreas de Interesse
-          </CardTitle>
-          <CardDescription>
-            Personalize suas recomendações de conteúdo
-          </CardDescription>
+      <Card className="overflow-hidden rounded-[28px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#a570ff]">
+        <CardHeader className="px-5 pb-2 pt-5 sm:px-6">
+          <CardTitle className="font-display text-[24px] font-black lowercase text-[#58CC02]">áreas de interesse</CardTitle>
+          <CardDescription className="font-bold text-[#777]">Para recomendações da sua matéria</CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-center p-8">
-            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-green-500"></div>
+        <CardContent className="px-5 pb-5 pt-3 sm:px-6">
+          <div className="flex items-center justify-center p-6">
+            <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-t-2 border-[#58CC02]"></div>
           </div>
         </CardContent>
       </Card>
@@ -226,24 +221,19 @@ const ProfileInterestAreas: React.FC = () => {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
+    <Card className="overflow-hidden rounded-[28px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#a570ff]">
+      <CardHeader className="px-5 pb-2 pt-5 sm:px-6">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <CardTitle className="flex items-center gap-2">
-              <span>🎯</span>
-              Áreas de Interesse
-            </CardTitle>
-            <CardDescription>
-              Personalize suas recomendações de conteúdo
-            </CardDescription>
+            <CardTitle className="font-display text-[24px] font-black lowercase leading-tight text-[#58CC02]">áreas de interesse</CardTitle>
+            <CardDescription className="mt-1 font-bold text-[#777]">Para recomendações da sua matéria</CardDescription>
           </div>
           {!isEditing && (
             <Button
               variant="outline"
               size="sm"
               onClick={() => setIsEditing(true)}
-              className="flex items-center gap-2"
+              className="flex shrink-0 items-center gap-2 rounded-2xl border-2 border-[#e5e5e5] bg-white font-black uppercase text-[#1cb0f6] shadow-[0_3px_0_#e5e5e5] transition active:translate-y-[2px] active:shadow-[0_1px_0_#e5e5e5]"
             >
               <Edit3 className="h-4 w-4" />
               Editar
@@ -252,7 +242,7 @@ const ProfileInterestAreas: React.FC = () => {
         </div>
       </CardHeader>
       
-      <CardContent>
+      <CardContent className="px-5 pb-5 pt-3 sm:px-6 sm:pb-6">
         {!isEditing ? (
           // Modo visualização
           <div className="space-y-4">
@@ -260,7 +250,7 @@ const ProfileInterestAreas: React.FC = () => {
               <div className="space-y-3">
                 {selectedAreas.length > 0 && (
                   <div>
-                    <h4 className="text-sm font-medium text-gray-700 mb-2">Áreas de Interesse</h4>
+                    <h4 className="mb-2 text-sm font-black text-[#4b4b4b]">Áreas de Interesse</h4>
                     <div className="flex flex-wrap gap-2">
                       {selectedAreas.map(areaId => {
                         const area = getSelectedArea(areaId);
@@ -270,7 +260,7 @@ const ProfileInterestAreas: React.FC = () => {
                           <Badge
                             key={areaId}
                             variant="secondary"
-                            className="flex items-center gap-2 px-3 py-1"
+                            className="flex items-center gap-2 rounded-full border-2 px-3 py-1.5 font-black shadow-[0_2px_0_#e5e5e5]"
                             style={{ 
                               backgroundColor: area.color + '20', 
                               color: area.color,
@@ -287,7 +277,7 @@ const ProfileInterestAreas: React.FC = () => {
                 )}
                 {selectedSubareas.length > 0 && (
                   <div>
-                    <h4 className="text-sm font-medium text-gray-700 mb-2">Temáticas de Interesse</h4>
+                    <h4 className="mb-2 text-sm font-black text-[#4b4b4b]">Temáticas de Interesse</h4>
                     <div className="flex flex-wrap gap-2">
                       {selectedSubareas.map(subareaId => {
                         const subarea = getSubareaById(subareaId);
@@ -298,11 +288,11 @@ const ProfileInterestAreas: React.FC = () => {
                           <Badge
                             key={subareaId}
                             variant="outline"
-                            className="flex items-center gap-2 px-3 py-1 text-gray-700"
+                            className="flex items-center gap-2 rounded-full border-2 border-[#e5e5e5] bg-white px-3 py-1.5 font-black text-[#4b4b4b] shadow-[0_2px_0_#e5e5e5]"
                           >
                             {subarea.name}
                             {parentArea && (
-                              <span className="text-xs text-gray-500">({parentArea.name})</span>
+                              <span className="text-xs font-bold text-[#999]">({parentArea.name})</span>
                             )}
                           </Badge>
                         );
@@ -312,12 +302,9 @@ const ProfileInterestAreas: React.FC = () => {
                 )}
               </div>
             ) : (
-              <div className="text-center py-8 text-gray-500">
-                <div className="text-4xl mb-2">🎯</div>
-                <p className="text-sm">Nenhuma área de interesse selecionada</p>
-                <p className="text-xs text-gray-400 mt-1">
-                  Adicione áreas para receber recomendações personalizadas
-                </p>
+              <div className="rounded-[24px] border-2 border-dashed border-[#e5e5e5] bg-white px-4 py-5 text-center">
+                <p className="font-black text-[#4b4b4b]">Nenhuma área escolhida</p>
+                <p className="mt-1 text-sm font-bold text-[#999]">Toque em Editar para escolher.</p>
               </div>
             )}
           </div>
@@ -331,7 +318,7 @@ const ProfileInterestAreas: React.FC = () => {
                 placeholder="Buscar áreas de interesse..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                className="h-12 w-full rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 font-bold text-[#4b4b4b] outline-none focus:border-[#58CC02] focus:ring-4 focus:ring-[#d7ffb8]"
               />
             </div>
 
@@ -340,7 +327,7 @@ const ProfileInterestAreas: React.FC = () => {
               <div className="space-y-3">
                 {selectedAreas.length > 0 && (
                   <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-gray-700">
+                    <h4 className="text-sm font-black text-[#4b4b4b]">
                       Áreas selecionadas ({selectedAreas.length}/5)
                     </h4>
                     <div className="flex flex-wrap gap-2">
@@ -352,7 +339,7 @@ const ProfileInterestAreas: React.FC = () => {
                           <Badge
                             key={areaId}
                             variant="secondary"
-                            className="flex items-center gap-2 px-3 py-1"
+                            className="flex items-center gap-2 rounded-full border-2 px-3 py-1.5 font-black shadow-[0_2px_0_#e5e5e5]"
                             style={{ 
                               backgroundColor: area.color + '20', 
                               color: area.color 
@@ -362,7 +349,7 @@ const ProfileInterestAreas: React.FC = () => {
                             {area.name}
                             <button
                               onClick={() => handleRemoveArea(areaId)}
-                              className="ml-1 hover:bg-gray-300 rounded-full p-0.5"
+                              className="ml-1 rounded-full p-0.5 hover:bg-[#e5e5e5]"
                             >
                               <X className="h-3 w-3" />
                             </button>
@@ -374,7 +361,7 @@ const ProfileInterestAreas: React.FC = () => {
                 )}
                 {selectedSubareas.length > 0 && (
                   <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-gray-700">
+                    <h4 className="text-sm font-black text-[#4b4b4b]">
                       Temáticas selecionadas ({selectedSubareas.length})
                     </h4>
                     <div className="flex flex-wrap gap-2">
@@ -387,15 +374,15 @@ const ProfileInterestAreas: React.FC = () => {
                           <Badge
                             key={subareaId}
                             variant="outline"
-                            className="flex items-center gap-2 px-3 py-1"
+                            className="flex items-center gap-2 rounded-full border-2 px-3 py-1.5 font-black shadow-[0_2px_0_#e5e5e5]"
                           >
                             {subarea.name}
                             {parentArea && (
-                              <span className="text-xs text-gray-500">({parentArea.name})</span>
+                              <span className="text-xs font-bold text-[#999]">({parentArea.name})</span>
                             )}
                             <button
                               onClick={() => handleRemoveSubarea(subareaId)}
-                              className="ml-1 hover:bg-gray-300 rounded-full p-0.5"
+                              className="ml-1 rounded-full p-0.5 hover:bg-[#e5e5e5]"
                             >
                               <X className="h-3 w-3" />
                             </button>
@@ -411,7 +398,7 @@ const ProfileInterestAreas: React.FC = () => {
             {/* Lista de áreas disponíveis */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <h4 className="text-sm font-medium text-gray-700">
+                <h4 className="text-sm font-black text-[#4b4b4b]">
                   Áreas disponíveis
                 </h4>
                 {!showAddCustom && (
@@ -420,7 +407,7 @@ const ProfileInterestAreas: React.FC = () => {
                     variant="outline"
                     size="sm"
                     onClick={() => setShowAddCustom(true)}
-                    className="flex items-center gap-2"
+                    className="flex items-center gap-2 rounded-2xl border-2 border-[#e5e5e5] bg-white font-black uppercase text-[#1cb0f6] shadow-[0_3px_0_#e5e5e5] active:translate-y-[2px] active:shadow-[0_1px_0_#e5e5e5]"
                   >
                     <Plus className="h-4 w-4" />
                     Outros
@@ -430,38 +417,38 @@ const ProfileInterestAreas: React.FC = () => {
 
               {/* Formulário para adicionar área personalizada */}
               {showAddCustom && (
-                <div className="p-4 border border-dashed border-green-300 rounded-2xl bg-green-50">
+                <div className="rounded-[24px] border-2 border-dashed border-[#58CC02] bg-[#f7fff0] p-4">
                   <div className="space-y-3">
-                    <div className="flex items-center gap-2 text-green-700">
+                    <div className="flex items-center gap-2 text-[#46a302]">
                       <Plus className="h-4 w-4" />
-                      <span className="text-sm font-medium">Adicionar nova área de interesse</span>
+                      <span className="text-sm font-black">Adicionar nova área de interesse</span>
                     </div>
                     
                     <div>
-                      <label className="text-xs font-medium text-gray-600">
+                      <label className="text-xs font-black text-[#777]">
                         Nome da área *
                       </label>
                       <Input
                         value={customAreaName}
                         onChange={(e) => setCustomAreaName(e.target.value)}
                         placeholder="Ex: Física, Química, História..."
-                        className="mt-1"
+                        className="mt-1 h-11 rounded-2xl border-2 border-[#e5e5e5] bg-white font-bold focus-visible:border-[#58CC02] focus-visible:ring-[#d7ffb8]"
                         maxLength={50}
                       />
-                      <p className="text-xs text-gray-500 mt-1">
+                      <p className="mt-1 text-xs font-bold text-[#999]">
                         Apenas letras. Números e caracteres especiais serão removidos.
                       </p>
                     </div>
 
                     <div>
-                      <label className="text-xs font-medium text-gray-600">
+                      <label className="text-xs font-black text-[#777]">
                         Descrição (opcional)
                       </label>
                       <Input
                         value={customAreaDescription}
                         onChange={(e) => setCustomAreaDescription(e.target.value)}
                         placeholder="Descreva brevemente esta área..."
-                        className="mt-1"
+                        className="mt-1 h-11 rounded-2xl border-2 border-[#e5e5e5] bg-white font-bold focus-visible:border-[#58CC02] focus-visible:ring-[#d7ffb8]"
                         maxLength={100}
                       />
                     </div>
@@ -472,7 +459,7 @@ const ProfileInterestAreas: React.FC = () => {
                         onClick={handleAddCustomArea}
                         disabled={creatingCustom || !customAreaName.trim()}
                         size="sm"
-                        className="bg-green-600 hover:bg-green-700"
+                        className="rounded-2xl bg-[#58CC02] font-black uppercase text-white shadow-[0_3px_0_#46A302] hover:bg-[#61E002] active:translate-y-[2px] active:shadow-[0_1px_0_#46A302]"
                       >
                         {creatingCustom ? (
                           <>
@@ -490,6 +477,7 @@ const ProfileInterestAreas: React.FC = () => {
                         type="button"
                         variant="outline"
                         size="sm"
+                        className="rounded-2xl border-2 border-[#e5e5e5] bg-white font-black uppercase text-[#777] shadow-[0_3px_0_#e5e5e5]"
                         onClick={() => {
                           setShowAddCustom(false);
                           setCustomAreaName('');
@@ -513,13 +501,13 @@ const ProfileInterestAreas: React.FC = () => {
                   const hasSelectedSubareas = areaSubareas.some(sub => selectedSubareas.includes(sub.id));
                   
                   return (
-                    <div key={area.id} className="border rounded-2xl overflow-hidden">
+                    <div key={area.id} className="overflow-hidden rounded-[24px] border-2 border-[#e5e5e5] bg-white shadow-[0_3px_0_#e5e5e5]">
                       <div
                         className={`p-3 cursor-pointer transition-all duration-200 ${
                           isSelected
-                            ? 'ring-2 ring-green-500 bg-green-50 border-green-200'
+                            ? 'bg-[#f7fff0] ring-2 ring-inset ring-[#58CC02]'
                             : canSelect
-                            ? 'hover:shadow-md hover:border-green-300'
+                            ? 'hover:bg-[#fafafa]'
                             : 'opacity-50 cursor-not-allowed'
                         }`}
                         onClick={() => canSelect && handleAreaToggle(area.id)}
@@ -528,7 +516,7 @@ const ProfileInterestAreas: React.FC = () => {
                           <div className="flex items-center gap-3 flex-1">
                             {area.icon && (
                               <div
-                                className="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs font-medium flex-shrink-0"
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-black text-white shadow-[0_3px_0_rgba(0,0,0,0.18)]"
                                 style={{ backgroundColor: area.color || '#6B7280' }}
                               >
                                 {getIconComponent(area.icon, "h-4 w-4 text-white", 16)}
@@ -536,20 +524,20 @@ const ProfileInterestAreas: React.FC = () => {
                             )}
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2">
-                                <h5 className="font-medium text-sm">{area.name}</h5>
+                                <h5 className="text-sm font-black text-[#4b4b4b]">{area.name}</h5>
                                 {area.is_custom && (
-                                  <Badge variant="secondary" className="text-xs px-1.5 py-0.5">
+                                  <Badge variant="secondary" className="rounded-full border-2 border-[#e5e5e5] bg-white px-2 py-0.5 text-xs font-black text-[#777]">
                                     Personalizada
                                   </Badge>
                                 )}
                                 {hasSelectedSubareas && (
-                                  <Badge variant="outline" className="text-xs px-1.5 py-0.5">
+                                  <Badge variant="outline" className="rounded-full border-2 border-[#e5e5e5] bg-white px-2 py-0.5 text-xs font-black text-[#777]">
                                     {areaSubareas.filter(sub => selectedSubareas.includes(sub.id)).length} temática(s)
                                   </Badge>
                                 )}
                               </div>
                               {area.description && (
-                                <p className="text-xs text-gray-500 mt-1">
+                                <p className="mt-1 text-xs font-bold text-[#999]">
                                   {area.description}
                                 </p>
                               )}
@@ -557,7 +545,7 @@ const ProfileInterestAreas: React.FC = () => {
                           </div>
                           <div className="flex items-center gap-2">
                             {isSelected && (
-                              <Check className="h-4 w-4 text-green-600" />
+                              <Check className="h-5 w-5 text-[#58CC02]" />
                             )}
                             {areaSubareas.length > 0 && (
                               <button
@@ -565,7 +553,7 @@ const ProfileInterestAreas: React.FC = () => {
                                   e.stopPropagation();
                                   toggleAreaExpanded(area.id);
                                 }}
-                                className="text-gray-400 hover:text-gray-600"
+                                className="text-[#afafaf] hover:text-[#777]"
                               >
                                 <ChevronDown className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
                               </button>
@@ -576,9 +564,9 @@ const ProfileInterestAreas: React.FC = () => {
                       
                       {/* Temáticas */}
                       {isExpanded && areaSubareas.length > 0 && (
-                        <div className="px-3 pb-3 bg-gray-50 border-t">
+                        <div className="border-t-2 border-[#e5e5e5] bg-white px-3 pb-3">
                           <div className="pt-2 space-y-2">
-                            <p className="text-xs font-medium text-gray-600 mb-2">Temáticas:</p>
+                            <p className="mb-2 text-xs font-black uppercase text-[#999]">Temáticas:</p>
                             <div className="grid grid-cols-1 gap-2">
                               {areaSubareas.map(subarea => {
                                 const isSubareaSelected = selectedSubareas.includes(subarea.id);
@@ -590,21 +578,21 @@ const ProfileInterestAreas: React.FC = () => {
                                       e.stopPropagation();
                                       handleSubareaToggle(area.id, subarea.id);
                                     }}
-                                    className={`p-2 rounded cursor-pointer transition-all ${
+                                    className={`cursor-pointer rounded-2xl border-2 p-3 transition ${
                                       isSubareaSelected
-                                        ? 'bg-green-100 border border-green-300'
-                                        : 'hover:bg-gray-100 border border-transparent'
+                                        ? 'border-[#58CC02] bg-[#f7fff0] shadow-[0_3px_0_#d7ffb8]'
+                                        : 'border-[#e5e5e5] bg-white hover:bg-[#fafafa]'
                                     }`}
                                   >
                                     <div className="flex items-center justify-between">
                                       <div>
-                                        <p className="text-sm font-medium text-gray-700">{subarea.name}</p>
+                                        <p className="text-sm font-black text-[#4b4b4b]">{subarea.name}</p>
                                         {subarea.description && (
-                                          <p className="text-xs text-gray-500 mt-0.5">{subarea.description}</p>
+                                          <p className="mt-0.5 text-xs font-bold text-[#999]">{subarea.description}</p>
                                         )}
                                       </div>
                                       {isSubareaSelected && (
-                                        <Check className="h-3 w-3 text-green-600" />
+                                        <Check className="h-4 w-4 text-[#58CC02]" />
                                       )}
                                     </div>
                                   </div>
@@ -622,7 +610,7 @@ const ProfileInterestAreas: React.FC = () => {
 
             {/* Limite de seleções */}
             {selectedAreas.length >= 5 && (
-              <p className="text-sm text-amber-600 text-center">
+              <p className="text-center text-sm font-black text-[#ff9600]">
                 Você selecionou o máximo de 5 áreas de interesse.
               </p>
             )}
@@ -633,7 +621,7 @@ const ProfileInterestAreas: React.FC = () => {
                 variant="outline"
                 onClick={handleCancel}
                 disabled={saving}
-                className="flex-1"
+                className="h-12 flex-1 rounded-2xl border-2 border-[#e5e5e5] bg-white font-black uppercase text-[#777] shadow-[0_4px_0_#e5e5e5] active:translate-y-[2px] active:shadow-[0_2px_0_#e5e5e5]"
               >
                 <XCircle className="h-4 w-4 mr-2" />
                 Cancelar
@@ -641,7 +629,7 @@ const ProfileInterestAreas: React.FC = () => {
               <Button
                 onClick={handleSave}
                 disabled={saving}
-                className="flex-1 bg-green-600 hover:bg-green-700"
+                className="h-12 flex-1 rounded-2xl bg-[#58CC02] font-black uppercase text-white shadow-[0_4px_0_#46A302] hover:bg-[#61E002] active:translate-y-[2px] active:shadow-[0_2px_0_#46A302]"
               >
                 {saving ? (
                   <>

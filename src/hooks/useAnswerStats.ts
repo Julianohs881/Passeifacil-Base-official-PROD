@@ -2,78 +2,70 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/utils/supabase';
 import { AnswerStats } from '@/types';
 
-export const useAnswerStats = (questionId: string | undefined) => {
+/**
+ * Estatísticas da comunidade só depois de responder.
+ * Sem migration neste pacote: ainda lê as respostas da questão,
+ * mas só quando liberado, cobre alternativa E e usa o gabarito
+ * atual para marcar a certa. Agregar no servidor fica para depois.
+ */
+export const useAnswerStats = (
+  questionId: string | undefined,
+  enabled = true,
+  optionCount = 4,
+  correctIndex?: number,
+) => {
   const [stats, setStats] = useState<AnswerStats[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchAnswerStats = async () => {
-    if (!questionId) return;
-
-    try {
-      setLoading(true);
-      setError(null);
-
-      // Buscar todas as respostas para esta questão
-      const { data: answers, error: fetchError } = await supabase
-        .from('quiz_answers')
-        .select('selected_option, is_correct')
-        .eq('question_id', questionId);
-
-      if (fetchError) throw fetchError;
-
-      if (!answers || answers.length === 0) {
-        setStats([]);
-        return;
-      }
-
-      // Calcular estatísticas para cada opção
-      const totalAnswers = answers.length;
-      const optionCounts: Record<number, { count: number; isCorrect: boolean }> = {};
-
-      // Inicializar contadores para todas as opções (0, 1, 2, 3)
-      for (let i = 0; i < 4; i++) {
-        optionCounts[i] = { count: 0, isCorrect: false };
-      }
-
-      // Contar respostas por opção
-      answers.forEach(answer => {
-        const optionIndex = answer.selected_option;
-        if (optionCounts[optionIndex]) {
-          optionCounts[optionIndex].count++;
-          // Marcar como correta se pelo menos uma resposta for correta
-          if (answer.is_correct) {
-            optionCounts[optionIndex].isCorrect = true;
-          }
-        }
-      });
-
-      // Converter para array de estatísticas
-      const statsArray: AnswerStats[] = Object.entries(optionCounts).map(([optionIndex, data]) => ({
-        optionIndex: parseInt(optionIndex),
-        count: data.count,
-        percentage: totalAnswers > 0 ? Math.round((data.count / totalAnswers) * 100) : 0,
-        isCorrect: data.isCorrect
-      }));
-
-      setStats(statsArray);
-    } catch (err) {
-      console.error('Erro ao buscar estatísticas das respostas:', err);
-      setError('Erro ao carregar estatísticas');
-      setStats([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchAnswerStats();
-  }, [questionId]);
+    let alive = true;
+    if (!questionId || !enabled) {
+      setStats([]);
+      setLoading(false);
+      setError(null);
+      return () => { alive = false; };
+    }
 
-  return {
-    stats,
-    loading,
-    error,
-    refetch: fetchAnswerStats
-  };
+    const fetchAnswerStats = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        const { data: answers, error: fetchError } = await supabase
+          .from('quiz_answers')
+          .select('selected_option')
+          .eq('question_id', questionId);
+        if (fetchError) throw fetchError;
+        if (!alive) return;
+        if (!answers || answers.length === 0) {
+          setStats([]);
+          return;
+        }
+        const totalAnswers = answers.length;
+        const counts = Array.from({ length: Math.max(optionCount, 0) }, () => 0);
+        answers.forEach((answer) => {
+          const optionIndex = answer.selected_option;
+          if (optionIndex >= 0 && optionIndex < counts.length) counts[optionIndex] += 1;
+        });
+        setStats(counts.map((count, optionIndex) => ({
+          optionIndex,
+          count,
+          percentage: totalAnswers > 0 ? Math.round((count / totalAnswers) * 100) : 0,
+          isCorrect: correctIndex === optionIndex,
+        })));
+      } catch (err) {
+        if (!alive) return;
+        console.error('Erro ao buscar estatísticas das respostas:', err);
+        setError('Erro ao carregar estatísticas');
+        setStats([]);
+      } finally {
+        if (alive) setLoading(false);
+      }
+    };
+
+    fetchAnswerStats();
+    return () => { alive = false; };
+  }, [questionId, enabled, optionCount, correctIndex]);
+
+  return { stats, loading, error };
 };

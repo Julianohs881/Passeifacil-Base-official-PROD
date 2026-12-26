@@ -8,12 +8,45 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+
+// Nunca logar segredo, Price ID, token, assinatura, e-mail ou URL de sessao.
+// Mensagens de erro da Stripe podem embutir a chave (ex.: "Invalid API Key
+// provided: sk_..."), entao todo log passa por esta sanitizacao.
+const SENSITIVE_KEY = /(secret|api_?key|token|password|authorization|signature|price|email|url)/i;
+const redactString = (value: string): string => value
+  .replace(/\b(sk|rk|pk)_(test|live)_[A-Za-z0-9_-]+/g, "$1_$2_[redigido]")
+  .replace(/\bwhsec_[A-Za-z0-9_-]+/g, "whsec_[redigido]")
+  .replace(/\bprice_[A-Za-z0-9_-]+/g, "price_[redigido]")
+  .replace(/\bBearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redigido]")
+  .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[jwt redigido]")
+  .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email redigido]")
+  .replace(/https:\/\/checkout\.stripe\.com\/[^\s"']+/g, "[url checkout redigida]");
+const sanitizeForLog = (value: any): any => {
+  if (typeof value === "string") return redactString(value);
+  if (Array.isArray(value)) return value.map(sanitizeForLog);
+  if (value && typeof value === "object") {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = SENSITIVE_KEY.test(k) ? "[redigido]" : sanitizeForLog(v);
+    }
+    return out;
+  }
+  return value;
+};
 // Função auxiliar para logs detalhados com carimbo de data/hora
 const logWithTimestamp = (category: string, message: string, details?: any) => {
   const timestamp = new Date().toISOString();
-  const detailsStr = details ? ` - ${JSON.stringify(details)}` : '';
-  console.log(`[${timestamp}][${category}] ${message}${detailsStr}`);
+  const detailsStr = details ? ` - ${JSON.stringify(sanitizeForLog(details))}` : '';
+  console.log(`[${timestamp}][${category}] ${redactString(message)}${detailsStr}`);
 };
+
+const stripeId = (value: any): string | null =>
+  typeof value === "string" ? value : value?.id || null;
+const invoiceSubscriptionId = (invoice: any): string | null =>
+  stripeId(invoice?.subscription) ||
+  stripeId(invoice?.parent?.subscription_details?.subscription) ||
+  stripeId(invoice?.lines?.data?.[0]?.parent?.subscription_item_details?.subscription) ||
+  null;
 
 serve(async (req) => {
   // Identificador único para rastrear cada solicitação através dos logs
@@ -43,22 +76,20 @@ serve(async (req) => {
     let webhookSecret;
     
     if (isTestMode) {
-      webhookSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET_TEST");
+      // Homologacao salva o segredo de teste em STRIPE_WEBHOOK_SECRET;
+      // aceitar os dois nomes para o webhook nao cair antes de gravar IDs.
+      webhookSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET_TEST") || Deno.env.get("STRIPE_WEBHOOK_SECRET");
       log("Ambiente de TESTE detectado - usando STRIPE_WEBHOOK_SECRET_TEST", { 
-        keyExists: !!webhookSecret, 
-        keyLength: webhookSecret ? webhookSecret.length : 0 
-      });
+        keyExists: !!webhookSecret, });
     } else {
       webhookSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET");
       log("Ambiente de PRODUÇÃO detectado - usando STRIPE_WEBHOOK_SECRET", { 
-        keyExists: !!webhookSecret, 
-        keyLength: webhookSecret ? webhookSecret.length : 0 
-      });
+        keyExists: !!webhookSecret, });
     }
     
     if (!webhookSecret) {
       log("ERRO: Segredo do webhook não encontrado para o ambiente atual", { isTestMode });
-      throw new Error(`STRIPE_WEBHOOK_SECRET${isTestMode ? '_TEST' : ''} não está configurado no ambiente`);
+      throw new Error("STRIPE_WEBHOOK_SECRET não está configurado no ambiente");
     }
     log("Segredo do webhook recuperado com sucesso para o ambiente", { isTestMode });
     
@@ -99,7 +130,7 @@ serve(async (req) => {
         signature: signature.substring(0, 20) + "...", // Registro parcial para segurança
         ambiente: isTestMode ? "TESTE" : "PRODUÇÃO"
       });
-      return new Response(JSON.stringify({ error: `Erro no Webhook: ${err.message}` }), {
+      return new Response(JSON.stringify({ error: `Erro no Webhook: ${redactString(err.message)}` }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" }
       });
@@ -156,10 +187,11 @@ serve(async (req) => {
         await processSubscriptionForUser(
           supabaseClient,
           stripe,
-          customer.email as string, 
-          session.customer as string,
-          session.subscription as string,
-          log
+          customer.email as string,
+          stripeId(session.customer) as string,
+          stripeId(session.subscription) as string,
+          log,
+          session.client_reference_id || session.metadata?.user_id || null
         );
         
         return new Response(JSON.stringify({ success: true, event: "checkout.session.completed" }), {
@@ -168,13 +200,14 @@ serve(async (req) => {
         });
       }
       
-      case 'invoice.paid': {
+      case 'invoice.paid':
+      case 'invoice.payment_succeeded': {
         // Fatura paga - pode ser a primeira ou renovações subsequentes
         const invoice = event.data.object;
-        log("Evento invoice.paid recebido", { 
+        log(`Evento ${event.type} recebido`, { 
           invoiceId: invoice.id,
           customerId: invoice.customer,
-          subscriptionId: invoice.subscription
+          subscriptionId: invoiceSubscriptionId(invoice)
         });
         
         // Buscar detalhes do cliente
@@ -189,9 +222,10 @@ serve(async (req) => {
           supabaseClient,
           stripe,
           customer.email as string,
-          invoice.customer as string,
-          invoice.subscription as string,
-          log
+          stripeId(invoice.customer) as string,
+          invoiceSubscriptionId(invoice) as string,
+          log,
+          invoice.parent?.subscription_details?.metadata?.user_id || invoice.metadata?.user_id || null
         );
 
         // Registrar a fatura paga para o histórico de assinantes do dono:
@@ -226,7 +260,7 @@ serve(async (req) => {
           });
         }
 
-        return new Response(JSON.stringify({ success: true, event: "invoice.paid" }), {
+        return new Response(JSON.stringify({ success: true, event: event.type }), {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" }
         });
@@ -254,10 +288,11 @@ serve(async (req) => {
           await processSubscriptionForUser(
             supabaseClient, 
             stripe,
-            customer.email as string, 
-            subscription.customer as string, 
+            customer.email as string,
+            stripeId(subscription.customer) as string,
             subscription.id,
-            log
+            log,
+            subscription.metadata?.user_id || null
           );
         } else {
           log("Assinatura não está ativa, não atualizando usuário", { 
@@ -362,13 +397,16 @@ serve(async (req) => {
 
         // IMPORTANTE: has_access é SEMPRE true, mas plano volta para gratuito
         // O usuário mantém acesso básico mas perde benefícios PRO
+        const accessUntilPeriodEnd = new Date(subscriptionEndDate) > new Date();
         const updateData = {
           has_access: true, // SEMPRE true para todos os usuários
-          plan: "gratuito", // Volta para gratuito quando cancela
+          // Cancelar não corta na hora: Premium fica até o fim do
+          // período já pago, mensal ou anual.
+          plan: accessUntilPeriodEnd ? "assinante" : "gratuito",
           subscription_status: "canceled",
           subscription_end_date: subscriptionEndDate,
-          // Manter o stripe_customer_id para referência futura
-          // subscription_id: subscription.id // Manter para referência
+          stripe_customer_id: stripeId(subscription.customer),
+          subscription_id: subscription.id,
         };
         
         log("Atualizando perfil para cancelado (mantendo acesso até expiração)", updateData);
@@ -420,7 +458,7 @@ serve(async (req) => {
       }
     }
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorMessage = redactString(error instanceof Error ? error.message : String(error));
     log("ERRO crítico na função do webhook", { 
       message: errorMessage,
       stack: error instanceof Error ? error.stack : undefined
@@ -444,7 +482,8 @@ async function processSubscriptionForUser(
   userEmail: string,
   customerId: string,
   subscriptionId: string,
-  log: (message: string, details?: any) => void
+  log: (message: string, details?: any) => void,
+  knownUserId: string | null = null
 ) {
   // Verificar se temos email de usuário
   if (!userEmail) {
@@ -455,8 +494,19 @@ async function processSubscriptionForUser(
   // Buscar detalhes da assinatura para obter a data de término
   log("Buscando detalhes da assinatura", { subscriptionId });
   const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  const priceId = subscription.items.data[0]?.price.id;
+  const allowedPriceIds = [
+    Deno.env.get("STRIPE_PRICE_ID"),
+    Deno.env.get("STRIPE_PRICE_ID_ANNUAL") || "price_1UquqEHkkP9uJXtOgLp8mMRO",
+  ].filter(Boolean);
+  if (!priceId || !allowedPriceIds.includes(priceId)) {
+    throw new Error("Price Stripe não reconhecido para Premium");
+  }
+  if (!["active", "trialing"].includes(subscription.status)) {
+    throw new Error(`Assinatura Stripe não ativa: ${subscription.status}`);
+  }
   
-  // Calcular data de término da assinatura
+  // current_period_end já vem mensal ou anual conforme o price.
   const subscriptionEnd = new Date(subscription.current_period_end * 1000).toISOString();
   log("Detalhes da assinatura recuperados", { 
     status: subscription.status,
@@ -464,20 +514,31 @@ async function processSubscriptionForUser(
     planId: subscription.items.data[0]?.price.id
   });
   
-  // Obter usuário no Supabase pelo email
-  log("Buscando usuário no Supabase pelo email", { email: userEmail });
-  const { data: users, error: userError } = await supabaseClient.auth.admin.listUsers();
-  
-  if (userError) {
-    log("ERRO: Falha ao listar usuários", { error: userError.message });
-    throw new Error(`Erro ao listar usuários: ${userError.message}`);
+  // Usuario: metadata do checkout/assinatura primeiro, depois perfil ja
+  // ligado ao customer, por fim e-mail (sem depender da 1a pagina de users).
+  let user: any = null;
+  const metadataUserId = knownUserId || subscription.metadata?.user_id || null;
+  if (metadataUserId) {
+    const { data } = await supabaseClient.auth.admin.getUserById(metadataUserId);
+    user = data?.user || null;
   }
-  
-  const user = users.users.find(u => u.email === userEmail);
+  if (!user && customerId) {
+    const { data: profile } = await supabaseClient
+      .from("profiles").select("id").eq("stripe_customer_id", customerId).maybeSingle();
+    if (profile?.id) {
+      const { data } = await supabaseClient.auth.admin.getUserById(profile.id);
+      user = data?.user || null;
+    }
+  }
   if (!user) {
-    log("ERRO: Usuário não encontrado com email", { email: userEmail });
-    throw new Error(`Usuário com email ${userEmail} não encontrado`);
+    for (let page = 1; page <= 20 && !user; page++) {
+      const { data: users, error: userError } = await supabaseClient.auth.admin.listUsers({ page, perPage: 200 });
+      if (userError) throw new Error(`Erro ao listar usuários: ${userError.message}`);
+      user = users.users.find((u: any) => u.email?.toLowerCase() === userEmail.toLowerCase()) || null;
+      if (users.users.length < 200) break;
+    }
   }
+  if (!user) throw new Error("Usuário não encontrado para a assinatura Stripe");
   
   log("Usuário encontrado no Supabase", { userId: user.id });
   
@@ -491,7 +552,7 @@ async function processSubscriptionForUser(
   const updateData = {
     has_access: true,
     plan: "assinante",
-    stripe_customer_id: customerId,
+    stripe_customer_id: stripeId(subscription.customer) || customerId,
     subscription_id: subscriptionId,
     subscription_status: subscription.status,
     subscription_end_date: subscriptionEnd,
@@ -509,6 +570,7 @@ async function processSubscriptionForUser(
     log("ERRO: Falha ao atualizar perfil", { error: updateError.message });
     throw new Error(`Erro ao atualizar perfil: ${updateError.message}`);
   }
+  if (!updateResult?.length) throw new Error("Perfil não encontrado para gravar IDs Stripe");
   
   log("Perfil do usuário atualizado com sucesso", { 
     userId: user.id,

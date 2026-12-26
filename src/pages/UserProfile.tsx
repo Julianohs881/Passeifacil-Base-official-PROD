@@ -3,12 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import PasseiAvatar, { PASSEI_AVATARS, PasseiAvatarDrawing, encodePasseiAvatar, passeiAvatarFromValue } from "@/components/PasseiAvatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { User, Calendar, Clock, Crown } from "lucide-react";
+import { Calendar, Clock } from "lucide-react";
 import PlanBadge from "@/components/PlanBadge";
+import PasseiCharacter from "@/components/PasseiCharacters";
 import ProfileInterestAreas from "@/components/ProfileInterestAreas";
 import { UserPlan } from "@/types";
 import { useStripeSubscription } from "@/hooks/useStripeSubscription";
@@ -19,6 +20,9 @@ const UserProfile = () => {
   const [name, setName] = useState("");
   const [avatar, setAvatar] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarMode, setAvatarMode] = useState<"foto" | "desenho">("foto");
+  const [selectedDrawing, setSelectedDrawing] = useState<string>(PASSEI_AVATARS[0].id);
+  const [avatarRemoved, setAvatarRemoved] = useState(false);
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -39,7 +43,16 @@ const UserProfile = () => {
     }
     
     if (userProfile?.avatar_url) {
-      setAvatarPreview(userProfile.avatar_url);
+      const drawing = passeiAvatarFromValue(userProfile.avatar_url);
+      if (drawing) {
+        setAvatarMode("desenho");
+        setSelectedDrawing(drawing.id);
+        setAvatarPreview(null);
+      } else {
+        setAvatarMode("foto");
+        setAvatarPreview(userProfile.avatar_url);
+      }
+      setAvatarRemoved(false);
     }
   }, [userProfile]);
 
@@ -82,6 +95,8 @@ const UserProfile = () => {
       }
       
       setAvatar(file);
+      setAvatarMode("foto");
+      setAvatarRemoved(false);
       // Create preview URL
       const url = URL.createObjectURL(file);
       setAvatarPreview(url);
@@ -123,13 +138,17 @@ const UserProfile = () => {
     setLoading(true);
     
     try {
-      // Upload new avatar if changed
+      // Foto enviada ou desenho escolhido salvam no mesmo avatar_url,
+      // sem migration: desenho vai como passei-avatar:<id>.
       let avatarUrl: string | undefined = undefined;
-      if (avatar) {
+      if (avatarMode === "desenho") {
+        avatarUrl = encodePasseiAvatar(selectedDrawing);
+      } else if (avatar) {
         const newAvatarUrl = await uploadAvatar();
-        if (newAvatarUrl) {
-          avatarUrl = newAvatarUrl;
-        }
+        if (!newAvatarUrl) throw new Error("Não deu para enviar a foto. Tente outra imagem.");
+        avatarUrl = newAvatarUrl;
+      } else if (avatarRemoved) {
+        avatarUrl = "";
       }
       
       // Update profile with name and possibly new avatar URL
@@ -139,7 +158,9 @@ const UserProfile = () => {
       });
       
       console.log("Profile update result:", result);
-      
+      if (!result) throw new Error("Não deu para salvar o perfil agora.");
+      setAvatar(null);
+      setAvatarRemoved(false);
       toast({
         title: "Perfil atualizado",
         description: "Suas informações foram atualizadas com sucesso.",
@@ -165,63 +186,102 @@ const UserProfile = () => {
   const userPlan: UserPlan = (userProfile?.plan as UserPlan) || "gratuito";
 
   return (
-    <div className="container max-w-3xl py-10 sm:py-12 px-4 space-y-6">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="font-display text-[28px] font-extrabold text-[#0B1F3A]">Meu Perfil</CardTitle>
-              <CardDescription>Gerencie suas informações de perfil</CardDescription>
+    <div className="mx-auto w-full max-w-3xl space-y-4 bg-white px-4 pb-28 pt-4 font-sans sm:px-6 sm:pt-7 md:pb-12">
+      {/* Chamada para upgrade no plano gratuito */}
+      {!isPro() && (
+        <Card className="overflow-hidden rounded-[28px] border-2 border-[#58CC02] bg-[#f7fff0] shadow-[0_4px_0_#46A302]">
+          <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div className="flex items-center gap-3">
+              <PasseiCharacter variant="plan" bodyColor="#58cc02" className="h-20 w-20 shrink-0 sm:h-24 sm:w-24" label="" />
+              <div>
+                <h2 className="font-display text-[24px] font-black lowercase leading-tight text-[#4b4b4b]">premium anual por R$ 9,90/mês</h2>
+                <p className="mt-1 text-sm font-bold text-[#777]">Total R$ 118,80/ano no cartão.</p>
+                <p className="mt-1 text-xs font-bold text-[#999]">você está no grátis</p>
+              </div>
+            </div>
+            <Button
+              onClick={() => navigate("/subscription")}
+              className="h-12 w-full shrink-0 rounded-2xl bg-[#58CC02] px-7 font-black uppercase text-white shadow-[0_4px_0_#46A302] transition hover:bg-[#61E002] active:translate-y-[2px] active:shadow-[0_2px_0_#46A302] sm:w-auto"
+            >
+              Ver planos
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card className="overflow-hidden rounded-[28px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#1cb0f6]">
+        <CardHeader className="px-5 pb-2 pt-5 sm:px-6">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <PasseiCharacter variant="wave" bodyColor="#ff9600" className="h-16 w-16 shrink-0 sm:h-20 sm:w-20" label="" />
+              <div>
+                <CardTitle className="font-display text-[30px] font-black lowercase leading-none text-[#58CC02]">meu perfil</CardTitle>
+                <CardDescription className="mt-1 font-bold text-[#777]">Foto, desenho e seus dados</CardDescription>
+              </div>
             </div>
             <PlanBadge plan={userPlan} />
           </div>
         </CardHeader>
         
-        <CardContent>
+        <CardContent className="px-5 pb-5 pt-3 sm:px-6 sm:pb-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="flex flex-col sm:flex-row items-center gap-6">
-              <div className="flex flex-col items-center">
-                <Avatar className="h-24 w-24 border-4 border-green-100 shadow-[0_12px_28px_rgba(11,31,58,0.12)]">
-                  {avatarPreview ? (
-                    <AvatarImage src={avatarPreview} alt={name} />
-                  ) : (
-                    <AvatarFallback className="bg-green-100 text-green-700">
-                      <User className="h-12 w-12" />
-                    </AvatarFallback>
-                  )}
-                </Avatar>
-                
-                <div className="flex items-center mt-2">
-                  <label htmlFor="avatar-upload" className="cursor-pointer rounded-full bg-green-50 px-4 py-2 text-sm font-bold text-green-700 hover:bg-green-100">
-                    {avatarPreview ? "Alterar foto" : "Adicionar foto"}
-                    <input 
-                      type="file" 
-                      id="avatar-upload" 
-                      accept="image/*" 
-                      className="hidden" 
-                      onChange={handleFileChange} 
-                    />
-                  </label>
-                  
-                  {avatarPreview && (
-                    <button
-                      type="button"
-                      className="ml-2 text-red-500 hover:text-red-600 text-sm font-medium"
-                      onClick={() => {
-                        setAvatarPreview(null);
-                        setAvatar(null);
-                      }}
-                    >
-                      Remover
-                    </button>
-                  )}
+              <div className="flex w-full flex-col items-center sm:w-auto">
+                <span className="rounded-full ring-4 ring-[#d7ffb8]">
+                  <PasseiAvatar
+                    value={avatarMode === "desenho" ? encodePasseiAvatar(selectedDrawing) : avatarPreview}
+                    name={name || "Aluno"}
+                    className="h-24 w-24 text-2xl"
+                    fallbackClassName="bg-[#d7ffb8] text-[#46a302]"
+                  />
+                </span>
+
+                <div className="mt-4 grid w-full max-w-xs grid-cols-2 rounded-full border-2 border-[#e5e5e5] bg-white p-1 shadow-[0_3px_0_#e5e5e5]" role="tablist" aria-label="Foto ou desenho do perfil">
+                  <button type="button" role="tab" aria-selected={avatarMode === "foto"} onClick={() => setAvatarMode("foto")} className={`rounded-full px-4 py-2 text-sm font-extrabold ${avatarMode === "foto" ? "bg-[#58CC02] text-white shadow-[0_3px_0_#46a302]" : "text-[#777]"}`}>
+                    Foto
+                  </button>
+                  <button type="button" role="tab" aria-selected={avatarMode === "desenho"} onClick={() => { setAvatarMode("desenho"); setAvatarRemoved(false); }} className={`rounded-full px-4 py-2 text-sm font-extrabold ${avatarMode === "desenho" ? "bg-green-500 text-white shadow-[0_3px_0_#46a302]" : "text-slate-600"}`}>
+                    Desenho
+                  </button>
                 </div>
+
+                {avatarMode === "foto" ? (
+                  <div className="mt-3 flex items-center">
+                    <label htmlFor="avatar-upload" className="cursor-pointer rounded-full border-2 border-[#e5e5e5] bg-white px-4 py-2 text-sm font-black text-[#46a302] shadow-[0_3px_0_#e5e5e5] transition active:translate-y-[2px] active:shadow-[0_1px_0_#e5e5e5]">
+                      {avatarPreview ? "Alterar foto" : "Adicionar foto"}
+                      <input type="file" id="avatar-upload" accept="image/*" className="hidden" onChange={handleFileChange} />
+                    </label>
+                    {avatarPreview && (
+                      <button type="button" className="ml-2 text-sm font-black text-[#ff4b4b]" onClick={() => { setAvatarPreview(null); setAvatar(null); setAvatarRemoved(true); }}>
+                        Remover
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="mt-4 w-full max-w-sm">
+                    <p className="mb-2 text-center text-sm font-black text-[#777]">Escolha seu desenho</p>
+                    <div className="grid grid-cols-4 gap-2">
+                      {PASSEI_AVATARS.map((option) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          aria-label={option.label}
+                          aria-pressed={selectedDrawing === option.id}
+                          onClick={() => setSelectedDrawing(option.id)}
+                          className={`rounded-full p-0.5 transition ${selectedDrawing === option.id ? "ring-4 ring-[#58CC02]" : "ring-2 ring-[#e5e5e5] hover:ring-[#d7ffb8]"}`}
+                        >
+                          <PasseiAvatarDrawing option={option} className="h-full w-full rounded-full" label="" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
               
               <div className="flex-1 w-full">
                 <div className="space-y-4">
                   <div>
-                    <label htmlFor="name" className="text-sm font-medium">
+                    <label htmlFor="name" className="text-sm font-black text-[#4b4b4b]">
                       Nome completo
                     </label>
                     <Input
@@ -229,21 +289,21 @@ const UserProfile = () => {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Seu nome completo"
-                      className="mt-1"
+                      className="mt-1 h-12 rounded-2xl border-2 border-[#e5e5e5] font-bold text-[#4b4b4b] focus-visible:border-[#58CC02] focus-visible:ring-[#d7ffb8]"
                     />
                   </div>
                   
                   <div>
-                    <label htmlFor="email" className="text-sm font-medium">
+                    <label htmlFor="email" className="text-sm font-black text-[#4b4b4b]">
                       Email
                     </label>
                     <Input
                       id="email"
                       value={user.email || ""}
                       disabled
-                      className="mt-1 bg-gray-50"
+                      className="mt-1 h-12 rounded-2xl border-2 border-[#e5e5e5] bg-[#fafafa] font-bold text-[#777]"
                     />
-                    <p className="text-xs text-gray-500 mt-1">
+                    <p className="mt-1 text-xs font-bold text-[#999]">
                       O email não pode ser alterado
                     </p>
                   </div>
@@ -255,7 +315,7 @@ const UserProfile = () => {
               <Button 
                 type="submit" 
                 disabled={loading}
-                className="h-12 rounded-full px-7 font-bold"
+                className="h-12 w-full rounded-2xl bg-[#58CC02] px-7 font-black uppercase text-white shadow-[0_4px_0_#46A302] transition hover:bg-[#61E002] active:translate-y-[2px] active:shadow-[0_2px_0_#46A302] sm:w-auto"
               >
                 {loading ? "Salvando..." : "Salvar alterações"}
               </Button>
@@ -264,48 +324,23 @@ const UserProfile = () => {
         </CardContent>
       </Card>
 
-      {/* Chamada para upgrade no plano gratuito */}
-      {!isPro() && (
-        <Card className="brand-hero overflow-hidden border-0 text-white">
-          <CardContent className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
-            <div className="flex items-start gap-4">
-              <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-green-500 text-white shadow-[0_10px_24px_rgba(34,197,94,0.40)]">
-                <Crown className="h-6 w-6" />
-              </span>
-              <div>
-                <h2 className="font-display text-xl font-extrabold text-white">Você está no plano Gratuito</h2>
-                <p className="mt-1 max-w-md text-sm leading-relaxed text-slate-200">
-                  No Premium você responde quizzes sem o limite de 3 questões e gera questões com IA a partir dos seus materiais.
-                </p>
-              </div>
-            </div>
-            <Button
-              onClick={() => navigate("/subscription")}
-              className="h-12 flex-shrink-0 rounded-full bg-green-500 px-7 font-bold text-white shadow-[0_12px_28px_rgba(34,197,94,0.40)] hover:bg-green-600"
-            >
-              Conhecer o Premium
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
       {/* Subscription Status Card */}
       {isPro() && userProfile?.subscription_end_date && (
-        <Card>
-          <CardHeader>
+        <Card className="overflow-hidden rounded-[28px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#ffc800]">
+          <CardHeader className="px-5 pb-2 pt-5 sm:px-6">
             <div className="flex items-center gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-green-100"><Calendar className="h-5 w-5 text-green-700" /></span>
-              <CardTitle className="font-display text-xl font-extrabold text-[#0B1F3A]">Status da Assinatura</CardTitle>
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#d7ffb8]"><Calendar className="h-5 w-5 text-[#46a302]" /></span>
+              <CardTitle className="font-display text-[22px] font-black lowercase text-[#58CC02]">status da assinatura</CardTitle>
             </div>
           </CardHeader>
-          <CardContent>
-            <div className="flex items-center justify-between">
+          <CardContent className="px-5 pb-5 pt-3 sm:px-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-green-100">
-                  <Clock className="h-4 w-4 text-green-700" />
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#d7ffb8]">
+                  <Clock className="h-4 w-4 text-[#46a302]" />
                 </div>
                 <div>
-                  <p className="font-medium text-gray-900">
+                  <p className="font-black text-[#4b4b4b]">
                     {subscriptionDaysLeft !== null && subscriptionDaysLeft > 0
                       ? `${subscriptionDaysLeft} ${subscriptionDaysLeft === 1 ? 'dia restante' : 'dias restantes'}`
                       : subscriptionDaysLeft === 0
@@ -313,12 +348,12 @@ const UserProfile = () => {
                       : 'Assinatura expirada'
                     }
                   </p>
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm font-bold text-[#777]">
                     Vence em: {new Date(userProfile.subscription_end_date).toLocaleDateString('pt-BR')}
                   </p>
                 </div>
               </div>
-              <div className="text-right space-y-2">
+              <div className="space-y-2 text-left sm:text-right">
                 <div className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                   subscriptionDaysLeft !== null && subscriptionDaysLeft > 0
                     ? userProfile?.subscription_status === 'canceled' 
@@ -339,7 +374,7 @@ const UserProfile = () => {
                   <Button
                     variant="destructive"
                     size="sm"
-                    className="mt-2"
+                    className="mt-2 rounded-2xl font-black shadow-[0_3px_0_#c92f2f] active:translate-y-[2px] active:shadow-[0_1px_0_#c92f2f]"
                     onClick={() => setShowCancelDialog(true)}
                     disabled={isLoadingStripe}
                   >
@@ -367,17 +402,18 @@ const UserProfile = () => {
       )}
       {/* Modal de confirmação de cancelamento */}
       <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
-        <DialogContent>
-          <DialogTitle>Cancelar assinatura</DialogTitle>
+        <DialogContent className="rounded-[28px] border-2 border-[#e5e5e5] bg-white font-sans shadow-[0_4px_0_#e5e5e5]">
+          <DialogTitle className="font-display text-[24px] font-black lowercase text-[#58CC02]">cancelar assinatura</DialogTitle>
           <DialogDescription>
             Tem certeza que deseja cancelar sua assinatura Premium? Você será redirecionado para o Stripe onde poderá confirmar o cancelamento. Sua conta será automaticamente rebaixada para gratuita após o cancelamento.
           </DialogDescription>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowCancelDialog(false)}>
+            <Button variant="outline" className="rounded-2xl border-2 border-[#e5e5e5] font-black text-[#4b4b4b] shadow-[0_3px_0_#e5e5e5]" onClick={() => setShowCancelDialog(false)}>
               Não, manter Premium
             </Button>
             <Button
               variant="destructive"
+              className="rounded-2xl font-black shadow-[0_3px_0_#c92f2f]"
               onClick={async () => {
                 setShowCancelDialog(false);
                 await cancelSubscription();

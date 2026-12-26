@@ -12,15 +12,17 @@ import { getMonthlyAIUsage } from "@/lib/aiUsage";
 interface CreateWithAIButtonProps {
   quizId: string;
   onSuccess: () => void;
+  autoOpen?: boolean;
+  onCloseAuto?: () => void;
 }
 
-const CreateWithAIButton: React.FC<CreateWithAIButtonProps> = ({ quizId, onSuccess }) => {
-  const [isModalOpen, setIsModalOpen] = useState(false);
+const CreateWithAIButton: React.FC<CreateWithAIButtonProps> = ({ quizId, onSuccess, autoOpen = false, onCloseAuto }) => {
+  const [isModalOpen, setIsModalOpen] = useState(autoOpen);
   const { isLoading, processingStep, createQuestionWithAI } = useAIQuestion({ quizId, onSuccess });
-  const { userProfile, hasReachedAILimit, isAdmin } = useAuth();
+  const { userProfile, hasReachedAILimit, isAdmin, isPro } = useAuth();
 
   // Calculate AI usage metrics
-  const aiUsage = getMonthlyAIUsage(userProfile);
+  const aiUsage = getMonthlyAIUsage(userProfile, new Date(), isPro());
   const aiQuestionsCreated = aiUsage.used;
   const aiQuestionsLimit = aiUsage.limit;
   const aiQuestionsRemaining = aiUsage.remaining;
@@ -43,6 +45,7 @@ const CreateWithAIButton: React.FC<CreateWithAIButtonProps> = ({ quizId, onSucce
   const closeModal = () => {
     if (!isLoading) {
       setIsModalOpen(false);
+      onCloseAuto?.();
     }
   };
 
@@ -71,7 +74,9 @@ const CreateWithAIButton: React.FC<CreateWithAIButtonProps> = ({ quizId, onSucce
           <TooltipContent className="z-40 p-4 max-w-xs bg-white">
             <div className="space-y-2">
               <p className="font-medium">Uso de IA</p>
-              {isAdmin ? (
+              {!isPro() ? (
+                <p className="text-sm text-gray-600">Criar com IA é grátis. Premium libera mais IA e as provas da comunidade.</p>
+              ) : isAdmin ? (
                 <p className="text-sm text-gray-600">
                   Administrador: criação com IA ilimitada, sem limite mensal.
                 </p>

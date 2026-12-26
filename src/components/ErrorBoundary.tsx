@@ -1,75 +1,42 @@
-import React, { Component, ErrorInfo, ReactNode } from 'react';
+import React from "react";
 
-interface Props {
-  children: ReactNode;
-  fallback?: ReactNode;
-}
+type Props = {
+  children: React.ReactNode;
+  fallback?: React.ReactNode;
+};
 
-interface State {
-  hasError: boolean;
-  error?: Error;
-}
+type State = { hasError: boolean };
 
-class ErrorBoundary extends Component<Props, State> {
-  public state: State = {
-    hasError: false
-  };
+// Um erro em componente global (ex.: aviso de duelo) não pode
+// derrubar o app inteiro e deixar a tela branca para o aluno.
+export default class ErrorBoundary extends React.Component<Props, State> {
+  state: State = { hasError: false };
 
-  public static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error };
+  static getDerivedStateFromError(): State {
+    return { hasError: true };
   }
 
-  public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('ErrorBoundary caught an error:', error, errorInfo);
+  componentDidCatch(error: unknown) {
+    console.error("Erro de tela isolado pelo ErrorBoundary:", error);
   }
 
-  public render() {
-    if (this.state.hasError) {
-      return this.props.fallback || (
-        <div className="min-h-screen flex items-center justify-center bg-gray-50">
-          <div className="max-w-md w-full bg-white shadow-lg rounded-lg p-6">
-            <div className="flex items-center mb-4">
-              <div className="flex-shrink-0">
-                <svg className="h-8 w-8 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                </svg>
-              </div>
-              <div className="ml-3">
-                <h3 className="text-lg font-medium text-gray-900">
-                  Algo deu errado
-                </h3>
-                <p className="text-sm text-gray-500 mt-1">
-                  Ocorreu um erro inesperado. Tente recarregar a página.
-                </p>
-              </div>
-            </div>
-            <div className="mt-4">
-              <button
-                onClick={() => window.location.reload()}
-                className="w-full bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500"
-              >
-                Recarregar Página
-              </button>
-            </div>
-            {this.state.error && (
-              <details className="mt-4">
-                <summary className="text-sm text-gray-600 cursor-pointer">
-                  Detalhes do erro
-                </summary>
-                <pre className="mt-2 text-xs text-gray-500 bg-gray-100 p-2 rounded overflow-auto">
-                  {this.state.error.toString()}
-                </pre>
-              </details>
-            )}
-          </div>
-        </div>
-      );
-    }
-
-    return this.props.children;
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    if (this.props.fallback !== undefined) return this.props.fallback;
+    return (
+      <div className="mx-auto flex min-h-[60vh] w-full max-w-md flex-col items-center justify-center px-4 text-center">
+        <p className="text-xl font-black text-[#4b4b4b]">Algo travou nesta tela</p>
+        <p className="mt-2 text-sm font-semibold text-[#777]">
+          Recarregue a página para continuar. Se repetir, saia e entre de novo.
+        </p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-5 rounded-2xl bg-[#58cc02] px-5 py-3 font-black uppercase text-white shadow-[0_4px_0_#46a302]"
+        >
+          Recarregar
+        </button>
+      </div>
+    );
   }
 }
-
-export default ErrorBoundary;
-
-

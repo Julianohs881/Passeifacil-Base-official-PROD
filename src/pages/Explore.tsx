@@ -7,13 +7,14 @@ import QuizExploreCard from "@/components/Explore/QuizExploreCard";
 import { useExploreQuizzes } from "@/components/Explore/useExploreQuizzes";
 import { useRecommendations } from "@/hooks/useRecommendations";
 import { useToast } from "@/hooks/use-toast";
-import { Crown, Database, FileUp, FileText, HelpCircle, NotebookText, Star, Users } from "lucide-react";
+import { Crown, Database, FileUp, HelpCircle, NotebookText, Star } from "lucide-react";
 import ActivitiesTab from "@/components/Community/ActivitiesTab";
 import { Specialist, fetchSpecialists } from "@/components/Community/communityApi";
 import QuestionsTab from "@/components/Community/QuestionsTab";
 import QuestionBankTab from "@/components/QuestionBank/QuestionBankTab";
 import ExamSubmissionTab from "@/components/QuestionBank/ExamSubmissionTab";
 import OrientationBanner from "@/components/OrientationBanner";
+import PasseiCharacter from "@/components/PasseiCharacters";
 import LoginInviteDialog from "@/components/Community/LoginInviteDialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,7 +51,7 @@ const Explore = () => {
   };
   const openExamSubmission = () => {
     if (!user) {
-      setLoginInvite("mandar questão");
+      setLoginInvite("mandar prova");
       return;
     }
     setExamSubmissionOpen(true);
@@ -64,7 +65,7 @@ const Explore = () => {
     if (user) {
       setExamSubmissionOpen(true);
     } else {
-      setLoginInvite("mandar questão");
+      setLoginInvite("mandar prova");
     }
     setSearchParams({}, { replace: true });
   }, [authLoading, setSearchParams, tabParam, user]);
@@ -135,33 +136,46 @@ const Explore = () => {
   const displayedQuizzes = filteredQuizzes;
 
   return (
-    <div className="container py-8 sm:py-12">
+    <div className="pf-quiz-list-page container py-2 sm:py-8">
       <OrientationBanner />
 
-      <header className="mb-8">
-        <span className="mb-3 inline-flex items-center gap-2 rounded-full bg-green-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-green-700">
-          <Users className="h-3.5 w-3.5" /> Comunidade
-        </span>
-        <h1 className="page-title">Comunidade Passei Fácil</h1>
-        <p className="page-subtitle mt-2 max-w-2xl">
-          Provas e atividades da sua faculdade para assinantes Premium, e perguntas e
-          respostas gratuitas entre alunos.
-          {activeTab === "provas" && !loading && (
-            <span className="font-semibold text-[#0B1F3A]">
-              {" "}{displayedQuizzes.length} {displayedQuizzes.length === 1 ? "quiz encontrado" : "quizzes encontrados"}.
-            </span>
-          )}
-        </p>
+      <header className="mb-2 grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-2 sm:mb-5 sm:grid-cols-[minmax(0,1fr)_8rem] sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="pf-type-display whitespace-nowrap text-[2.15rem] leading-none text-[#58cc02] sm:text-6xl">comunidade</h1>
+          <p className="pf-type-body mt-1 pr-14 text-sm leading-snug text-[#777] sm:mt-3 sm:max-w-2xl sm:pr-0 sm:text-lg">
+            <span className="hidden sm:inline">Provas e atividades da sua faculdade para assinantes Premium, e perguntas e respostas gratuitas entre alunos.</span>
+            <span className="sm:hidden">Provas da turma e dúvidas entre alunos.</span>
+            {activeTab === "provas" && !loading && (
+              <span className="mt-0.5 block font-extrabold text-[#4b4b4b] sm:mt-0 sm:inline">
+                {" "}{displayedQuizzes.length} {displayedQuizzes.length === 1 ? "quiz" : "quizzes"}.
+              </span>
+            )}
+          </p>
+        </div>
+        <div className="relative h-24 w-24 justify-self-end sm:h-32 sm:w-32" aria-hidden="true">
+          <PasseiCharacter
+            pose="bust"
+            variant="community"
+            bodyColor="#ff6b9d"
+            backgroundColor="#ffe5ec"
+            hairColor="#2d1b4e"
+            skinColor="#8d5524"
+            className="h-full w-full drop-shadow-[0_4px_0_rgba(255,107,157,0.28)]"
+            label=""
+          />
+          <span className="absolute -left-20 -top-1 z-20 w-20 rounded-2xl rounded-br-md border border-purple-200 bg-white px-2 py-1.5 text-[10px] font-extrabold leading-tight text-[#4b4b4b] shadow-[0_3px_0_#e9d5ff] sm:-left-32 sm:top-2 sm:w-28 sm:px-2.5 sm:text-xs">
+            Com Passei Fácil, você passa fácil
+          </span>
+        </div>
       </header>
 
       {/* Abas da Comunidade */}
-      <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Seções da Comunidade">
+      <div className="-mx-4 mb-2 flex flex-nowrap gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:mb-5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0" role="tablist" aria-label="Seções da Comunidade">
         {[
           { id: "provas", label: "Provas", icon: NotebookText, premium: true },
-          { id: "atividades", label: "Atividades", icon: FileText, premium: true },
-          { id: "perguntas", label: "Perguntas e respostas", icon: HelpCircle, premium: false },
-          ...(showQuestionBank ? [{ id: "banco", label: "Banco de questões", icon: Database, premium: true }] : []),
-          { id: "mandar-questao", label: "Mandar questão", icon: FileUp, premium: false },
+          { id: "perguntas", label: "Perguntas", icon: HelpCircle, premium: false },
+          { id: "mandar-questao", label: "Mandar prova", icon: FileUp, premium: false },
+          ...(showQuestionBank ? [{ id: "banco", label: "Banco", icon: Database, premium: true }] : []),
         ].map(({ id, label, icon: Icon, premium }) => (
           <button
             key={id}
@@ -172,22 +186,22 @@ const Explore = () => {
             onClick={() =>
               id === "mandar-questao" ? openExamSubmission() : setActiveTab(id)
             }
-            className={`inline-flex h-12 items-center gap-2 rounded-full px-5 text-sm font-extrabold transition-all sm:text-base ${
+            className={`inline-flex h-11 items-center justify-center gap-1 rounded-2xl px-1 text-[12px] font-extrabold leading-tight transition-all sm:h-12 sm:flex-none sm:gap-2 sm:whitespace-nowrap sm:px-5 sm:text-base ${
+              id === "banco" ? "shrink-0" : "min-w-0 flex-1 basis-0"
+            } ${
               activeTab === id
-                ? "bg-[#0B1F3A] text-white shadow-[0_10px_24px_rgba(11,31,58,0.25)]"
-                : "border border-slate-200 bg-white text-[#0B1F3A] shadow-[0_2px_8px_rgba(11,31,58,0.05)] hover:border-green-300 hover:text-green-700"
+                ? "bg-[#58cc02] text-white shadow-[0_4px_0_#46a302]"
+                : "border-2 border-[#e5e5e5] bg-white text-[#777] shadow-[0_4px_0_#e5e5e5] hover:bg-[#f7f7f7] hover:text-[#4b4b4b]"
             }`}
           >
-            <Icon className="h-5 w-5" />
-            {label}
+            <Icon className="h-3.5 w-3.5 shrink-0 sm:h-5 sm:w-5" />
+            <span className={`min-w-0 text-center ${id === "mandar-questao" ? "leading-[1.05]" : "whitespace-nowrap"}`}>{label}</span>
             {premium ? (
-              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-extrabold ${activeTab === id ? "bg-amber-400 text-[#0B1F3A]" : "bg-amber-100 text-amber-700"}`}>
-                <Crown className="h-3 w-3" /> Premium
+              <span title="Premium" aria-label="Premium" className={`inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full sm:h-5 sm:w-5 ${activeTab === id ? "bg-amber-400 text-[#0B1F3A]" : "bg-amber-100 text-amber-700"}`}>
+                <Crown className="h-3 w-3" />
               </span>
             ) : (
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${activeTab === id ? "bg-green-500 text-white" : "bg-green-100 text-green-700"}`}>
-                Grátis
-              </span>
+              <span className="sr-only">Grátis</span>
             )}
           </button>
         ))}
@@ -198,10 +212,10 @@ const Explore = () => {
           <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-50 text-amber-600">
             <Crown className="h-7 w-7" />
           </span>
-          <h3 className="font-display text-xl font-extrabold text-[#0B1F3A]">
+          <h3 className="pf-type-card-title text-xl text-[#3c3c3c]">
             {activeTab === "provas" ? "Provas são para assinantes" : activeTab === "banco" ? "Banco de questões é para assinantes" : "Atividades são para assinantes"}
           </h3>
-          <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+          <p className="mx-auto mt-2 max-w-md pf-type-body text-sm leading-relaxed text-[#777]">
             Entre na sua conta para acessar {activeTab === "provas" ? "as provas" : activeTab === "banco" ? "o banco de questões" : "as atividades"} da
             Comunidade. As perguntas e respostas você lê de graça, sem conta, na aba ao lado.
           </p>
@@ -230,7 +244,7 @@ const Explore = () => {
       {!visitorBlockedTab && activeTab === "banco" && <QuestionBankTab />}
 
       {!visitorBlockedTab && activeTab === "provas" && (
-      <div className="space-y-6">
+      <div className="space-y-3 sm:space-y-6">
         {/* Seção de Recomendações */}
         {hasInterestAreas && showRecommendations && (
           <Card className="border-green-200/70 bg-gradient-to-r from-green-50 to-emerald-50">
@@ -257,7 +271,7 @@ const Explore = () => {
                   <div className="animate-spin rounded-full h-8 w-8 border-[3px] border-green-100 border-t-green-600"></div>
                 </div>
               ) : recommendedQuizzes.length > 0 ? (
-                <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                <div className="grid gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
                   {recommendedQuizzes.map((quiz) => (
                     <QuizExploreCard 
                       key={quiz.id} 
@@ -303,12 +317,11 @@ const Explore = () => {
       <Dialog open={examSubmissionOpen} onOpenChange={setExamSubmissionOpen}>
         <DialogContent className="max-h-[92vh] overflow-y-auto rounded-[2rem] p-0 sm:max-w-3xl">
           <DialogHeader className="px-5 pt-6 text-left sm:px-7">
-            <DialogTitle className="flex items-center gap-2 font-display text-2xl font-extrabold text-[#0B1F3A]">
-              <FileUp className="h-6 w-6 text-green-700" /> Mandar questão
+            <DialogTitle className="flex items-center gap-2 font-display text-2xl font-black lowercase text-[#58cc02]">
+              <FileUp className="h-6 w-6 text-[#58cc02]" /> mandar prova
             </DialogTitle>
             <DialogDescription className="text-sm leading-relaxed text-slate-600">
-              Envie foto ou PDF da questão. Ela cai na fila de aprovação e só
-              entra no banco depois que a equipe conferir.
+              Foto ou PDF vira treino para a turma.
             </DialogDescription>
           </DialogHeader>
           <div className="px-5 pb-6 sm:px-7">
