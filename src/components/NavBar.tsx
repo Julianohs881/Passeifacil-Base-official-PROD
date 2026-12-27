@@ -236,7 +236,7 @@ const NavBar = () => {
                 <span className="pf-type-card-title text-[15px] leading-none">Menu</span>
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" data-tour="menu-lateral" className="w-[min(84vw,320px)] border-r-2 border-[#e5e5e5] bg-white px-5 pb-6 pt-6">
+            <SheetContent side="left" data-tour="menu-lateral" className="h-dvh overflow-y-auto w-[min(84vw,320px)] border-r-2 border-[#e5e5e5] bg-white px-5 pb-6 pt-6">
               <SheetHeader className="space-y-1.5 text-left">
                 <SheetTitle className="pf-type-display text-left text-[34px] leading-none text-[#58cc02]">menu</SheetTitle>
                 <SheetDescription className="pf-type-body text-left text-[15px] leading-snug text-[#777777]">
