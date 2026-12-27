@@ -325,7 +325,7 @@ function AppContent() {
             element={<Explore />}
           />
           <Route
-            path="/admin" element={<Navigate to="/admin/comunidade" replace />} /><Route path="/admin/comunidade"
+            path="/admin" element={<Navigate to="/admin/banco-questoes" replace />} /><Route path="/admin/comunidade"
             element={
               <ProtectedRoute>
                 <CommunityAdmin />
