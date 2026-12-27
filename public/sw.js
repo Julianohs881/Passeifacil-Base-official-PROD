@@ -1,4 +1,4 @@
-const CACHE_VERSION = "pf-pwa-v1-20261225";
+const CACHE_VERSION = "pf-pwa-v2-20261227";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const OFFLINE_URL = "/offline.html";
