@@ -33,19 +33,6 @@ const WelcomeVideoModal = () => {
   const [failed, setFailed] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
 
-  // Visitante na landing, primeira vez, uma vez só por aparelho.
-  useEffect(() => {
-    if (loading || user || location.pathname !== "/") return;
-    let seen = false;
-    try {
-      seen = window.localStorage.getItem(WELCOME_VIDEO_KEY) === "1";
-    } catch {
-      seen = false;
-    }
-    if (seen) return;
-    const timer = window.setTimeout(() => setOpen(true), 700);
-    return () => window.clearTimeout(timer);
-  }, [loading, user, location.pathname]);
 
   // Botão "Ver como funciona" do menu reabre quando quiser.
   useEffect(() => {
