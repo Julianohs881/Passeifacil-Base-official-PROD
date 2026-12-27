@@ -56,7 +56,7 @@ export function registerPwaServiceWorker() {
   if (typeof window === "undefined" || !import.meta.env.PROD || !("serviceWorker" in navigator)) return;
 
   const register = () => {
-    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (!sessionStorage.getItem("pf-sw-reloaded")) { sessionStorage.setItem("pf-sw-reloaded", "1"); window.location.reload(); } }); navigator.serviceWorker.register("/sw.js", { scope: "/" }).then((r) => r.update()).catch(() => {
       // PWA é melhoria progressiva: se o navegador bloquear, o site continua normal.
     });
   };
