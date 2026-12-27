@@ -10,7 +10,7 @@ type ProtectedRouteProps = {
 };
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
-  const { user, loading, userProfile, signOut, updateUserProfile } = useAuth();
+  const { user, loading, userProfile, signOut, updateUserProfile, isAdmin, isProfileLoaded } = useAuth();
   const location = useLocation();
   const [loadingTimeout, setLoadingTimeout] = useState(false);
   const [profileRefreshed, setProfileRefreshed] = useState(false);
@@ -92,6 +92,25 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   if (!user) {
     return <Navigate to="/login" replace />;
   }
+
+  const isAdminRoute =
+    location.pathname === '/admin' || location.pathname.startsWith('/admin/');
+
+  // Admin não depende de assinatura. Sem esta exceção, o dono logado
+  // (has_access=false no perfil) clicava em qualquer item do menu
+  // Admin e caía em /subscription. Enquanto perfil/admin não
+  // carregaram, espera em vez de decidir com dado incompleto.
+  if (isAdminRoute && !isProfileLoaded) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen p-4">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-green-500 mb-4"></div>
+        <p className="text-gray-600">Carregando...</p>
+      </div>
+    );
+  }
+  if (isAdmin) {
+    return <>{children}</>;
+  }
   
   // Log user profile for debugging purposes
   console.log("ProtectedRoute checking user access:", {
@@ -140,3 +159,4 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
 };
 
 export default ProtectedRoute;
+

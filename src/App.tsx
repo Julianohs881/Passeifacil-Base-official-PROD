@@ -54,7 +54,7 @@ const AuthRedirect = ({ children }: { children: React.ReactNode }) => {
 
 // Verifica assinatura ao carregar o app - OTIMIZADO - só roda em páginas protegidas
 const SubscriptionVerifier = () => {
-  const { user, updateUserProfile, userProfile, isAdmin, hasPointsAccess } = useAuth();
+  const { user, updateUserProfile, userProfile, isAdmin, hasPointsAccess, loading, isProfileLoaded } = useAuth();
   const { verifySubscriptionStatus } = useStripeSubscription();
   const navigate = useNavigate();
   const location = useLocation();
@@ -74,11 +74,13 @@ const SubscriptionVerifier = () => {
     if (authPages.includes(location.pathname)
         || freeRoutes.includes(location.pathname)
         || freePrefixes.some((prefix) => location.pathname.startsWith(prefix))
-        || location.pathname === '/admin/provas-enviadas') {
+        || location.pathname === '/admin'
+        || location.pathname.startsWith('/admin/')) {
       return;
     }
 
     const checkSubscription = async () => {
+      if (loading || (user && !isProfileLoaded)) return;
       // Administrador tem acesso total sem assinatura: nunca é empurrado
       // para a página de assinatura, mesmo sem has_access no perfil.
       if (isAdmin) return;
@@ -127,7 +129,7 @@ const SubscriptionVerifier = () => {
     
     // Só executa uma vez quando o usuário muda, não toda vez que userProfile muda
     checkSubscription();
-  }, [user?.id, isAdmin, hasPointsAccess, location.pathname, navigate, updateUserProfile, verifySubscriptionStatus]); // Removido userProfile das dependências
+  }, [user?.id, isAdmin, hasPointsAccess, loading, isProfileLoaded, location.pathname, navigate, updateUserProfile, verifySubscriptionStatus]); // Removido userProfile das dependências
 
   return null;
 };
@@ -325,7 +327,7 @@ function AppContent() {
             element={<Explore />}
           />
           <Route
-            path="/admin" element={<Navigate to="/admin/banco-questoes" replace />} /><Route path="/admin/comunidade"
+            path="/admin" element={<Navigate to="/admin/banco-questoes" replace />} /><Route path="/admin/analytics" element={<Navigate to="/admin/uso" replace />} /><Route path="/admin/usage" element={<Navigate to="/admin/uso" replace />} /><Route path="/admin/import" element={<Navigate to="/admin/importar" replace />} /><Route path="/admin/importar-questoes" element={<Navigate to="/admin/importar" replace />} /><Route path="/admin/questions" element={<Navigate to="/admin/banco-questoes" replace />} /><Route path="/admin/provas" element={<Navigate to="/admin/provas-enviadas" replace />} /><Route path="/admin/comunidade"
             element={
               <ProtectedRoute>
                 <CommunityAdmin />
