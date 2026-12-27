@@ -97,21 +97,21 @@ function Hair({ option }: { option: PasseiAvatarOption }) {
 
 export function PasseiAvatarDrawing({
   option,
-  className = "h-16 w-16",
+  className = "h-16 w-16", gesture = false,
   label,
 }: {
   option: PasseiAvatarOption;
   className?: string;
-  label?: string;
+  label?: string; gesture?: boolean;
 }) {
   const clipId = React.useId().replace(/:/g, "");
   return (
-    <svg viewBox="0 0 160 160" role="img" aria-label={label || option.label} className={className}>
+    <svg viewBox="0 0 160 160" role="img" aria-label={label || option.label} className={`${className}${gesture ? ` pf-avatar-gesto pf-gesto-${option.id}` : ""}`}>
       <defs>
         <clipPath id={clipId}><circle cx="80" cy="80" r="78" /></clipPath>
       </defs>
       <g clipPath={`url(#${clipId})`}>
-        <circle cx="80" cy="80" r="78" fill={option.background} />
+        <circle cx="80" cy="80" r="78" fill={option.background} />         <g className={gesture ? "pf-avatar-corpo" : undefined}>
         <path d="M14 160c7-37 32-55 66-55s59 18 66 55Z" fill={option.body} />
         <circle cx="39" cy="82" r="11" fill={option.skin} />
         <circle cx="121" cy="82" r="11" fill={option.skin} />
@@ -121,7 +121,7 @@ export function PasseiAvatarDrawing({
           <ellipse cx="65" cy="82" rx="13" ry="16" fill="#fff" />
           <ellipse cx="96" cy="82" rx="13" ry="16" fill="#fff" />
           <ellipse cx="69" cy="84" rx="5.5" ry="9" fill={option.eyeColor} />
-          <ellipse cx="100" cy="84" rx="5.5" ry="9" fill={option.eyeColor} />
+          <ellipse className="pf-olho-pisca" cx="100" cy="84" rx="5.5" ry="9" fill={option.eyeColor} />
           <circle cx="71" cy="80" r="2" fill="#fff" />
           <circle cx="102" cy="80" r="2" fill="#fff" />
         </g>
@@ -146,7 +146,7 @@ export function PasseiAvatarDrawing({
           <path d="m112 42 3.5 7 7.5 1-5.5 5 1.5 7.5-7-3.5-7 3.5 1.5-7.5-5.5-5 7.5-1Z" fill="#ffc800" />
         )}
       </g>
-    </svg>
+    {gesture && option.id === "laranja-coque" && (<g className="pf-mao-acena"><path d="M112 134c12-6 16-18 14-32" fill="none" stroke={option.body} strokeWidth="13" strokeLinecap="round" /><circle cx="126" cy="96" r="10" fill={option.skin} /></g>)}         {gesture && option.id === "rosa-trancas" && (<g className="pf-joinha"><path d="M112 142c10-4 14-10 14-20" fill="none" stroke={option.body} strokeWidth="13" strokeLinecap="round" /><circle cx="126" cy="116" r="10" fill={option.skin} /><rect x="122" y="96" width="9" height="18" rx="4.5" fill={option.skin} /></g>)}         {gesture && option.id === "amarelo-oculos" && (<g className="pf-sobrancelhas" fill="none" stroke="#4b4b4b" strokeWidth="5" strokeLinecap="round"><path d="M52 58c8-5 18-5 26 0" /><path d="M84 58c8-5 18-5 26 0" /></g>)}         {gesture && option.id === "vermelho-longo" && (<path className="pf-coracao" d="M128 52c-4-10-22-10-22 3 0 10 12 16 22 24 10-8 22-14 22-24 0-13-18-13-22-3Z" fill="#ff5b7f" />)}         {gesture && option.id === "verde-estrela" && (<g className="pf-bracinhos"><path d="M48 134c-12-6-16-18-14-32" fill="none" stroke={option.body} strokeWidth="13" strokeLinecap="round" /><path d="M112 134c12-6 16-18 14-32" fill="none" stroke={option.body} strokeWidth="13" strokeLinecap="round" /><circle cx="34" cy="96" r="10" fill={option.skin} /><circle cx="126" cy="96" r="10" fill={option.skin} /></g>)}         {gesture && option.id === "laranja-oculos" && (<g className="pf-aponta"><path d="M112 140c12-2 20-6 26-14" fill="none" stroke={option.body} strokeWidth="13" strokeLinecap="round" /><circle cx="138" cy="124" r="9" fill={option.skin} /><rect x="138" y="110" width="8" height="16" rx="4" transform="rotate(35 154 112)" fill={option.skin} /></g>)} </g></svg>
   );
 }
 
@@ -154,16 +154,16 @@ export default function PasseiAvatar({
   value,
   name = "Aluno",
   className = "h-10 w-10",
-  fallbackClassName = "bg-[#0B1F3A] text-white",
+  fallbackClassName = "bg-[#0B1F3A] text-white", gesture = false,
 }: {
   value?: string | null;
   name?: string;
   className?: string;
-  fallbackClassName?: string;
+  fallbackClassName?: string; gesture?: boolean;
 }) {
   const drawing = passeiAvatarFromValue(value);
   if (drawing) {
-    return <PasseiAvatarDrawing option={drawing} className={`${className} shrink-0 rounded-full`} label={name} />;
+    return <PasseiAvatarDrawing option={drawing} className={`${className} shrink-0 rounded-full`} label={name} gesture={gesture} />;
   }
   if (value) {
     return <img src={value} alt={name} className={`${className} shrink-0 rounded-full object-cover`} />;

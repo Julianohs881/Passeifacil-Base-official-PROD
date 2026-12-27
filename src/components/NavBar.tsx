@@ -345,7 +345,7 @@ const NavBar = () => {
                                 Administrador
                               </span>
                             )}
-                            {isCommunityAdmin(user?.email) && (
+                            {(isAdmin || isCommunityAdmin(user?.email)) && (
                               <Link
                                 to="/admin/comunidade"
                                 className={mobileLinkClass("/admin/comunidade")}
@@ -462,7 +462,7 @@ const NavBar = () => {
             ) : (
               <Link to="/subscription" data-tour="assinar-premium" className="ml-1 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#ffc800] bg-[#fff8db] px-3.5 py-2 text-sm font-extrabold text-[#4b4b4b] shadow-[0_3px_0_#e0a800] transition hover:bg-[#fff1a8]">
                 <Crown className="h-4 w-4 text-[#b88600]" strokeWidth={2.75} />
-                Assinar Premium · R$ 19,90
+                Assinar Premium · a partir de R$ 9,90/mês
               </Link>
             )
           )}
@@ -497,7 +497,7 @@ const NavBar = () => {
                       Administrador
                     </span>
                   )}
-                  {isCommunityAdmin(user?.email) && (
+                  {(isAdmin || isCommunityAdmin(user?.email)) && (
                     <Link
                       role="menuitem"
                       to="/admin/comunidade"

@@ -78,9 +78,9 @@ const QuizDetailModal: React.FC<QuizDetailModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90vh] w-[95vw] max-w-[520px] overflow-y-auto rounded-[2rem] p-7">
-        <DialogHeader>
-          <DialogTitle className="pf-type-card-title text-2xl sm:text-[28px] leading-tight text-center text-[#0B1F3A]">
+      <DialogContent className="box-border max-h-[90dvh] w-[calc(100vw-2rem)] max-w-[520px] grid-cols-[minmax(0,1fr)] overflow-x-hidden overflow-y-auto rounded-[2rem] p-5 sm:p-7">
+        <DialogHeader className="min-w-0 px-6">
+          <DialogTitle className="pf-type-card-title min-w-0 break-words text-2xl sm:text-[28px] leading-tight text-center text-[#0B1F3A] [overflow-wrap:anywhere]">
             {quiz.title}
           </DialogTitle>
           <DialogDescription className="text-center font-semibold text-slate-500">
@@ -88,7 +88,7 @@ const QuizDetailModal: React.FC<QuizDetailModalProps> = ({
           </DialogDescription>
         </DialogHeader>
         
-        <div className="space-y-3 py-4 max-h-[60vh] overflow-y-auto">
+        <div className="min-w-0 space-y-3 overflow-x-hidden py-4 max-h-[60vh] overflow-y-auto">
           {/* Informações do curso */}
           {quiz.faculty && (
             <div className="flex items-center space-x-3 p-2 sm:p-3 bg-[#F6F8FB] rounded-2xl">
@@ -130,9 +130,9 @@ const QuizDetailModal: React.FC<QuizDetailModalProps> = ({
           </div>
           
           {/* Descrição */}
-          <div className="rounded-2xl border border-green-200 bg-green-50 p-4">
+          <div className="min-w-0 rounded-2xl border border-green-200 bg-green-50 p-4">
             <h4 className="font-extrabold text-[#0B1F3A] mb-2 text-sm sm:text-base">Sobre este quiz</h4>
-            <p className="text-sm font-semibold leading-relaxed text-green-800 line-clamp-3">
+            <p className="break-words text-sm font-semibold leading-relaxed text-green-800 line-clamp-3 [overflow-wrap:anywhere]">
               {quiz.description || "Este quiz contém questões relacionadas ao conteúdo estudado. Teste seus conhecimentos e veja como está seu aprendizado!"}
             </p>
           </div>
@@ -146,12 +146,12 @@ const QuizDetailModal: React.FC<QuizDetailModalProps> = ({
           </p>
         )}
         {challengeError && <p className="mt-3 rounded-xl border-2 border-[#FFB2B2] bg-white px-3 py-2 text-sm font-extrabold text-[#EA2B2B]">{challengeError}</p>}
-        <DialogFooter className="flex-col sm:flex-row gap-2 mt-6 sticky bottom-0 bg-white pt-4 border-t">
+        <DialogFooter className="min-w-0 flex-col flex-wrap gap-2 mt-6 sticky bottom-0 bg-white pt-4 border-t sm:flex-row">
           <Button
             type="button"
             variant="outline"
             onClick={onClose}
-            className="w-full sm:w-auto order-2 sm:order-1"
+            className="w-full min-w-0 flex-1 whitespace-normal order-2 sm:w-auto sm:order-1"
           >
             Cancelar
           </Button>
@@ -161,7 +161,7 @@ const QuizDetailModal: React.FC<QuizDetailModalProps> = ({
               variant="outline"
               disabled={challenging}
               onClick={handleChallenge}
-              className="w-full sm:w-auto order-1 sm:order-2 border-2 border-[#58CC02] font-extrabold text-[#46A302] shadow-[0_3px_0_#58CC02] hover:bg-[#F0FBE6]"
+              className="w-full min-w-0 flex-1 whitespace-normal order-1 sm:w-auto sm:order-2 border-2 border-[#58CC02] font-extrabold text-[#46A302] shadow-[0_3px_0_#58CC02] hover:bg-[#F0FBE6]"
             >
               <Swords className="mr-2 h-4 w-4" />
               {challenging ? "Criando convite..." : "Desafiar grátis"}
@@ -169,7 +169,7 @@ const QuizDetailModal: React.FC<QuizDetailModalProps> = ({
           )}
           <Button
             onClick={handleStartQuiz}
-            className="w-full sm:w-auto order-1 sm:order-2"
+            className="w-full min-w-0 flex-1 whitespace-normal order-1 sm:w-auto sm:order-2"
           >
             <Play className="mr-2 h-4 w-4" />
             Iniciar quiz

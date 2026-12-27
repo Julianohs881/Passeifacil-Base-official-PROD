@@ -143,7 +143,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
         </div>
         )}
 
-        <div className="mb-6 whitespace-pre-line text-[17px] font-extrabold leading-[1.55] tracking-[-0.01em] text-[#3C3C3C] [font-family:Nunito,system-ui,sans-serif] sm:text-xl">
+        <div className="mb-6 text-[17px] font-normal leading-[1.75] text-[#3C3C3C] [font-family:Nunito,system-ui,sans-serif] sm:text-lg">
           <FormattedText text={question.statement} />
         </div>
 
