@@ -18,7 +18,7 @@ const Register = () => {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const veioDoPremium = searchParams.get("plano") === "premium";
+  const planoParam = searchParams.get("plano");   const planoEscolhido = planoParam === "premium-anual" ? "anual" : (planoParam === "premium-mensal" || planoParam === "premium") ? "mensal" : null;   const veioDoPremium = planoEscolhido !== null;   const planoQuery = planoEscolhido === "anual" ? "premium-anual" : "premium-mensal";
   const [showPassword, setShowPassword] = useState(false);
   const [aceitouTermos, setAceitouTermos] = useState(false);
   const { toast } = useToast();
@@ -28,9 +28,9 @@ const Register = () => {
       setLoading(true);
       setError("");
       if (veioDoPremium) {
-        try { sessionStorage.setItem("pf_assinar_apos_cadastro", "1"); } catch { /* segue */ }
+        try { sessionStorage.setItem("pf_assinar_apos_cadastro", planoEscolhido ?? "mensal"); } catch { /* segue */ }
       }
-      await signInWithGoogle();
+      if (!veioDoPremium) { try { sessionStorage.removeItem("pf_assinar_apos_cadastro"); } catch { /* segue */ } }       await signInWithGoogle();
     } catch (error: any) {
       console.error("Erro no cadastro com Google:", error);
       const mensagem = "Não foi possível cadastrar com Google. Tente de novo.";
@@ -151,9 +151,9 @@ const Register = () => {
         
         toast({
           title: "Conta criada com sucesso!",
-          description: veioDoPremium ? "Agora escolha Pix ou cartão para assinar o Premium." : "Bem-vindo ao Passei Fácil!",
+          description: planoEscolhido === "anual" ? "Agora confirme o Premium anual no cartão: R$ 118,80/ano." : planoEscolhido === "mensal" ? "Agora escolha Pix ou cartão para assinar o Premium mensal: R$ 19,90/mês." : "Bem-vindo ao Passei Fácil!",
         });
-        navigate(veioDoPremium ? '/subscription' : '/quizzes');
+        navigate(veioDoPremium ? `/subscription?plano=${planoQuery}` : '/quizzes');
       }
     } catch (error: any) {
       console.error("Erro no cadastro:", error);
@@ -252,7 +252,7 @@ const Register = () => {
             <div className="mb-2 flex justify-center"><PasseiCharacter variant="wave" className="h-20 w-20" label="" /></div>
             <CardTitle className="pf-type-display text-center text-[32px] leading-none text-[#58cc02]">criar conta</CardTitle>
             <CardDescription className="text-center font-semibold text-[#777777]">
-              Comece grátis. Leva menos de 1 minuto.
+              {veioDoPremium ? 'Crie sua conta para continuar com o plano escolhido. Leva menos de 1 minuto.' : 'Comece grátis. Leva menos de 1 minuto.'}
             </CardDescription>
           </CardHeader>
           
@@ -261,11 +261,11 @@ const Register = () => {
               <div className="mb-6 rounded-[20px] border-2 border-[#b8f28a] bg-[#f7fff0] p-5 shadow-[0_4px_0_#d7ffb8]">
                 <div className="flex items-center gap-2 mb-1">
                   <Crown className="h-5 w-5 text-[#46a302]" />
-                  <p className="font-extrabold text-[#4b4b4b]">Plano Premium: R$ 19,90/mês</p>
+                  <p className="font-extrabold text-[#4b4b4b]">{planoEscolhido === 'anual' ? 'Plano Premium anual: R$ 9,90/mês · Total: R$ 118,80/ano' : 'Plano Premium mensal: R$ 19,90/mês'}</p>
                 </div>
                 <ul className="mt-2 space-y-1 text-sm font-semibold text-[#4b4b4b]">
                   <li className="flex items-start gap-2"><Check className="h-4 w-4 mt-0.5 flex-shrink-0" /> 1. Crie sua conta aqui, sem pagar nada agora</li>
-                  <li className="flex items-start gap-2"><Check className="h-4 w-4 mt-0.5 flex-shrink-0" /> 2. Depois do cadastro, você confirma a assinatura e o pagamento</li>
+                  <li className="flex items-start gap-2"><Check className="h-4 w-4 mt-0.5 flex-shrink-0" /> {planoEscolhido === 'anual' ? '2. Depois do cadastro, você confirma a assinatura anual no cartão: R$ 118,80/ano' : '2. Depois do cadastro, você confirma a assinatura mensal no Pix ou cartão: R$ 19,90/mês'}</li>
                   <li className="flex items-start gap-2"><Check className="h-4 w-4 mt-0.5 flex-shrink-0" /> Cancele quando quiser, sem multa</li>
                 </ul>
               </div>
@@ -408,7 +408,7 @@ const Register = () => {
           <CardFooter className="flex justify-center">
             <div className="text-sm font-semibold text-[#777777]">
               Já tem uma conta?{" "}
-              <Link to="/login" className="font-extrabold text-[#46a302] hover:underline">
+              <Link to={veioDoPremium ? `/login?plano=${planoQuery}` : "/login"} className="font-extrabold text-[#46a302] hover:underline">
                 Entrar
               </Link>
             </div>

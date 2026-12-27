@@ -11,7 +11,7 @@ import ChoosePaymentModal from '@/components/ChoosePaymentModal';
 import PasseiCharacter from '@/components/PasseiCharacters';
 
 const Subscription = () => {
-  const { user, userProfile, updateUserProfile, signOut, isPro } = useAuth();
+  const { user, userProfile, updateUserProfile, signOut, isPro, isProfileLoaded } = useAuth();
   const { createCheckoutSession, verifySubscriptionStatus, isLoading, fixInconsistentProfile, openCustomerPortal } = useStripeSubscription();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -25,7 +25,7 @@ const Subscription = () => {
   const [shouldContinueChecking, setShouldContinueChecking] = useState(true);
   const timeoutsRef = useRef<NodeJS.Timeout[]>([]);
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'annual'>('monthly');
+  const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'annual'>('monthly');   const planoAbertoRef = useRef(false);    useEffect(() => {     if (planoAbertoRef.current || !user || !isProfileLoaded || isPro()) return;     const planoParam = new URLSearchParams(window.location.search).get('plano');     let planoSalvo: string | null = null;     try { planoSalvo = sessionStorage.getItem('pf_assinar_apos_cadastro'); } catch { /* segue */ }     const escolhido = (planoParam === 'premium-anual' || planoSalvo === 'anual') ? 'annual' : (planoParam === 'premium-mensal' || planoParam === 'premium' || planoSalvo === 'mensal' || planoSalvo === '1') ? 'monthly' : null;     if (!escolhido) return;     planoAbertoRef.current = true;     try { sessionStorage.removeItem('pf_assinar_apos_cadastro'); } catch { /* segue */ }     setSelectedPlan(escolhido);     setPaymentModalOpen(true);   }, [user, userProfile, isProfileLoaded]);
 
   useEffect(() => {
     const checkSubscriptionStatus = async () => {
@@ -390,7 +390,7 @@ const Subscription = () => {
             {isPro() ? (
               <Button className="h-12 w-full whitespace-normal rounded-2xl bg-[#58CC02] px-3 text-base font-black uppercase leading-tight text-white shadow-[0_4px_0_#46A302] transition hover:bg-[#61E002] active:translate-y-[2px] active:shadow-[0_2px_0_#46A302]" onClick={() => void openCustomerPortal()} disabled={isLoading}>{isLoading ? "Abrindo gestão..." : "Gerenciar assinatura"}</Button>
             ) : (
-              <Button className="h-12 w-full whitespace-normal rounded-2xl bg-[#58CC02] px-3 text-base font-black uppercase leading-tight text-white shadow-[0_4px_0_#46A302] transition hover:bg-[#61E002] active:translate-y-[2px] active:shadow-[0_2px_0_#46A302]" onClick={() => { setSelectedPlan("monthly"); user ? setPaymentModalOpen(true) : navigate("/register?plano=premium"); }} disabled={isLoading}>
+              <Button className="h-12 w-full whitespace-normal rounded-2xl bg-[#58CC02] px-3 text-base font-black uppercase leading-tight text-white shadow-[0_4px_0_#46A302] transition hover:bg-[#61E002] active:translate-y-[2px] active:shadow-[0_2px_0_#46A302]" onClick={() => { setSelectedPlan("monthly"); user ? setPaymentModalOpen(true) : navigate("/register?plano=premium-mensal"); }} disabled={isLoading}>
                 {isLoading ? <span className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Processando...</span> : "Assinar mensal"}
               </Button>
             )}
@@ -430,7 +430,7 @@ const Subscription = () => {
       <details className="mx-auto mt-5 max-w-3xl rounded-[24px] border-2 border-[#e5e5e5] bg-white px-5 py-4 text-left shadow-[0_4px_0_#e5e5e5]">
         <summary className="cursor-pointer font-display text-base font-black lowercase text-[#4b4b4b]">como funciona</summary>
         <div className="mt-3 space-y-2 text-sm font-semibold leading-relaxed text-[#777]">
-          <p><strong className="text-[#4b4b4b]">Anual no cartão:</strong> cobrança de R$ 118,80 hoje, equivalente a R$ 9,90/mês. Renova uma vez por ano pelo mesmo valor, salvo mudança avisada antes. Você pode cancelar quando quiser e continua Premium até o fim do período já pago.</p>
+          <p><strong className="text-[#4b4b4b]">Anual no cartão:</strong> cobrança de R$ 118,80 hoje, equivalente a R$ 9,90/mês (R$ 0,33/dia); o mensal de R$ 19,90 equivale a R$ 0,66/dia. Renova uma vez por ano pelo mesmo valor, salvo mudança avisada antes. Você pode cancelar quando quiser e continua Premium até o fim do período já pago.</p>
           <p><strong className="text-[#4b4b4b]">Mensal no cartão:</strong> R$ 19,90 por mês, com renovação mensal até cancelar.</p>
           <p><strong className="text-[#4b4b4b]">Mensal no Pix:</strong> R$ 19,90 por 30 dias. Para continuar depois, é preciso pagar novamente.</p>
         </div>

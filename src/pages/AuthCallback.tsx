@@ -119,7 +119,7 @@ const AuthCallback = () => {
         });
         // replace: o ?code= nao fica no historico para ser
         // reaproveitado num voltar/atualizar.
-        navigate('/quizzes', { replace: true });
+        const pfPlano = (() => { try { const p = sessionStorage.getItem('pf_assinar_apos_cadastro'); if (p) sessionStorage.removeItem('pf_assinar_apos_cadastro'); return p; } catch { return null; } })();         navigate(pfPlano === 'anual' ? '/subscription?plano=premium-anual' : pfPlano ? '/subscription?plano=premium-mensal' : '/quizzes', { replace: true });
       } catch (error: any) {
         console.error('Erro ao processar autenticação:', error);
         toast({

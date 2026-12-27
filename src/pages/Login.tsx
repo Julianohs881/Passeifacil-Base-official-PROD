@@ -15,7 +15,7 @@ const Login = () => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const navigate = useNavigate();
+  const navigate = useNavigate();   const planoParam = new URLSearchParams(window.location.search).get("plano");   const planoEscolhido = planoParam === "premium-anual" ? "anual" : (planoParam === "premium-mensal" || planoParam === "premium") ? "mensal" : null;   const planoQuery = planoEscolhido === "anual" ? "premium-anual" : "premium-mensal";
   const { toast } = useToast();
 
   useEffect(() => {
@@ -26,7 +26,7 @@ const Login = () => {
     try {
       setLoading(true);
       setError("");
-      await signInWithGoogle();
+      try { if (planoEscolhido) sessionStorage.setItem("pf_assinar_apos_cadastro", planoEscolhido); else sessionStorage.removeItem("pf_assinar_apos_cadastro"); } catch { /* segue */ }       await signInWithGoogle();
     } catch (error: any) {
       console.error("Erro no login com Google:", error);
       const mensagem = "Não foi possível entrar com Google. Tente de novo.";
@@ -51,7 +51,7 @@ const Login = () => {
         title: "Entrada realizada com sucesso!",
         description: "Bem-vindo de volta!",
       });
-      navigate('/quizzes');
+      navigate(planoEscolhido ? `/subscription?plano=${planoQuery}` : '/quizzes');
     } catch (error: any) {
       console.error("Erro no login:", error);
       const mensagem = error.message?.includes("Invalid login credentials")
@@ -106,7 +106,7 @@ const Login = () => {
             </CardDescription>
           </CardHeader>
           
-          <CardContent>
+          <CardContent>             {planoEscolhido && (<div className="mb-6 rounded-[20px] border-2 border-[#b8f28a] bg-[#f7fff0] p-5 shadow-[0_4px_0_#d7ffb8]"><p className="font-extrabold text-[#4b4b4b]">{planoEscolhido === 'anual' ? 'Plano Premium anual: R$ 9,90/mês · Total: R$ 118,80/ano' : 'Plano Premium mensal: R$ 19,90/mês'}</p><p className="mt-2 text-sm font-semibold text-[#4b4b4b]">{planoEscolhido === 'anual' ? 'Depois de entrar, você confirma a assinatura anual no cartão: R$ 118,80/ano. Cancele quando quiser, sem multa.' : 'Depois de entrar, você confirma a assinatura mensal no Pix ou cartão: R$ 19,90/mês. Cancele quando quiser, sem multa.'}</p></div>)}
             {/* Botão de login com Google */}
             <div className="mb-6">
               <Button
@@ -215,7 +215,7 @@ const Login = () => {
           <CardFooter className="flex justify-center">
             <div className="text-sm font-semibold text-[#777777]">
               Não tem uma conta?{" "}
-              <Link to="/register" className="font-extrabold text-[#46a302] hover:underline">
+              <Link to={planoEscolhido ? `/register?plano=${planoQuery}` : "/register"} className="font-extrabold text-[#46a302] hover:underline">
                 Criar conta
               </Link>
             </div>

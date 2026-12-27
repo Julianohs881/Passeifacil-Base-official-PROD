@@ -3,6 +3,7 @@ import { useAuth } from "@/context/AuthContext";
 import { Check, CreditCard, ShieldCheck, XCircle } from "lucide-react";
 import { useState } from "react";
 import PlanUpgradeDialog from "@/components/PlanUpgradeDialog";
+import MiniQuiz from "@/components/MiniQuiz";
 import PasseiCharacter from "@/components/PasseiCharacters";
 import { PASSEI_AVATARS, PasseiAvatarDrawing } from "@/components/PasseiAvatar";
 
@@ -12,7 +13,7 @@ const PRICING_CONFIG = {
   currency: "brl",
 };
 
-type SceneKind = "mission" | "quiz" | "duel" | "community" | "upload";
+type SceneKind = "mission" | "quiz" | "duel" | "community" | "upload" | "exam";
 
 const testimonials = [
   {
@@ -105,6 +106,17 @@ function PhoneScene({ kind }: { kind: SceneKind }) {
             <PasseiCharacter variant="phone" bodyColor="#ff86c8" skinColor="#8d5524" className="pf-landing-character pf-landing-character-main" label="" />
           </>
         )}
+        {kind === "exam" && (
+          <>
+            <div className="pf-landing-phone-top"><span>⏰ faltam 3 dias</span><span>🔥 4</span></div>
+            <p className="pf-landing-phone-kicker">prova chegando</p>
+            <div className="pf-landing-progress"><span style={{ width: "72%" }} /></div>
+            <div className="pf-landing-question">revisão de hoje: o que mais cai na prova</div>
+            <div className="pf-landing-option is-selected">revisar meus erros ✓</div>
+            <div className="pf-landing-option">simulado rápido</div>
+            <PasseiCharacter variant="celebrate" bodyColor="#58cc02" className="pf-landing-character pf-landing-character-main" label="" />
+          </>
+        )}
         {kind === "upload" && (
           <>
             <p className="pf-landing-phone-kicker">mandar prova</p>
@@ -146,18 +158,18 @@ const Landing = () => {
   const { user } = useAuth();
   const [isUpgradeDialogOpen, setIsUpgradeDialogOpen] = useState(false);
   const startTo = user ? "/quizzes" : "/register";
-  const premiumTo = user ? "/subscription" : "/register?plano=premium";
+  const annualTo = user ? "/subscription?plano=premium-anual" : "/register?plano=premium-anual";   const monthlyTo = user ? "/subscription?plano=premium-mensal" : "/register?plano=premium-mensal";
 
   return (
     <div className="pf-landing">
-      <div className="pf-landing-sticky-cta">
-        <Link to={startTo} className="pf-landing-start-button">
-          COMECE AGORA
-        </Link>
-      </div>
-
+      
       <LandingSection
         first
+        title="a prova está chegando?"
+        text="Com Passei Fácil você passa fácil. Pratique em questões, revise os erros e fixe de verdade — um pouco por dia."
+        kind="exam"
+      />
+      <LandingSection
         title="passe sem estudar sozinho"
         text="Treine um pouquinho por dia, com a sua turma junto e sem aquela tela chata de banco gigante."
         kind="mission"
@@ -183,49 +195,78 @@ const Landing = () => {
         kind="upload"
       />
 
+      
+      <MiniQuiz />
+
       <section className="pf-landing-section" id="como-funciona">
-        <div className="pf-landing-section-inner">
+        <div className="pf-landing-section-inner pf-landing-wide">
           <h2 className="pf-landing-title">comece agora</h2>
-          <p className="pf-landing-text">
-            Premium mensal por {PRICING_CONFIG.monthlyPriceDisplay}/mês. Pix e cartão, cancele quando quiser.
-          </p>
-          <div className="pf-landing-price-card">
-            <PasseiCharacter variant="trophy" bodyColor="#58cc02" className="h-36 w-36 sm:h-44 sm:w-44" label="" />
-            <div>
-              <p className="pf-landing-price-label">premium mensal</p>
-              <p className="pf-landing-price">{PRICING_CONFIG.monthlyPriceDisplay}<span>/mês</span></p>
+          <p className="pf-landing-text">No anual no cartão, Premium sai por metade. Pix continua no mensal.</p>
+          <div className="pf-landing-plans">
+            <article className="pf-landing-plan pf-landing-plan-free">
+              <h3>grátis</h3>
+              <p className="pf-landing-plan-sub">Para criar e desafiar</p>
+              <p className="pf-landing-price">R$ 0<span>/mês</span></p>
               <ul className="pf-landing-benefits">
-                <li><Check /> quizzes para otimizar seus estudos</li>
-                <li><Check /> questões com IA, 50 por mês no Premium</li>
-                <li><Check /> provas e atividades da comunidade no Premium</li>
-                <li><Check /> perguntas e respostas gratuitas entre alunos</li>
+                <li><Check /> Criar quiz com IA</li>
+                <li><Check /> Duelo de quiz de usuário</li>
+                <li><Check /> Perguntas grátis</li>
+                <li><Check /> Assistir, torcer e palpitar</li>
+                <li><Check /> Mandar prova</li>
               </ul>
-              <div className="pf-landing-trust">
-                <span><CreditCard /> Pix e cartão</span>
-                <span><ShieldCheck /> Pagamento seguro</span>
-                <span><XCircle /> Cancele quando quiser</span>
-              </div>
-              <Link to={premiumTo} className="pf-landing-start-button pf-landing-start-button-large">
-                COMECE AGORA
-              </Link>
-            </div>
+              <Link to={startTo} className="pf-landing-start-button pf-landing-plan-button-outline">COMEÇAR GRÁTIS</Link>
+            </article>
+            <article className="pf-landing-plan pf-landing-plan-featured">
+              <span className="pf-landing-plan-badge">metade do preço</span>
+              <h3>premium anual</h3>
+              <p className="pf-landing-plan-sub">Só no cartão · cancele quando quiser</p>
+              <p className="pf-landing-price">R$ 9,90<span>/mês</span></p>
+              <p className="pf-landing-plan-note"><span>Total: R$ 118,80/ano</span><span>Economia de R$ 120,00</span></p>
+              <p className="pf-landing-plan-fine">Cobrança anual recorrente. Cancele quando quiser.</p>
+              <ul className="pf-landing-benefits">
+                <li><Check /> Tudo do Premium mensal</li>
+                <li><Check /> Sem pagar Pix todo mês</li>
+                <li><Check /> Provas e duelo liberados</li>
+                <li><Check /> Mais IA para criar quizzes</li>
+              </ul>
+              <Link to={annualTo} className="pf-landing-start-button">ASSINAR ANUAL</Link>
+            </article>
+            <article className="pf-landing-plan pf-landing-plan-monthly">
+              <h3>premium mensal</h3>
+              <p className="pf-landing-plan-sub">Pix ou cartão</p>
+              <p className="pf-landing-price">R$ 19,90<span>/mês</span></p>
+              <p className="pf-landing-plan-fine">R$ 238,80 em 12 meses</p>
+              <ul className="pf-landing-benefits">
+                <li><Check /> Provas da comunidade</li>
+                <li><Check /> Duelo da comunidade</li>
+                <li><Check /> Mais IA para criar quizzes</li>
+                <li><Check /> Moedas para duelos</li>
+              </ul>
+              <Link to={monthlyTo} className="pf-landing-start-button">ASSINAR MENSAL</Link>
+            </article>
+          </div>
+          <div className="pf-landing-trust pf-landing-plans-trust">
+            <span><CreditCard /> Pix e cartão</span>
+            <span><ShieldCheck /> Pagamento seguro</span>
+            <span><XCircle /> Cancele quando quiser</span>
           </div>
         </div>
       </section>
 
+      
+
       <section className="pf-landing-section">
-        <div className="pf-landing-section-inner pf-landing-wide">
-          <h2 className="pf-landing-title">quem usa, conta</h2>
-          <p className="pf-landing-text">Comentários reais de alunos do Passei Fácil.</p>
+        <div className="pf-landing-section-inner pf-landing-wide pf-landing-testimonials-wide">
+          <h2 className="pf-landing-title">depoimentos</h2>
+          <p className="pf-landing-text">Quem estuda com o Passei Fácil conta como foi.</p>
           <div className="pf-landing-testimonials">
             {testimonials.map((item, index) => (
               <article key={item.name} className="pf-landing-testimonial">
                 <div className="pf-landing-testimonial-head">
-                  <PasseiAvatarDrawing option={PASSEI_AVATARS[index % PASSEI_AVATARS.length]} className="h-16 w-16 shrink-0 rounded-full ring-4 ring-green-50" label="" />
+                  <PasseiAvatarDrawing option={PASSEI_AVATARS[index % PASSEI_AVATARS.length]} className="h-14 w-14 shrink-0 rounded-full" label={item.name} />
                   <div>
                     <span aria-hidden="true">“</span>
                     <strong>{item.name}</strong>
-                    <small className="block text-sm font-bold text-gray-500">Aluna do Passei Fácil</small>
                   </div>
                 </div>
                 <p>{item.text}</p>
@@ -240,16 +281,13 @@ const Landing = () => {
           <h2 className="pf-landing-title">perguntas frequentes</h2>
           <div className="pf-landing-faqs">
             {faqs.map((item) => (
-              <article key={item.q} className="pf-landing-faq">
-                <h3>{item.q}</h3>
+              <details key={item.q} className="pf-landing-faq">
+                <summary>{item.q}</summary>
                 <p>{item.a}</p>
-              </article>
+              </details>
             ))}
           </div>
-          <Link to={startTo} className="pf-landing-start-button pf-landing-start-button-large">
-            COMECE AGORA
-          </Link>
-        </div>
+                  </div>
       </section>
 
       <footer className="pf-landing-footer">

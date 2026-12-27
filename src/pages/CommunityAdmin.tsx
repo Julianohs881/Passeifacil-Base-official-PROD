@@ -34,9 +34,9 @@ import {
  * verdade está no banco: policies e funções exigem o e-mail do dono.
  */
 const CommunityAdmin = () => {
-  const { user } = useAuth();
+  const { user, isAdmin, isOwner } = useAuth();
   const { toast } = useToast();
-  const admin = isCommunityAdmin(user?.email);
+  const admin = isAdmin || isOwner || isCommunityAdmin(user?.email);
 
   const [term, setTerm] = useState("");
   const [results, setResults] = useState<AdminProfileResult[]>([]);

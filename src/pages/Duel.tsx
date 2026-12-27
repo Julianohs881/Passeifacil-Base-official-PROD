@@ -1384,8 +1384,8 @@ export default function Duel() {
                 </p>
                 <p className="mt-1 text-sm text-slate-600">
                   {ownQuizDuel
-                    ? <>Aceite para começar: duelo do quiz dele, grátis para você. Contagem de 5 segundos e os dois respondem as mesmas {totalQuestions} questões ao mesmo tempo, 30 segundos por questão.</>
-                    : <>Aceite para começar: entrada de 20 moedas, pote de 40 para o vencedor. Contagem de 5 segundos e os dois respondem as mesmas {totalQuestions} questões ao mesmo tempo, 30 segundos por questão.
+                    ? <>Aceite para começar: duelo do quiz dele, grátis para você. contagem de 10 segundos e os dois respondem as mesmas {totalQuestions} questões ao mesmo tempo, 30 segundos por questão.</>
+                    : <>Aceite para começar: entrada de 20 moedas, pote de 40 para o vencedor. contagem de 10 segundos e os dois respondem as mesmas {totalQuestions} questões ao mesmo tempo, 30 segundos por questão.
                       {!hasPremiumAccess
                         ? " Duelo da comunidade é Premium; para aceitar, assine."
                         : ""}</>}

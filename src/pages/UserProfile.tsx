@@ -229,7 +229,7 @@ const UserProfile = () => {
               <div className="flex w-full flex-col items-center sm:w-auto">
                 <span className="rounded-full ring-4 ring-[#d7ffb8]">
                   <PasseiAvatar
-                    value={avatarMode === "desenho" ? encodePasseiAvatar(selectedDrawing) : avatarPreview}
+                    value={avatarMode === "desenho" ? encodePasseiAvatar(selectedDrawing) : avatarPreview} gesture={avatarMode === "desenho"}
                     name={name || "Aluno"}
                     className="h-24 w-24 text-2xl"
                     fallbackClassName="bg-[#d7ffb8] text-[#46a302]"
@@ -270,7 +270,7 @@ const UserProfile = () => {
                           onClick={() => setSelectedDrawing(option.id)}
                           className={`rounded-full p-0.5 transition ${selectedDrawing === option.id ? "ring-4 ring-[#58CC02]" : "ring-2 ring-[#e5e5e5] hover:ring-[#d7ffb8]"}`}
                         >
-                          <PasseiAvatarDrawing option={option} className="h-full w-full rounded-full" label="" />
+                          <PasseiAvatarDrawing option={option} className="h-full w-full rounded-full" label="" gesture />
                         </button>
                       ))}
                     </div>
