@@ -45,7 +45,7 @@ const testimonials = [
 const faqs = [
   {
     q: "Como funciona a assinatura?",
-    a: "A assinatura mensal de R$ 19,90 dá acesso aos recursos Premium do Passei Fácil, incluindo criação de quizzes, geração de questões por IA (50 gerações por mês), acesso completo aos quizzes da comunidade e compartilhamento. A cobrança é feita mensalmente e você pode cancelar a qualquer momento.",
+    a: "A assinatura mensal de R$ 19,90 dá acesso aos recursos Premium do Passei Fácil, incluindo criação de quizzes, geração de questões por IA, acesso completo aos quizzes da comunidade e compartilhamento. A cobrança é feita mensalmente e você pode cancelar a qualquer momento.",
   },
   {
     q: "Posso cancelar quando quiser?",
