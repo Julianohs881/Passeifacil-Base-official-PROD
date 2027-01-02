@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, X, Trophy, RotateCcw, Flame, Zap, ArrowRight, Sparkles } from "lucide-react";
 import PasseiCharacter from "./PasseiCharacters";
+import { trackEvent } from "@/lib/analytics";
 
 const questions = [
   { tag: "Nutrição clínica · aquecimento", q: "Paciente no pós-operatório, sem náusea, foi liberado para dieta oral. Qual é a progressão inicial mais segura?", options: ["Líquida completa com leite e suplemento proteico", "Pastosa com frango desfiado e purê de batata", "Líquida clara em pequenos volumes fracionados", "Branda com arroz, feijão e carne moída"], answer: 2, why: "A líquida clara em pequenos volumes testa a tolerância do trato digestivo. Tolerou bem, aí sim a dieta avança de consistência.", cheer: "Boa! Começou do jeito certo." },
@@ -31,7 +32,7 @@ export default function MiniQuiz() {
   };
   const next = () => {
     setPicked(null);
-    if (step + 1 >= questions.length) setStage("done");
+    if (step + 1 >= questions.length) { trackEvent("miniquiz_complete", { acertos: score }); setStage("done"); }
     else setStep(step + 1);
   };
   const restart = () => { setStage("play"); setStep(0); setPicked(null); setAnswers([]); };
@@ -65,7 +66,7 @@ export default function MiniQuiz() {
               <p className="inline-flex items-center gap-1.5 text-sm font-extrabold uppercase tracking-wide text-primary"><Sparkles className="h-4 w-4" /> Teste agora, sem cadastro</p>
               <h2 className="mt-2 text-3xl font-extrabold leading-tight sm:text-4xl">Bora testar seu conhecimento?</h2>
               <p className="mt-3 max-w-md text-base font-semibold leading-relaxed text-muted-foreground">É um quiz real, com 5 questões do tipo que cai na prova. Você responde, vê na hora se acertou e entende o porquê. Leva menos de um minuto.</p>
-              <button type="button" onClick={() => setStage("play")} className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-primary px-7 py-3.5 text-base font-extrabold text-primary-foreground shadow-[0_4px_0_rgba(0,0,0,0.18)] transition hover:brightness-105 active:translate-y-0.5">
+              <button type="button" onClick={() => { trackEvent("miniquiz_start"); setStage("play"); }} className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-primary px-7 py-3.5 text-base font-extrabold text-primary-foreground shadow-[0_4px_0_rgba(0,0,0,0.18)] transition hover:brightness-105 active:translate-y-0.5">
                 Começar o quiz <ArrowRight className="h-5 w-5" />
               </button>
               <p className="mt-3 text-sm font-semibold text-muted-foreground">Sem cadastro e sem e-mail. É só responder.</p>

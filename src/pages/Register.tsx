@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, Crown, Check } from "lucide-react";
 import PasseiCharacter from "@/components/PasseiCharacters";
@@ -20,7 +20,22 @@ const Register = () => {
   const [searchParams] = useSearchParams();
   const planoParam = searchParams.get("plano");   const planoEscolhido = planoParam === "premium-anual" ? "anual" : (planoParam === "premium-mensal" || planoParam === "premium") ? "mensal" : null;   const veioDoPremium = planoEscolhido !== null;   const planoQuery = planoEscolhido === "anual" ? "premium-anual" : "premium-mensal";
   const [showPassword, setShowPassword] = useState(false);
+  // "existente": signUp voltou sem sessao e sem identidade nova
+  // (conta ja existia). "confirmar": conta nova aguardando o
+  // clique no e-mail. Nos dois casos NAO navegar nem comemorar.
+  const [avisoConta, setAvisoConta] = useState<"" | "existente" | "confirmar">("");
+  const [reenviando, setReenviando] = useState(false);
+  const location = useLocation();
+  const motivo = searchParams.get("motivo") || (location.state as any)?.motivo || "";
+  const retornoRaw = searchParams.get("retorno") || (location.state as any)?.from || "";
+  const retorno = typeof retornoRaw === "string" && retornoRaw.startsWith("/") && !retornoRaw.startsWith("//") ? retornoRaw : "";
   const [aceitouTermos, setAceitouTermos] = useState(false);
+  // Cadastro leve, tudo opcional e pulável: ajuda a turma a se
+  // encontrar e o CRM a entender o aluno, sem travar o cadastro.
+  const [faculdade, setFaculdade] = useState("");
+  const [curso, setCurso] = useState("");
+  const [turmaAno, setTurmaAno] = useState("");
+  const [materiaProva, setMateriaProva] = useState("");
   const { toast } = useToast();
 
   const handleGoogleSignUp = async () => {
@@ -30,7 +45,15 @@ const Register = () => {
       if (veioDoPremium) {
         try { sessionStorage.setItem("pf_assinar_apos_cadastro", planoEscolhido ?? "mensal"); } catch { /* segue */ }
       }
-      if (!veioDoPremium) { try { sessionStorage.removeItem("pf_assinar_apos_cadastro"); } catch { /* segue */ } }       await signInWithGoogle();
+      if (!veioDoPremium) { try { sessionStorage.removeItem("pf_assinar_apos_cadastro"); } catch { /* segue */ } }
+      try {
+        const leve = { university: faculdade.trim(), course: curso.trim(), class_year: turmaAno.trim(), exam_subject: materiaProva.trim() };
+        if (leve.university || leve.course || leve.class_year || leve.exam_subject) {
+          localStorage.setItem("pf_cadastro_leve", JSON.stringify(leve));
+        }
+      } catch { /* segue sem o cadastro leve */ }
+      if (retorno) { try { sessionStorage.setItem("pf_retorno_apos_login", retorno); } catch { /* segue */ } }
+      await signInWithGoogle();
     } catch (error: any) {
       console.error("Erro no cadastro com Google:", error);
       const mensagem = "Não foi possível cadastrar com Google. Tente de novo.";
@@ -63,7 +86,21 @@ const Register = () => {
       });
       
       if (signUpError) throw signUpError;
-      
+
+      // Supabase nao devolve erro quando o e-mail ja tem conta
+      // (anti-enumeracao): volta user com identities=[] e SEM
+      // sessao, e a senha digitada aqui NAO vira a senha da conta.
+      // Sem sessao e com identidade = conta nova aguardando
+      // confirmacao por e-mail. Antes os dois casos caiam no
+      // fluxo de sucesso: toast "Conta criada", navigate para
+      // /quizzes e a rota protegida devolvia para o login sem
+      // explicar nada (e a senha nova era recusada la).
+      if (!data.session) {
+        const jaExistia = !data.user?.identities?.length;
+        setAvisoConta(jaExistia ? "existente" : "confirmar");
+        return;
+      }
+
       if (data.user) {
         console.log("Usuário criado com sucesso:", data.user.id);
         
@@ -149,11 +186,22 @@ const Register = () => {
           }
         }
         
+        // Cadastro leve opcional: salva no perfil sem travar nada.
+        // Se a coluna ainda não existir neste ambiente, ignora.
+        if (faculdade.trim() || curso.trim() || turmaAno.trim() || materiaProva.trim()) {
+          await supabase.from('profiles').update({
+            university: faculdade.trim() || null,
+            course: curso.trim() || null,
+            class_year: turmaAno.trim() || null,
+            exam_subject: materiaProva.trim() || null,
+          }).eq('id', data.user.id);
+        }
+
         toast({
           title: "Conta criada com sucesso!",
           description: planoEscolhido === "anual" ? "Agora confirme o Premium anual no cartão: R$ 118,80/ano." : planoEscolhido === "mensal" ? "Agora escolha Pix ou cartão para assinar o Premium mensal: R$ 19,90/mês." : "Bem-vindo ao Passei Fácil!",
         });
-        navigate(veioDoPremium ? `/subscription?plano=${planoQuery}` : '/quizzes');
+        navigate(veioDoPremium ? `/subscription?plano=${planoQuery}` : retorno || '/quizzes');
       }
     } catch (error: any) {
       console.error("Erro no cadastro:", error);
@@ -161,8 +209,9 @@ const Register = () => {
       let errorMessage = "Falha no cadastro";
       
       // Tratar erros específicos
-      if (error.message?.includes("User already registered")) {
-        errorMessage = "Este e-mail já está cadastrado. Entre na sua conta ou use outro e-mail.";
+      if (error.message?.includes("User already registered") || error.code === "user_already_exists" || error.code === "email_exists") {
+        setAvisoConta("existente");
+        errorMessage = "Este e-mail já tem conta no Passei Fácil. A senha que você digitou aqui não foi salva: entre com a senha antiga ou com o Google.";
       } else if (error.message?.includes("Password should be at least")) {
         errorMessage = "A senha deve ter pelo menos 8 caracteres.";
       } else if (error.message?.includes("Invalid email")) {
@@ -183,10 +232,28 @@ const Register = () => {
   };
 
 
+  const reenviarConfirmacao = async () => {
+    try {
+      setReenviando(true);
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim(),
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      });
+      if (error) throw error;
+      toast({ title: "E-mail reenviado", description: `Confira a caixa de entrada de ${email.trim()} (e o spam).` });
+    } catch {
+      toast({ title: "Não deu para reenviar agora", description: "Espera um minutinho e tenta de novo.", variant: "destructive" });
+    } finally {
+      setReenviando(false);
+    }
+  };
+
   const handleEmailSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    
+    setAvisoConta("");
+
     if (!name.trim()) {
       setError("Por favor, insira seu nome");
       return;
@@ -221,7 +288,7 @@ const Register = () => {
   };
 
   return (
-    <div className="flex min-h-screen bg-white">
+    <div className="flex bg-white lg:min-h-[calc(100dvh-72px)]">
       {/* Lado esquerdo - Logo e frase */}
       <div className="relative hidden overflow-hidden bg-[#f7fff0] lg:flex lg:w-1/2 items-center p-12 xl:p-16">
         <div className="max-w-lg w-full">
@@ -236,7 +303,7 @@ const Register = () => {
           {/* Frase e parágrafo centralizados dentro do max-w-lg */}
           <div className="text-center font-semibold text-[#777777]">
             <h1 className="pf-type-display text-[44px] leading-[1.02] text-[#58cc02] mb-4">
-              estude sem estudar sozinho
+              Com Passei Fácil você passa fácil
             </h1>
             <p className="text-lg font-semibold leading-relaxed text-[#777777]">
               Crie quiz com IA, desafie um colega e revise seus erros antes da prova.
@@ -246,17 +313,22 @@ const Register = () => {
       </div>
 
       {/* Lado direito - Formulário de cadastro */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-5 sm:p-8">
+      <div className="w-full lg:w-1/2 flex items-start justify-center px-4 py-4 sm:p-8 lg:items-center">
         <Card className="w-full max-w-md rounded-[24px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#e5e5e5]">
-          <CardHeader>
-            <div className="mb-2 flex justify-center"><PasseiCharacter variant="wave" className="h-20 w-20" label="" /></div>
+          <CardHeader className="space-y-1 px-5 pb-2 pt-5 sm:px-6 sm:pt-6">
+            <div className="mb-1 flex justify-center"><PasseiCharacter variant="wave" className="h-14 w-14 sm:h-20 sm:w-20" label="" /></div>
             <CardTitle className="pf-type-display text-center text-[32px] leading-none text-[#58cc02]">criar conta</CardTitle>
             <CardDescription className="text-center font-semibold text-[#777777]">
               {veioDoPremium ? 'Crie sua conta para continuar com o plano escolhido. Leva menos de 1 minuto.' : 'Comece grátis. Leva menos de 1 minuto.'}
             </CardDescription>
           </CardHeader>
           
-          <CardContent>
+          <CardContent className="px-5 sm:px-6">
+            {motivo === "estudo-inteligente" && (
+              <div className="mb-4 rounded-2xl border-2 border-[#e9d5ff] bg-[#faf5ff] p-3 text-sm font-semibold text-[#6b21a8]" role="status">
+                Para abrir o Estudo Inteligente você precisa entrar na sua conta. Crie a conta grátis aqui (ou entre, se já tiver) que a gente te leva de volta pra ele.
+              </div>
+            )}
             {veioDoPremium && (
               <div className="mb-6 rounded-[20px] border-2 border-[#b8f28a] bg-[#f7fff0] p-5 shadow-[0_4px_0_#d7ffb8]">
                 <div className="flex items-center gap-2 mb-1">
@@ -311,7 +383,7 @@ const Register = () => {
             </div>
 
             {/* Formulário de cadastro com email/senha */}
-            <form onSubmit={handleEmailSignUp} className="space-y-4">
+            <form onSubmit={handleEmailSignUp} noValidate className="space-y-3">
               <div className="space-y-2">
                 <Label htmlFor="register-name" className="font-extrabold text-[#4b4b4b]">Nome completo</Label>
                 <Input
@@ -354,8 +426,10 @@ const Register = () => {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#afafaf] hover:text-[#58cc02]"
+                    className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-[#afafaf] hover:text-[#58cc02]"
                     aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                    aria-pressed={showPassword}
+                    title={showPassword ? "Ocultar senha" : "Mostrar senha"}
                   >
                     {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>
@@ -375,6 +449,58 @@ const Register = () => {
                   className="w-full h-12 rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 font-semibold text-[#4b4b4b] placeholder:text-[#afafaf] focus-visible:border-[#58cc02] focus-visible:ring-2 focus-visible:ring-[#58cc02]/25 focus-visible:ring-offset-0"
                 />
               </div>
+              <details className="rounded-2xl border-2 border-dashed border-[#e5e5e5] p-3">
+                <summary className="cursor-pointer text-sm font-extrabold text-[#4b4b4b]">Qual é sua faculdade e seu curso? <span className="font-semibold text-[#afafaf]">(opcional, pode pular)</span></summary>
+                <div className="mt-3 space-y-2">
+                <p className="text-xs font-semibold text-[#777777]">Assim a Comunidade já abre com as provas da sua turma, se tiver.</p>
+                <Input
+                  id="register-university"
+                  type="text"
+                  placeholder="Sua faculdade. Ex.: UniCesumar"
+                  autoComplete="off"
+                  list="faculdades-sugeridas"
+                  value={faculdade}
+                  onChange={(e) => setFaculdade(e.target.value.slice(0, 120))}
+                  className="w-full h-11 rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 font-semibold text-[#4b4b4b] placeholder:text-[#afafaf] focus-visible:border-[#58cc02] focus-visible:ring-2 focus-visible:ring-[#58cc02]/25 focus-visible:ring-offset-0"
+                />
+                <datalist id="faculdades-sugeridas">
+                  {["UniCesumar", "UEM", "Unicesumar EAD", "PUC", "Unipar", "Fatecie", "Unicesumar Maringá", "Outra faculdade"].map((f) => <option key={f} value={f} />)}
+                </datalist>
+                <Input
+                  id="register-course"
+                  type="text"
+                  placeholder="Seu curso. Ex.: Nutrição"
+                  list="cursos-sugeridos"
+                  autoComplete="off"
+                  value={curso}
+                  onChange={(e) => setCurso(e.target.value.slice(0, 120))}
+                  className="w-full h-11 rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 font-semibold text-[#4b4b4b] placeholder:text-[#afafaf] focus-visible:border-[#58cc02] focus-visible:ring-2 focus-visible:ring-[#58cc02]/25 focus-visible:ring-offset-0"
+                />
+                <datalist id="cursos-sugeridos">
+                  {["Nutrição", "Direito", "Medicina", "Enfermagem", "Psicologia", "Administração", "Engenharia", "Pedagogia", "Fisioterapia", "Odontologia", "Farmácia", "Educação Física", "Ciências Contábeis", "Arquitetura", "Outro curso"].map((c) => <option key={c} value={c} />)}
+                </datalist>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input
+                    id="register-class-year"
+                    type="text"
+                    placeholder="Turma/ano. Ex.: 3º ano"
+                    autoComplete="off"
+                    value={turmaAno}
+                    onChange={(e) => setTurmaAno(e.target.value.slice(0, 60))}
+                    className="w-full h-11 rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 font-semibold text-[#4b4b4b] placeholder:text-[#afafaf] focus-visible:border-[#58cc02] focus-visible:ring-2 focus-visible:ring-[#58cc02]/25 focus-visible:ring-offset-0"
+                  />
+                  <Input
+                    id="register-exam-subject"
+                    type="text"
+                    placeholder="Matéria da prova"
+                    autoComplete="off"
+                    value={materiaProva}
+                    onChange={(e) => setMateriaProva(e.target.value.slice(0, 120))}
+                    className="w-full h-11 rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 font-semibold text-[#4b4b4b] placeholder:text-[#afafaf] focus-visible:border-[#58cc02] focus-visible:ring-2 focus-visible:ring-[#58cc02]/25 focus-visible:ring-offset-0"
+                  />
+                </div>
+                </div>
+              </details>
               <label className="flex items-start gap-2 text-sm font-semibold text-[#777777] cursor-pointer">
                 <input
                   type="checkbox"
@@ -401,6 +527,24 @@ const Register = () => {
             {error && (
               <div className="mt-4 rounded-2xl border-2 border-[#ffc1c1] bg-[#fff1f1] p-3 text-sm font-semibold text-[#d33131]">
                 {error}
+              </div>
+            )}
+            {avisoConta === "existente" && (
+              <div className="mt-4 rounded-2xl border-2 border-[#ffe08a] bg-[#fff8e1] p-4 text-sm font-semibold text-[#7a5b00]" role="alert">
+                <p className="font-extrabold">Esse e-mail já tem conta aqui.</p>
+                <p className="mt-1">A senha que você acabou de digitar <strong>não</strong> foi salva. Entre com a sua senha antiga ou com o Google (se foi assim que você se cadastrou). Esqueceu a senha? Recupere pelo link abaixo.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link to={`/login?email=${encodeURIComponent(email.trim())}${retorno ? `&retorno=${encodeURIComponent(retorno)}` : ""}`} className="pf-type-button inline-flex h-11 items-center rounded-2xl bg-[#58cc02] px-4 text-sm text-white shadow-[0_4px_0_#46a302]">Entrar na minha conta</Link>
+                  <button type="button" onClick={handleGoogleSignUp} disabled={loading} className="pf-type-button inline-flex h-11 items-center rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 text-sm text-[#4b4b4b] shadow-[0_4px_0_#e5e5e5] disabled:opacity-60">Entrar com Google</button>
+                  <Link to="/forgot-password" className="inline-flex h-11 items-center px-2 font-extrabold text-[#46a302] hover:underline">Esqueci minha senha</Link>
+                </div>
+              </div>
+            )}
+            {avisoConta === "confirmar" && (
+              <div className="mt-4 rounded-2xl border-2 border-[#b8f28a] bg-[#f7fff0] p-4 text-sm font-semibold text-[#2f6b00]" role="status">
+                <p className="font-extrabold">Conta criada! Falta confirmar o e-mail.</p>
+                <p className="mt-1">Enviamos um link para <strong>{email.trim()}</strong>. Abre o e-mail, clica no link e você já entra. Não chegou? Olha o spam ou reenvia aqui.</p>
+                <button type="button" onClick={reenviarConfirmacao} disabled={reenviando} className="pf-type-button mt-3 inline-flex h-11 items-center rounded-2xl border-2 border-[#e5e5e5] bg-white px-4 text-sm text-[#46a302] shadow-[0_4px_0_#e5e5e5] disabled:opacity-60">{reenviando ? "Reenviando..." : "Reenviar e-mail de confirmação"}</button>
               </div>
             )}
           </CardContent>

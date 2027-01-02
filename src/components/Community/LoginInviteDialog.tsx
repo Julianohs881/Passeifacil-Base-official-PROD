@@ -14,6 +14,8 @@ import { LogIn, UserPlus } from "lucide-react";
 // O App lê essa chave quando percebe o usuário logado.
 export function saveReturnPath() {
   try {
+    const existing = sessionStorage.getItem("pf_retorno_apos_login");
+    if (existing && existing.startsWith("/explore") && existing.includes("perguntar=1")) return;
     sessionStorage.setItem(
       "pf_retorno_apos_login",
       window.location.pathname + window.location.search

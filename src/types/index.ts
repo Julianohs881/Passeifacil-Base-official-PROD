@@ -22,7 +22,14 @@ export interface Quiz {
   area_of_interest?: string | null;
   subarea_of_interest?: string | null;
   share_code: string | null;
+  cover_icon?: string | null;
+  youtube_video_id?: string | null;
+  youtube_title?: string | null;
+  youtube_channel?: string | null;
   from_student_submissions?: boolean | null;
+  kind?: "quiz" | "flashcards" | "smart_study" | null;
+  questions_count?: number | null;
+  last_result?: string | null;
 }
 
 export interface Question {
@@ -36,6 +43,8 @@ export interface Question {
   image_url?: string;
   user_id?: string;
   share_code: string | null;
+  source_url?: string | null;
+  source_start_seconds?: number | null;
 }
 
 export interface Comment {
@@ -85,6 +94,11 @@ export interface UserProfile {
   ai_free_trial_quizzes_used?: number;
   ai_month_column_missing?: boolean;
   interest_areas?: string[];
+  // Cadastro leve opcional (curso, turma/ano, matéria da prova)
+  university?: string | null;
+  course?: string | null;
+  class_year?: string | null;
+  exam_subject?: string | null;
   interest_subareas?: string[];
   created_at?: string;
   // Subscription related fields

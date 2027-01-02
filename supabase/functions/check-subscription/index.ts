@@ -239,18 +239,20 @@ serve(async (req) => {
 
             // Check for active subscriptions
             log("Checking for active subscriptions", { customerId: stripeCustomerId });
+            // Trial conta como Premium: buscar todos e filtrar abaixo.
             const subscriptions = await stripe.subscriptions.list({
               customer: stripeCustomerId,
-              status: "active",
-              limit: 1,
+              status: "all",
+              limit: 10,
             });
             
                         // If active subscription found, update profile with subscription details
             const allowedPriceIds = [
               Deno.env.get("STRIPE_PRICE_ID"),
-              Deno.env.get("STRIPE_PRICE_ID_ANNUAL") || "price_1UquqEHkkP9uJXtOgLp8mMRO",
+              Deno.env.get("STRIPE_PRICE_ID_ANNUAL") || "price_1Ur2aKHkkP9uJXtOTn3ONGzZ",
             ].filter(Boolean);
             const premiumSubscriptions = subscriptions.data.filter((s) =>
+              ["active", "trialing"].includes(s.status) &&
               allowedPriceIds.includes(s.items.data[0]?.price.id)
             );
             if (premiumSubscriptions.length > 0) {
@@ -299,7 +301,7 @@ serve(async (req) => {
                 const checkoutTime = new Date(checkout.created * 1000);
                 const oneDayAgo = new Date();
                 oneDayAgo.setDate(oneDayAgo.getDate() - 1);
-                return checkoutTime > oneDayAgo && checkout.payment_status === 'paid';
+                return checkoutTime > oneDayAgo && ['paid', 'no_payment_required'].includes(checkout.payment_status);
               });
               
                             if (recentCheckout) {

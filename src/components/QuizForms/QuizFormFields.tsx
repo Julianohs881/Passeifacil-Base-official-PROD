@@ -9,6 +9,7 @@ import { CourseYearSelector } from "./CourseYearSelector";
 import AreaOfInterestSelector from "./AreaOfInterestSelector";
 
 interface QuizFormFieldsProps {
+  ehFlashcards?: boolean;
   title: string;
   setTitle: (title: string) => void;
   visibility: VisibilityOption;
@@ -28,6 +29,7 @@ interface QuizFormFieldsProps {
 }
 
 export const QuizFormFields: React.FC<QuizFormFieldsProps> = ({
+  ehFlashcards = false,
   title,
   setTitle,
   visibility,
@@ -103,7 +105,7 @@ export const QuizFormFields: React.FC<QuizFormFieldsProps> = ({
             setDescription(e.target.value);
           }}
           className="col-span-3"
-          placeholder="Descreva o conteúdo e objetivo deste quiz..."
+          placeholder={ehFlashcards ? "Descreva o conteúdo e objetivo destes flashcards..." : "Descreva o conteúdo e objetivo deste quiz..."}
           rows={3}
         />
       </div>

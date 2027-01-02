@@ -139,6 +139,7 @@ export default function CommunityDuelFeed() {
   const [failed, setFailed] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [showAll, setShowAll] = useState(false);
+  const [showFeed, setShowFeed] = useState(false);
   useEffect(() => {
     const t = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(t);
@@ -160,14 +161,21 @@ export default function CommunityDuelFeed() {
     return () => { cancelled = true; window.clearInterval(timer); };
   }, []);
 
+  const hasLive = duels.some((d) => d.phase === "live" || d.phase === "countdown");
+  const feedOpen = showFeed || hasLive;
   return (
     <div className="rounded-[24px] border-2 border-[#e5e5e5] bg-white p-4 shadow-[0_5px_0_#1cb0f6] sm:p-5">
       <style>{duelMascotCss}</style>
-      <div className="pf-type-display flex items-center gap-2 text-2xl text-[#58cc02]">
-        <Radio className="h-6 w-6 text-red-500" /> duelando agora 🥊
-      </div>
+      <button type="button" aria-expanded={feedOpen} onClick={() => setShowFeed((v) => !v)}
+              className="flex w-full items-center justify-between gap-2 text-left">
+        <span className="pf-type-display flex items-center gap-2 text-2xl text-[#58cc02]">
+          <Radio className={`h-6 w-6 ${hasLive ? "text-red-500" : "text-slate-300"}`} /> {hasLive ? "duelando agora 🥊" : "🏁 Recentes"}
+        </span>
+        {!hasLive && <span className="text-sm font-bold text-green-700">{feedOpen ? "Fechar" : "Ver"}</span>}
+      </button>
+      {feedOpen && (<>
       <p className="mt-1 text-sm font-semibold text-[#777]">
-        Assistir, torcer e palpitar é grátis sempre. Duelo de quiz de usuário é grátis; duelo da comunidade é Premium 👑
+        Assistir, torcer e palpitar é grátis sempre.
       </p>
       {!loaded && (
         <ul className="mt-4 space-y-3" aria-busy="true" aria-label="Carregando duelos da comunidade">
@@ -368,6 +376,7 @@ export default function CommunityDuelFeed() {
           </button>
         </div>
       )}
+      </>)}
     </div>
   );
 }

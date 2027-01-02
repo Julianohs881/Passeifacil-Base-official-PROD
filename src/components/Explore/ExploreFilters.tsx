@@ -10,6 +10,7 @@ export interface FilterValues {
   search: string;
   faculty: string;
   course: string;
+  subject: string;
   courseYear: string;
   areaOfInterest: string;
   subareaOfInterest: string;
@@ -20,9 +21,24 @@ interface ExploreFiltersProps {
   faculties: string[];
   courseYears: string[];
   courses: string[];
+  subjects: string[];
   onFilterChange: (filters: FilterValues) => void;
   onClearFilters: () => void;
 }
+
+// Dedupe por caixa/acento tambem na tela (valor do perfil pode
+// vir com outra grafia da mesma faculdade/curso).
+const semDuplicar = (valores: (string | undefined)[]) => {
+  const vistos = new Map<string, string>();
+  for (const bruto of valores) {
+    const valor = String(bruto || "").trim();
+    if (!valor || valor.startsWith("all-")) continue;
+    const chave = valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const atual = vistos.get(chave);
+    if (!atual || (/[A-Z]/.test(valor) && !/[A-Z]/.test(atual))) vistos.set(chave, valor);
+  }
+  return Array.from(vistos.values());
+};
 
 const chipTrigger =
   "h-11 w-full min-w-0 rounded-2xl border-2 border-[#e5e5e5] bg-white px-3 text-sm font-bold text-[#4b4b4b] shadow-[0_3px_0_#e5e5e5] hover:bg-[#f7f7f7] focus:ring-green-500 sm:h-[52px] sm:w-auto sm:min-w-[170px] sm:px-4 sm:text-base sm:shadow-[0_4px_0_#e5e5e5]";
@@ -32,6 +48,7 @@ const ExploreFilters = ({
   faculties,
   courseYears,
   courses,
+  subjects,
   onFilterChange,
   onClearFilters
 }: ExploreFiltersProps) => {
@@ -59,6 +76,7 @@ const ExploreFilters = ({
     filters.search,
     filters.faculty !== 'all-faculties' ? filters.faculty : null,
     filters.course !== 'all-courses' ? filters.course : null,
+    filters.subject !== 'all-subjects' ? filters.subject : null,
     filters.courseYear !== 'all-years' ? filters.courseYear : null,
     filters.areaOfInterest !== 'all-areas' ? filters.areaOfInterest : null,
     filters.subareaOfInterest !== 'all-subareas' ? filters.subareaOfInterest : null
@@ -120,11 +138,34 @@ const ExploreFilters = ({
         )}
       </div>
 
-      {/* Painel recolhível: área de interesse e temática */}
+      {/* Faculdade, curso e matéria sempre visíveis, com Todos para
+          ver provas de outros cursos. */}
+      <div className="grid grid-cols-3 gap-2">
+        {([
+          { id: "filtro-faculdade", rotulo: "Faculdade", chave: "faculty" as const, valor: filters.faculty, todos: "all-faculties", rotuloTodos: "Todas as faculdades", opcoes: semDuplicar([filters.faculty, ...faculties]) },
+          { id: "filtro-curso", rotulo: "Curso", chave: "course" as const, valor: filters.course, todos: "all-courses", rotuloTodos: "Todos os cursos", opcoes: semDuplicar([filters.course, ...courses]) },
+          { id: "filtro-materia", rotulo: "Matéria", chave: "subject" as const, valor: filters.subject, todos: "all-subjects", rotuloTodos: "Todas as matérias", opcoes: semDuplicar([filters.subject, ...subjects]) },
+        ]).map(({ id, rotulo, chave, valor, todos, rotuloTodos, opcoes }) => (
+          <div key={id} className="min-w-0">
+            <label htmlFor={id} className="mb-1 block text-xs font-extrabold text-[#777]">{rotulo}</label>
+            <Select value={valor} onValueChange={(value) => handleFilterChange(chave, value)}>
+              <SelectTrigger id={id} className={chipTrigger} aria-label={rotulo}><SelectValue placeholder={rotulo} /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={todos}>{rotuloTodos}</SelectItem>
+                {opcoes.map((opcao) => (
+                  <SelectItem key={opcao} value={opcao}>{opcao}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ))}
+      </div>
+
+      {/* Painel recolhível: ano e área de interesse */}
       {showMore && (
         <div className="grid grid-cols-2 gap-2 rounded-[24px] border-2 border-[#e5e5e5] bg-white p-3 shadow-[0_4px_0_#e5e5e5] sm:flex sm:flex-wrap sm:items-center sm:gap-3 sm:p-4">
         <Select value={filters.courseYear} onValueChange={(value) => handleFilterChange('courseYear', value)}>
-          <SelectTrigger className={chipTrigger} aria-label="Ano">
+          <SelectTrigger id="filtro-ano" className={chipTrigger} aria-label="Ano do curso">
             <SelectValue placeholder="Ano" />
           </SelectTrigger>
           <SelectContent>
@@ -134,36 +175,12 @@ const ExploreFilters = ({
             ))}
           </SelectContent>
         </Select>
-        <Select value={filters.faculty} onValueChange={(value) => handleFilterChange('faculty', value)}>
-          <SelectTrigger className={chipTrigger} aria-label="Faculdade">
-            <SelectValue placeholder="Faculdade" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all-faculties">Todas as faculdades</SelectItem>
-            {faculties.map((faculty) => (
-              <SelectItem key={faculty} value={faculty}>{faculty}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select value={filters.course} onValueChange={(value) => handleFilterChange('course', value)}>
-          <SelectTrigger className={chipTrigger} aria-label="Curso">
-            <SelectValue placeholder="Curso" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all-courses">Todos os cursos</SelectItem>
-            {courses.map((course) => (
-              <SelectItem key={course} value={course}>{course}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
           <Select
             value={filters.areaOfInterest}
             onValueChange={(value) => handleFilterChange('areaOfInterest', value)}
             disabled={interestAreasLoading}
           >
-            <SelectTrigger className={chipTrigger} aria-label="Área de interesse">
+            <SelectTrigger id="filtro-area" className={chipTrigger} aria-label="Área de interesse">
               <SelectValue placeholder={interestAreasLoading ? "Carregando..." : "Área de interesse"} />
             </SelectTrigger>
             <SelectContent>
@@ -191,7 +208,7 @@ const ExploreFilters = ({
               value={filters.subareaOfInterest}
               onValueChange={(value) => handleFilterChange('subareaOfInterest', value)}
             >
-              <SelectTrigger className={chipTrigger} aria-label="Temática">
+              <SelectTrigger id="filtro-tematica" className={chipTrigger} aria-label="Temática">
                 <SelectValue placeholder="Temática" />
               </SelectTrigger>
               <SelectContent>

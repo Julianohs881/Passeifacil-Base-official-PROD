@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
-import { acceptDuelDetailed, declineDuel, duelCallExpired, duelDeclinedLocally, fetchDuel, fetchMyDuels, fetchOpenDuelChallenges } from "@/lib/gamification";
+import { acceptDuelDetailed, declineDuel, duelCallExpired, duelDeclinedLocally, fetchDuel, fetchMyDuels, fetchOpenDuelChallenges, duelQuizLabel } from "@/lib/gamification";
 import { useDuelTrial } from "@/lib/useDuelTrial";
 import { normalizeSubject } from "@/lib/duelPresence";
 import { DuelMascot, duelMascotCss } from "./DuelMascots";
@@ -20,6 +20,9 @@ interface PendingDuel {
   question_count?: number | null;
   is_own_quiz?: boolean | null;
   source_quiz_id?: string | null;
+  source_quiz_title?: string | null;
+  source_quiz_subject?: string | null;
+  kind?: "direct" | "open";
 }
 
 /** Revanche detectada sem migration: existe duelo anterior concluído
@@ -31,6 +34,23 @@ interface RematchInfo {
 }
 
 const POLL_MS = 8000;
+// Caixinha do convite aberto (para todos online): aparece no canto
+// como mensagem rápida, fica poucos segundos e sai sozinha, sem
+// travar a tela de quem está estudando. Cada convite aparece uma
+// vez só neste aparelho; depois continua achável em Desafios.
+const OPEN_TOAST_MS = 12000;
+const OPEN_TOAST_SEEN_KEY = "pf_open_duel_toast_seen_v1";
+function readOpenToastSeen(): string[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(OPEN_TOAST_SEEN_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
+  } catch { return []; }
+}
+function writeOpenToastSeen(ids: string[]) {
+  try {
+    localStorage.setItem(OPEN_TOAST_SEEN_KEY, JSON.stringify(ids.slice(-80)));
+  } catch { /* segue sem guardar */ }
+}
 // "Não aceitar agora" esconde o mascotinho até começar outro quiz:
 // guarda em qual quiz a pessoa estava (ou nenhum) e se já saiu dele.
 const SNOOZE_KEY = "pf_duel_notice_snooze_until_quiz";
@@ -66,9 +86,11 @@ function callKey(d: Pick<PendingDuel, "creator_name" | "subject" | "question_cou
 const noticeCss = `
 @keyframes duel-notice-in { 0%{transform:translateY(28px) scale(.92) rotate(2deg);opacity:0} 60%{transform:translateY(-6px) scale(1.02) rotate(-1deg);opacity:1} 100%{transform:translateY(0) scale(1) rotate(0);opacity:1} }
 @keyframes duel-notice-wiggle { 0%,100%{transform:rotate(0)} 25%{transform:rotate(-1.2deg)} 75%{transform:rotate(1.2deg)} }
+@keyframes duel-toast-bar { from{width:100%} to{width:0%} }
+.duel-toast-bar{animation:duel-toast-bar 12s linear both}
 .duel-notice{animation:duel-notice-in .45s cubic-bezier(.2,1.4,.4,1) both}
 .duel-notice-card{animation:duel-notice-wiggle 1.6s ease-in-out infinite}
-@media (prefers-reduced-motion: reduce){.duel-notice,.duel-notice-card{animation:none!important}}
+@media (prefers-reduced-motion: reduce){.duel-notice,.duel-notice-card,.duel-toast-bar{animation:none!important}}
 `;
 
 
@@ -103,6 +125,14 @@ export default function DuelChallengeNotice() {
   // barrar localStorage.
   const [snoozedIds, setSnoozedIds] = useState<string[]>(() => readSnooze()?.duelIds || []);
   const acceptingRef = useRef(false);
+  // Caixinha rápida do convite aberto: foto do convite exibido,
+  // ids já vistos neste aparelho e o instante em que a tela abriu
+  // (só avisa desafio aberto com a pessoa online, sem despejar
+  // convite antigo de até 2h ao entrar no site).
+  const [openToast, setOpenToast] = useState<PendingDuel | null>(null);
+  const [openToastSeen, setOpenToastSeen] = useState<string[]>(() => readOpenToastSeen());
+  const mountedAtRef = useRef(Date.now());
+  const openToastTimerRef = useRef<number | null>(null);
 
   const onDuelPage = location.pathname.startsWith("/duelo/");
   // Em Desafios as chamadas já são cards na tela: popup duplicaria.
@@ -152,6 +182,9 @@ export default function DuelChallengeNotice() {
         question_count: o.question_count,
         is_own_quiz: Boolean(o.is_own_quiz),
         source_quiz_id: o.source_quiz_id,
+        source_quiz_title: o.source_quiz_title,
+        source_quiz_subject: o.source_quiz_subject,
+        kind: "open" as const,
       }));
     // Junta direto + aberto e abertos repetidos do mesmo amigo:
     // um card só por amigo/matéria/tamanho.
@@ -266,18 +299,57 @@ export default function DuelChallengeNotice() {
     }
   }, [quizPath]);
 
-  if (!user || onDuelPage || onDesafiosPage || onAuthPage) return null;
-
   // Adiamento vale só para o convite adiado: convite novo que chega
   // com a pessoa fazendo quiz aparece na hora no mascotinho.
   const snoozedSet = new Set(snoozedIds);
   // Um convite por vez na tela: o aceito aguardando entrada vem
-  // primeiro; decidiu (aceitou, recusou, adiou ou expirou em
-  // 2 minutos), o próximo da fila aparece no lugar.
-  const duel =
+  // primeiro, depois o desafio direto (mascotinho). Convite aberto
+  // para todos NÃO entra nessa fila persistente: vira só a
+  // caixinha rápida no canto, uma vez por convite.
+  const directDuel =
     (acceptedMine && !snoozedSet.has(acceptedMine.id) ? acceptedMine : null) ||
-    pending.find((d) => !snoozedSet.has(d.id));
+    pending.find((d) => d.kind !== "open" && !snoozedSet.has(d.id)) ||
+    null;
+
+  // Caixinha rápida: próximo convite aberto ainda não visto,
+  // aberto com a pessoa online (folga de 20s do polling) e que
+  // não é dela (is_mine já filtrado na busca). Sem caixinha por
+  // cima do mascotinho de desafio direto/aceito.
+  const openToastSeenSet = new Set(openToastSeen);
+  const nextOpenToast = !directDuel && !openToast
+    ? pending.find((d) =>
+        d.kind === "open" &&
+        !openToastSeenSet.has(d.id) &&
+        !snoozedSet.has(d.id) &&
+        new Date(d.created_at).getTime() >= mountedAtRef.current - 20000)
+    : undefined;
+  useEffect(() => {
+    if (!nextOpenToast || onDuelPage || onAuthPage) return;
+    setOpenToast(nextOpenToast);
+    setOpenToastSeen((ids) => {
+      const next = [...new Set([...ids, nextOpenToast.id])];
+      writeOpenToastSeen(next);
+      return next;
+    });
+    setError(null);
+    if (openToastTimerRef.current) window.clearTimeout(openToastTimerRef.current);
+    openToastTimerRef.current = window.setTimeout(() => {
+      setOpenToast(null);
+      setError(null);
+    }, OPEN_TOAST_MS);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nextOpenToast?.id, onDuelPage, onAuthPage]);
+  useEffect(() => () => {
+    if (openToastTimerRef.current) window.clearTimeout(openToastTimerRef.current);
+  }, []);
+
+  if (!user || onDuelPage || onAuthPage) return null;
+  // Em Desafios o desafio direto já é card na tela (mascotinho
+  // duplicaria), mas a caixinha rápida do convite aberto aparece
+  // igual para todos online, inclusive ali.
+  const duel = directDuel && !onDesafiosPage ? directDuel : openToast;
   if (!duel) return null;
+  const isOpenToast = Boolean(openToast && duel.id === openToast.id && duel.kind === "open");
   const isAcceptedMine = Boolean(acceptedMine && duel.id === acceptedMine.id);
 
   const firstName = ((isAcceptedMine
@@ -315,8 +387,16 @@ export default function DuelChallengeNotice() {
     if (accepted) {
       // Entra no duelo já aceito: a tela mostra a contagem
       // sincronizada e os dois começam juntos.
+      if (openToastTimerRef.current) window.clearTimeout(openToastTimerRef.current);
+      setOpenToast(null);
       navigate(`/duelo/${duel.id}`);
     } else {
+      // Erro na caixinha: ela fica até a pessoa fechar, para dar
+      // tempo de ler (não some no meio da leitura).
+      if (isOpenToast && openToastTimerRef.current) {
+        window.clearTimeout(openToastTimerRef.current);
+        openToastTimerRef.current = null;
+      }
       setError(
         acceptError?.includes("premium_necessario_duelo_comunidade")
           ? "Duelo da comunidade é Premium. Assine para aceitar."
@@ -355,6 +435,58 @@ export default function DuelChallengeNotice() {
     }
     setError(null);
   };
+
+  // Caixinha pequena do convite aberto: canto da tela, sem travar
+  // nada, some sozinha em poucos segundos. "Agora não" só fecha
+  // aqui; o convite continua aberto para os outros e em Desafios.
+  if (isOpenToast) {
+    const dismissToast = () => {
+      if (openToastTimerRef.current) window.clearTimeout(openToastTimerRef.current);
+      setOpenToast(null);
+      setError(null);
+    };
+    return (
+      <div className="duel-notice fixed bottom-20 right-3 z-50 w-[calc(100vw-1.5rem)] max-w-[320px] sm:bottom-4 sm:right-4" role="status" aria-live="polite">
+        <style>{noticeCss}</style>
+        <div className="relative overflow-hidden rounded-2xl border-2 border-green-300 bg-white p-3 shadow-2xl">
+          <p className="text-sm font-black leading-tight text-slate-800">
+            🥊 {firstName} abriu um desafio
+          </p>
+          {duelQuizLabel(duel) && (
+            <p className="mt-0.5 text-xs font-bold leading-snug text-slate-700">
+              📚 {duelQuizLabel(duel)}
+            </p>
+          )}
+          <p className="mt-0.5 text-xs font-semibold text-slate-500">
+            {!duelQuizLabel(duel) && duel.subject ? `${duel.subject} · ` : ""}{duel.question_count || 10} {/^flashcards\b/i.test(String(duel.source_quiz_title || duel.subject || "")) ? "cartões" : "questões"} · {duel.is_own_quiz ? "grátis" : "entrada 20 moedas · pote de 40"}
+          </p>
+          {error && <p className="mt-2 rounded-lg bg-red-50 px-2 py-1.5 text-xs font-semibold text-red-700">{error}</p>}
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
+            <Button
+              onClick={accept}
+              disabled={accepting}
+              className="h-9 bg-green-600 text-sm font-black shadow-[0_3px_0_#166534] transition hover:bg-green-500 active:translate-y-0.5 active:shadow-none"
+            >
+              {accepting ? "Entrando..." : !canPlayThisDuel ? "👑 Premium" : "Aceitar"}
+            </Button>
+            <Button
+              onClick={dismissToast}
+              disabled={accepting}
+              variant="outline"
+              className="h-9 border-2 text-sm font-bold text-slate-600"
+            >
+              Agora não
+            </Button>
+          </div>
+          {!error && (
+            <div className="absolute inset-x-0 bottom-0 h-1 bg-green-100" aria-hidden>
+              <div className="duel-toast-bar h-full bg-green-500" />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="duel-notice fixed bottom-4 left-4 right-4 z-50 mx-auto w-auto max-w-sm sm:left-auto sm:mx-0" role="alert">

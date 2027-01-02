@@ -1,5 +1,5 @@
 import React from 'react';
-import { BarChart3, Users } from 'lucide-react';
+import { BarChart3, Check } from 'lucide-react';
 import { AnswerStats } from '@/types';
 
 interface AnswerStatsProps {
@@ -8,6 +8,9 @@ interface AnswerStatsProps {
   loading?: boolean;
   error?: string | null;
 }
+
+// Abaixo disso a amostra não diz nada e só ocupa tela.
+const MIN_RESPONSES = 10;
 
 const AnswerStatsComponent: React.FC<AnswerStatsProps> = ({
   stats,
@@ -23,99 +26,63 @@ const AnswerStatsComponent: React.FC<AnswerStatsProps> = ({
     return null;
   }
 
-  // Filtrar apenas opções que foram escolhidas por alguém
-  const activeStats = stats.filter(stat => stat.count > 0);
-  
-  if (activeStats.length === 0) {
+  const totalResponses = stats.reduce((sum, stat) => sum + stat.count, 0);
+
+  if (totalResponses < MIN_RESPONSES) {
     return null;
   }
 
-  const totalResponses = activeStats.reduce((sum, stat) => sum + stat.count, 0);
-  const sortedStats = [...activeStats].sort((a, b) => b.count - a.count);
+  const orderedStats = [...stats].sort((a, b) => a.optionIndex - b.optionIndex);
 
   return (
-    <div className="mt-4 p-4 bg-slate-50 border border-slate-200 rounded-2xl">
-      <div className="flex items-center gap-2 text-slate-800 mb-3">
-        <BarChart3 className="h-4 w-4" />
-        <span className="text-sm font-medium">📊 Respostas da comunidade:</span>
-        <div className="flex items-center gap-1 text-xs text-slate-600">
-          <Users className="h-3 w-3" />
-          <span>{totalResponses} {totalResponses === 1 ? 'pessoa' : 'pessoas'}</span>
-        </div>
+    <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+      <div className="mb-1.5 flex items-center gap-1.5 text-slate-700">
+        <BarChart3 className="h-3.5 w-3.5" />
+        <span className="text-xs font-semibold">Respostas da comunidade</span>
+        <span className="text-xs text-slate-500">· {totalResponses} pessoas</span>
       </div>
-      
-      <div className="space-y-2">
-        {sortedStats // Ordenar por quantidade (mais escolhida primeiro)
-          .map((stat) => {
-            const optionLetter = String.fromCharCode(65 + stat.optionIndex); // A, B, C, D
-            const isUserAnswer = userAnswer === stat.optionIndex;
-            
-            return (
-              <div
-                key={stat.optionIndex}
-                className={`flex items-center justify-between p-2 rounded-md ${
-                  isUserAnswer 
-                    ? 'bg-sky-50 border border-sky-300' 
-                    : 'bg-white border border-slate-200'
+
+      <div className="space-y-1">
+        {orderedStats.map((stat) => {
+          const optionLetter = String.fromCharCode(65 + stat.optionIndex);
+          const isUserAnswer = userAnswer === stat.optionIndex;
+
+          return (
+            <div
+              key={stat.optionIndex}
+              className={`flex items-center gap-2 rounded-lg px-1.5 py-1 ${
+                isUserAnswer ? 'bg-sky-100/70 ring-1 ring-sky-300' : ''
+              }`}
+            >
+              <span
+                className={`w-4 shrink-0 text-xs font-bold ${
+                  stat.isCorrect ? 'text-green-700' : 'text-slate-600'
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <span className={`text-sm font-medium ${
-                    isUserAnswer ? 'text-slate-800' : 'text-gray-700'
-                  }`}>
-                    {optionLetter}:
-                  </span>
-                  <span className="text-sm text-gray-600">
-                    {stat.count} {stat.count === 1 ? 'pessoa' : 'pessoas'}
-                  </span>
-                  <span className="text-xs text-gray-500">
-                    ({stat.percentage}%)
-                  </span>
-                </div>
-                
-                {/* Barra de progresso visual */}
-                <div className="flex-1 mx-3">
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div
-                      className={`h-2 rounded-full transition-all duration-300 ${
-                        stat.isCorrect ? 'bg-green-400' : 'bg-sky-400'
-                      }`}
-                      style={{ width: `${stat.percentage}%` }}
-                    />
-                  </div>
-                </div>
-                
-                {/* Indicador de resposta correta */}
-                {stat.isCorrect && (
-                  <div className="text-xs text-green-600 font-medium">
-                    ✓
-                  </div>
-                )}
+                {optionLetter}
+              </span>
+
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    stat.isCorrect ? 'bg-green-500' : 'bg-sky-400'
+                  }`}
+                  style={{ width: `${stat.percentage}%` }}
+                />
               </div>
-            );
-          })}
+
+              <span className="w-9 shrink-0 text-right text-xs font-medium text-slate-600">
+                {stat.percentage}%
+              </span>
+
+              <span className="flex w-10 shrink-0 items-center gap-0.5 text-[11px] font-semibold">
+                {stat.isCorrect && <Check className="h-3.5 w-3.5 text-green-600" />}
+                {isUserAnswer && <span className="text-sky-700">você</span>}
+              </span>
+            </div>
+          );
+        })}
       </div>
-      
-      {/* Mensagem personalizada baseada na resposta do usuário */}
-      {userAnswer !== undefined && activeStats.length > 0 && (
-        <div className="mt-3 p-2 bg-white border border-slate-200 rounded-md">
-          <p className="text-xs text-gray-600">
-            {(() => {
-              const userStat = activeStats.find(stat => stat.optionIndex === userAnswer);
-              const mostChosen = sortedStats[0];
-              
-              if (!userStat) return null;
-              
-              if (userStat.optionIndex === mostChosen.optionIndex) {
-                return `Você escolheu ${String.fromCharCode(65 + userAnswer)}. A maioria também escolheu esta opção!`;
-              } else {
-                const mostChosenLetter = String.fromCharCode(65 + mostChosen.optionIndex);
-                return `Você escolheu ${String.fromCharCode(65 + userAnswer)}. Mas ${mostChosen.percentage}% dos usuários escolheram ${mostChosenLetter}.`;
-              }
-            })()}
-          </p>
-        </div>
-      )}
     </div>
   );
 };

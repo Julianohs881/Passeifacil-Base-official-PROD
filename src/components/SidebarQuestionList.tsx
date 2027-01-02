@@ -105,7 +105,7 @@ const SidebarQuestionList = ({
   const statusStyles = {
     current: {
       card: "border-[#BFE9FF] border-b-[#1CB0F6]",
-      number: "bg-[#1CB0F6] text-white",
+      number: "bg-[#58CC02] text-white",
       text: "font-extrabold text-[#3C3C3C]",
     },
     correct: {
@@ -168,7 +168,7 @@ const SidebarQuestionList = ({
             Não respondida
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-3 w-3 rounded-full bg-[#1CB0F6]" aria-hidden />
+            <span className="h-3 w-3 rounded-full bg-[#58CC02]" aria-hidden />
             Atual
           </span>
           {!isProUser && (
@@ -192,7 +192,7 @@ const SidebarQuestionList = ({
                 type="button"
                 key={question.id}
                 onClick={() => handleQuestionSelect(index)}
-                className={`flex w-full cursor-pointer items-start gap-3 rounded-2xl border-2 border-b-4 bg-white p-3 text-left shadow-none transition-[border-color,transform] duration-100 [font-family:Nunito,system-ui,sans-serif] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1CB0F6] focus-visible:ring-offset-2 active:translate-y-0.5 active:border-b-2 ${styles.card}`}
+                className={`flex w-full cursor-pointer items-start gap-3 rounded-2xl border-2 border-b-4 bg-white p-3 text-left shadow-none transition-[border-color,transform] duration-100 [font-family:Nunito,system-ui,sans-serif] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#58CC02] focus-visible:ring-offset-2 active:translate-y-0.5 active:border-b-2 ${styles.card}`}
                 aria-current={isCurrent ? "true" : undefined}
                 aria-label={getAriaLabel(index, question.id)}
               >

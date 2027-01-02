@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import ExploreFilters, { FilterValues } from "@/components/Explore/ExploreFilters";
 import QuizzesGrid from "@/components/Explore/QuizzesGrid";
 import QuizExploreCard from "@/components/Explore/QuizExploreCard";
@@ -16,7 +16,10 @@ import ExamSubmissionTab from "@/components/QuestionBank/ExamSubmissionTab";
 import OrientationBanner from "@/components/OrientationBanner";
 import PasseiCharacter from "@/components/PasseiCharacters";
 import LoginInviteDialog from "@/components/Community/LoginInviteDialog";
+import { BarrinhaTamanho, ehListaCards, useTamanhoCards } from "@/components/BarrinhaTamanho";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
@@ -27,10 +30,16 @@ import {
 } from "@/components/ui/dialog";
 
 const Explore = () => {
-  const { user, loading: authLoading, isPro, isAdmin } = useAuth();
+  const { user, loading: authLoading, isPro, isAdmin, userProfile, updateUserProfile } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const arquivoInicial = (location.state as { arquivo?: { name: string; type: string; dataUrl: string } } | null)?.arquivo;
   const [searchParams, setSearchParams] = useSearchParams();
   const [loginInvite, setLoginInvite] = useState<string | null>(null);
+  // Mesma barrinha de Meus Quizzes: Comunidade e Perguntas
+  // acompanham o tamanho escolhido e salvam a preferência.
+  const [tamanho, setTamanho] = useTamanhoCards();
+  const lista = ehListaCards(tamanho);
   const [examSubmissionOpen, setExamSubmissionOpen] = useState(false);
   const tabParam = searchParams.get("aba");
   // Visitante sem login cai direto nas perguntas e respostas, que são a
@@ -39,15 +48,15 @@ const Explore = () => {
   // etiquetas em curadoria). Só admin/editor vê a aba; o banco segue
   // por trás e o painel /admin/banco-questoes continua aberto à equipe.
   const showQuestionBank = isAdmin;
+  // Perguntas na frente para todo mundo: a Comunidade é a turma
+  // estudando junto, e prova pronta é uma função dentro dela.
   const activeTab =
-    tabParam === "atividades" || tabParam === "perguntas" || (tabParam === "banco" && showQuestionBank)
+    tabParam === "atividades" || tabParam === "provas" || (tabParam === "banco" && showQuestionBank)
       ? tabParam
-      : !authLoading && !user
-        ? "perguntas"
-        : "provas";
+      : "perguntas";
   const visitorBlockedTab = !authLoading && !user && activeTab !== "perguntas";
   const setActiveTab = (tab: string) => {
-    setSearchParams(tab === "provas" ? {} : { aba: tab }, { replace: true });
+    setSearchParams(tab === "perguntas" ? {} : { aba: tab }, { replace: true });
   };
   const openExamSubmission = () => {
     if (!user) {
@@ -73,12 +82,17 @@ const Explore = () => {
 
   const [filters, setFilters] = useState<FilterValues>({
     search: "",
-    faculty: "",
-    courseYear: "",
-    course: "",
-    areaOfInterest: "",
-    subareaOfInterest: "",
+    faculty: "all-faculties",
+    courseYear: "all-years",
+    course: "all-courses",
+    subject: "all-subjects",
+    areaOfInterest: "all-areas",
+    subareaOfInterest: "all-subareas",
   });
+  const filtroDoPerfil = useRef(false);
+  const [perguntaTurma, setPerguntaTurma] = useState(false);
+  const [faculdadeNova, setFaculdadeNova] = useState("");
+  const [cursoNovo, setCursoNovo] = useState("");
 
   const [showRecommendations, setShowRecommendations] = useState(true);
   const [specialists, setSpecialists] = useState<Specialist[]>([]);
@@ -94,6 +108,7 @@ const Explore = () => {
     faculties,
     courseYears,
     courses,
+    subjects,
     applyFilters,
     clearFilters,
     setFilteredQuizzes,
@@ -114,6 +129,55 @@ const Explore = () => {
   const handleFilterChange = (newFilters: FilterValues) => {
     setFilters(newFilters);
     applyFilters(newFilters);
+  };
+
+  // Abre filtrado pela faculdade e curso do aluno. Quem pulou no
+  // cadastro recebe a pergunta uma vez, sem encher.
+  useEffect(() => {
+    if (!user || !userProfile || filtroDoPerfil.current) return;
+    filtroDoPerfil.current = true;
+    const faculty = (userProfile.university || "").trim();
+    const course = (userProfile.course || "").trim();
+    if (faculty || course) {
+      const iniciais: FilterValues = {
+        search: "",
+        faculty: faculty || "all-faculties",
+        courseYear: "all-years",
+        course: course || "all-courses",
+        subject: "all-subjects",
+        areaOfInterest: "all-areas",
+        subareaOfInterest: "all-subareas",
+      };
+      setFilters(iniciais);
+      applyFilters(iniciais);
+    } else {
+      try {
+        if (!localStorage.getItem(`pf_comunidade_turma_${user.id}`)) setPerguntaTurma(true);
+      } catch { /* segue sem perguntar */ }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, userProfile?.university, userProfile?.course]);
+
+  const fecharPerguntaTurma = () => {
+    setPerguntaTurma(false);
+    try { if (user) localStorage.setItem(`pf_comunidade_turma_${user.id}`, "1"); } catch { /* segue */ }
+  };
+
+  const salvarTurma = async () => {
+    if (!user) return;
+    const faculty = faculdadeNova.trim();
+    const course = cursoNovo.trim();
+    if (faculty || course) {
+      await supabase.from("profiles").update({
+        university: faculty || null,
+        course: course || null,
+      }).eq("id", user.id);
+      const novos = { ...filters, faculty: faculty || "all-faculties", course: course || "all-courses" };
+      setFilters(novos);
+      applyFilters(novos);
+      void updateUserProfile();
+    }
+    fecharPerguntaTurma();
   };
 
   const handleClearFilters = () => {
@@ -137,14 +201,15 @@ const Explore = () => {
 
   return (
     <div className="pf-quiz-list-page container py-2 sm:py-8">
+     <div style={{ zoom: tamanho / 100 }}>
       <OrientationBanner />
 
-      <header className="mb-2 grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-2 sm:mb-5 sm:grid-cols-[minmax(0,1fr)_8rem] sm:gap-4">
+      <header className="mb-2 grid grid-cols-[minmax(0,1fr)_4rem] items-center gap-2 sm:mb-5 sm:grid-cols-[minmax(0,1fr)_5rem] sm:gap-4">
         <div className="min-w-0">
-          <h1 className="pf-type-display whitespace-nowrap text-[2.15rem] leading-none text-[#58cc02] sm:text-6xl">comunidade</h1>
+          <h1 className="pf-type-display whitespace-nowrap text-[2.15rem] leading-none text-[#58cc02] sm:text-6xl">Comunidade</h1>
           <p className="pf-type-body mt-1 pr-14 text-sm leading-snug text-[#777] sm:mt-3 sm:max-w-2xl sm:pr-0 sm:text-lg">
-            <span className="hidden sm:inline">Provas e atividades da sua faculdade para assinantes Premium, e perguntas e respostas gratuitas entre alunos.</span>
-            <span className="sm:hidden">Provas da turma e dúvidas entre alunos.</span>
+            <span className="hidden sm:inline">Perguntas e respostas gratuitas entre alunos, e as provas da sua turma para assinantes Premium.</span>
+            <span className="sm:hidden">Dúvidas entre alunos e provas da turma.</span>
             {activeTab === "provas" && !loading && (
               <span className="mt-0.5 block font-extrabold text-[#4b4b4b] sm:mt-0 sm:inline">
                 {" "}{displayedQuizzes.length} {displayedQuizzes.length === 1 ? "quiz" : "quizzes"}.
@@ -152,7 +217,7 @@ const Explore = () => {
             )}
           </p>
         </div>
-        <div className="relative h-24 w-24 justify-self-end sm:h-32 sm:w-32" aria-hidden="true">
+        <div className="relative h-16 w-16 justify-self-end sm:h-20 sm:w-20" aria-hidden="true">
           <PasseiCharacter
             pose="bust"
             variant="community"
@@ -172,8 +237,8 @@ const Explore = () => {
       {/* Abas da Comunidade */}
       <div className="-mx-4 mb-2 flex flex-nowrap gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:mb-5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0" role="tablist" aria-label="Seções da Comunidade">
         {[
-          { id: "provas", label: "Provas", icon: NotebookText, premium: true },
           { id: "perguntas", label: "Perguntas", icon: HelpCircle, premium: false },
+          { id: "provas", label: "Provas", icon: NotebookText, premium: true },
           { id: "mandar-questao", label: "Mandar prova", icon: FileUp, premium: false },
           ...(showQuestionBank ? [{ id: "banco", label: "Banco", icon: Database, premium: true }] : []),
         ].map(({ id, label, icon: Icon, premium }) => (
@@ -190,7 +255,7 @@ const Explore = () => {
               id === "banco" ? "shrink-0" : "min-w-0 flex-1 basis-0"
             } ${
               activeTab === id
-                ? "bg-[#58cc02] text-white shadow-[0_4px_0_#46a302]"
+                ? "border-2 border-[#58cc02] bg-[#d7ffb8] text-[#2f6b00] shadow-[0_4px_0_#b8e986]"
                 : "border-2 border-[#e5e5e5] bg-white text-[#777] shadow-[0_4px_0_#e5e5e5] hover:bg-[#f7f7f7] hover:text-[#4b4b4b]"
             }`}
           >
@@ -206,6 +271,21 @@ const Explore = () => {
           </button>
         ))}
       </div>
+
+      {perguntaTurma && user && (
+        <div className="mb-3 rounded-3xl border-2 border-[#e5e5e5] bg-white p-4 shadow-[0_4px_0_#e5e5e5] sm:mb-5 sm:p-5">
+          <p className="font-extrabold text-[#4b4b4b]">Qual é sua faculdade e seu curso?</p>
+          <p className="mt-0.5 text-sm font-semibold text-[#777]">Assim a Comunidade já mostra as provas da sua turma, se tiver. Pode pular.</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
+            <Input value={faculdadeNova} onChange={(e) => setFaculdadeNova(e.target.value.slice(0, 120))} placeholder="Faculdade. Ex.: UniCesumar" list="faculdades-comunidade" className="h-11 rounded-2xl border-2 border-[#e5e5e5] font-semibold" />
+            <datalist id="faculdades-comunidade">{["UniCesumar", "UEM", "PUC", "Unipar", "Fatecie"].map((f) => <option key={f} value={f} />)}</datalist>
+            <Input value={cursoNovo} onChange={(e) => setCursoNovo(e.target.value.slice(0, 120))} placeholder="Curso. Ex.: Nutrição" list="cursos-comunidade" className="h-11 rounded-2xl border-2 border-[#e5e5e5] font-semibold" />
+            <datalist id="cursos-comunidade">{["Nutrição", "Direito", "Medicina", "Enfermagem", "Psicologia", "Administração", "Engenharia", "Pedagogia"].map((c) => <option key={c} value={c} />)}</datalist>
+            <Button onClick={salvarTurma} className="h-11 rounded-2xl bg-[#58cc02] font-extrabold text-white shadow-[0_4px_0_#46a302] hover:bg-[#61e002]">Salvar</Button>
+            <Button variant="ghost" onClick={fecharPerguntaTurma} className="h-11 rounded-2xl font-extrabold text-[#777]">Pular</Button>
+          </div>
+        </div>
+      )}
 
       {visitorBlockedTab && (
         <div className="rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
@@ -240,13 +320,13 @@ const Explore = () => {
       )}
 
       {!visitorBlockedTab && activeTab === "atividades" && <ActivitiesTab />}
-      {activeTab === "perguntas" && <QuestionsTab />}
+      {activeTab === "perguntas" && <QuestionsTab lista={lista} />}
       {!visitorBlockedTab && activeTab === "banco" && <QuestionBankTab />}
 
       {!visitorBlockedTab && activeTab === "provas" && (
       <div className="space-y-3 sm:space-y-6">
         {/* Seção de Recomendações */}
-        {hasInterestAreas && showRecommendations && (
+        {hasInterestAreas && showRecommendations && filters.faculty === "all-faculties" && filters.course === "all-courses" && (
           <Card className="border-green-200/70 bg-gradient-to-r from-green-50 to-emerald-50">
             <CardHeader>
               <div className="flex items-center justify-between">
@@ -271,7 +351,7 @@ const Explore = () => {
                   <div className="animate-spin rounded-full h-8 w-8 border-[3px] border-green-100 border-t-green-600"></div>
                 </div>
               ) : recommendedQuizzes.length > 0 ? (
-                <div className="grid gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
+                <div className={lista ? "flex flex-col gap-2" : "grid gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3"}>
                   {recommendedQuizzes.map((quiz) => (
                     <QuizExploreCard 
                       key={quiz.id} 
@@ -279,6 +359,7 @@ const Explore = () => {
                       onQuizClick={handleQuizClick}
                       specialists={specialists}
                       onModerated={refetch}
+                      lista={lista}
                     />
                   ))}
                 </div>
@@ -300,19 +381,51 @@ const Explore = () => {
           faculties={faculties}
           courseYears={courseYears}
           courses={courses}
+          subjects={subjects}
           onFilterChange={handleFilterChange}
           onClearFilters={handleClearFilters}
         />
 
-        <QuizzesGrid
-          quizzes={displayedQuizzes}
-          loading={loading}
-          onQuizClick={handleQuizClick}
-          specialists={specialists}
-          onModerated={refetch}
-        />
+        {!loading && displayedQuizzes.length === 0 ? (
+          <div className="rounded-3xl border-2 border-dashed border-[#b8e986] bg-[#f4ffe8] px-6 py-12 text-center">
+            <h3 className="pf-type-card-title text-xl text-[#3c3c3c]">Sua turma ainda não chegou aqui</h3>
+            <p className="mx-auto mt-2 max-w-md pf-type-body text-[#777]">
+              Manda a prova ou o material da sua matéria, vira quiz pra você estudar e ainda ajuda quem vem depois.
+            </p>
+            <p className="mx-auto mt-2 max-w-md text-sm font-bold text-[#46a302]">
+              Prova aprovada rende pontos da Comunidade, e ponto vira acesso.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <Button onClick={openExamSubmission} className="rounded-full bg-[#58cc02] px-6 font-extrabold text-white shadow-[0_4px_0_#46a302] hover:bg-[#61e002]">
+                Mandar prova ou material
+              </Button>
+              <Button variant="outline" onClick={handleClearFilters} className="rounded-full font-extrabold text-[#4b4b4b]">
+                Ver todas as provas
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <QuizzesGrid
+            quizzes={displayedQuizzes}
+            loading={loading}
+            onQuizClick={handleQuizClick}
+            specialists={specialists}
+            onModerated={refetch}
+            lista={lista}
+          />
+        )}
       </div>
       )}
+
+     </div>
+
+      {/* Respiro para a barrinha flutuante não cobrir o fim da página */}
+      <div className="h-28" aria-hidden="true" />
+      <BarrinhaTamanho
+        tamanho={tamanho}
+        onChange={setTamanho}
+        rotulo="Tamanho da Comunidade e das Perguntas: arraste para deixar no tamanho que quiser. No mínimo vira lista"
+      />
 
       <Dialog open={examSubmissionOpen} onOpenChange={setExamSubmissionOpen}>
         <DialogContent className="max-h-[92vh] overflow-y-auto rounded-[2rem] p-0 sm:max-w-3xl">
@@ -325,7 +438,7 @@ const Explore = () => {
             </DialogDescription>
           </DialogHeader>
           <div className="px-5 pb-6 sm:px-7">
-            <ExamSubmissionTab inModal />
+            <ExamSubmissionTab inModal arquivoInicial={arquivoInicial} />
           </div>
         </DialogContent>
       </Dialog>

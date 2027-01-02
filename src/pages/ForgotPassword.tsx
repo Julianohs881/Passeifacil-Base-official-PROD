@@ -10,13 +10,14 @@ import { usePasswordRecovery } from '@/hooks/usePasswordRecovery';
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState('');
+  const [erroLocal, setErroLocal] = useState('');
   const { loading, success, sendResetEmail } = usePasswordRecovery();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) {
-      return;
-    }
+    if (!email.trim()) { setErroLocal('Por favor, insira seu e-mail'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setErroLocal('Por favor, insira um e-mail válido'); return; }
+    setErroLocal('');
     
     await sendResetEmail(email.trim());
   };
@@ -59,7 +60,8 @@ const ForgotPassword = () => {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            {erroLocal && <div className="rounded-2xl border-2 border-[#ffc1c1] bg-[#fff1f1] p-3 text-sm font-semibold text-[#d33131]" role="alert">{erroLocal}</div>}
             <div className="space-y-2">
               <Label htmlFor="email" className="font-extrabold text-[#4b4b4b]">E-mail</Label>
               <Input
@@ -77,7 +79,7 @@ const ForgotPassword = () => {
             <Button 
               type="submit" 
               className="pf-type-button w-full h-12 rounded-2xl bg-[#58cc02] text-white shadow-[0_4px_0_#46a302] transition-transform hover:bg-[#61e002] active:translate-y-1 active:shadow-none disabled:opacity-60" 
-              disabled={loading || !email.trim()}
+              disabled={loading}
             >
               {loading ? 'Enviando...' : 'Enviar link de recuperação'}
             </Button>

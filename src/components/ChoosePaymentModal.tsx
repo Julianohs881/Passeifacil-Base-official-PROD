@@ -3,6 +3,8 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } f
 import { Button } from './ui/button';
 import { useStripeSubscription } from '@/hooks/useStripeSubscription';
 import { PixPaymentModal } from './PixPaymentModal';
+import { trackEvent } from '@/lib/analytics';
+import { PROMOCAO_30_DIAS_ATIVA } from '@/lib/promotion';
 
 interface ChoosePaymentModalProps {
   open: boolean;
@@ -16,10 +18,13 @@ const ChoosePaymentModal: React.FC<ChoosePaymentModalProps> = ({ open, onOpenCha
   const [isPixModalOpen, setIsPixModalOpen] = useState(false);
 
   const handleCard = async () => {
+    trackEvent("begin_checkout", { plano: plan, metodo: "cartao" });
+    if (PROMOCAO_30_DIAS_ATIVA) trackEvent("trial_start", { plano: plan, metodo: "cartao" });
     await createCheckoutSession(plan);
   };
 
   const handlePix = () => {
+    trackEvent("begin_checkout", { plano: plan, metodo: "pix" });
     onOpenChange(false);
     setIsPixModalOpen(true);
   };
@@ -29,6 +34,7 @@ const ChoosePaymentModal: React.FC<ChoosePaymentModalProps> = ({ open, onOpenCha
   };
 
   const handlePixSuccess = () => {
+    trackEvent("purchase", { plano: plan, metodo: "pix", valor: 19.9 });
     setIsPixModalOpen(false);
     onOpenChange(false);
   };
@@ -39,7 +45,7 @@ const ChoosePaymentModal: React.FC<ChoosePaymentModalProps> = ({ open, onOpenCha
         <DialogContent className="mx-auto w-[calc(100vw-2rem)] max-w-[420px] min-w-0 overflow-x-hidden sm:max-w-[420px]">
           <DialogTitle className="pr-8 leading-snug">Escolha a forma de pagamento</DialogTitle>
           <DialogDescription>
-            {plan === 'annual' ? 'Premium anual no cartão: cobrança de R$ 118,80 hoje, equivalente a R$ 9,90/mês. Renova uma vez por ano. Cancele quando quiser.' : 'Premium mensal: R$ 19,90/mês.'}
+            {PROMOCAO_30_DIAS_ATIVA ? (plan === 'annual' ? 'Volta às aulas: 30 dias grátis no cartão na primeira assinatura. Depois, R$ 118,80/ano (R$ 9,90/mês), cobrado sozinho se não cancelar. Cancele quando quiser.' : 'Volta às aulas: 30 dias grátis no cartão na primeira assinatura. Depois, R$ 19,90/mês cobrado sozinho se não cancelar. No Pix não tem trial: R$ 19,90 por 30 dias.') : (plan === 'annual' ? 'Anual no cartão: R$ 118,80/ano (R$ 9,90/mês), cobrado sozinho se não cancelar. Cancele quando quiser.' : 'Mensal: R$ 19,90/mês no cartão, cobrado sozinho se não cancelar, ou R$ 19,90 por 30 dias no Pix.')}
           </DialogDescription>
           <div className="mt-4 flex min-w-0 flex-col gap-3">
             <div className="relative min-w-0">
@@ -53,9 +59,9 @@ const ChoosePaymentModal: React.FC<ChoosePaymentModalProps> = ({ open, onOpenCha
                 className="h-auto w-full min-w-0 flex-col gap-0.5 whitespace-normal break-words rounded-2xl border-b-4 border-[#46A302] bg-[#58CC02] px-3 py-3.5 text-center font-black uppercase leading-snug text-white hover:bg-[#61E002] active:translate-y-0.5 active:border-b-2"
                 disabled={isLoading}
               >
-                <span className="max-w-full">{isLoading ? 'Processando...' : plan === 'annual' ? 'Assinar anual no cartão' : 'Pagar com cartão de crédito'}</span>
-                {plan === 'monthly' && !isLoading && (
-                  <span className="max-w-full text-xs font-bold normal-case text-white/90">Renova sozinho todo mês. Cancele quando quiser.</span>
+                <span className="max-w-full">{isLoading ? 'Processando...' : PROMOCAO_30_DIAS_ATIVA ? 'Começar 30 dias grátis no cartão' : 'Assinar no cartão'}</span>
+                {!isLoading && (
+                  <span className="max-w-full text-xs font-bold normal-case text-white/90">{PROMOCAO_30_DIAS_ATIVA ? "Sem cobrança hoje. Cancele antes dos 30 dias e não paga nada." : "Renova sozinho. Cancele quando quiser."}</span>
                 )}
               </Button>
             </div>

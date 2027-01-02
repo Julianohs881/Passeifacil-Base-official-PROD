@@ -1,5 +1,16 @@
 {
-    "rewrites": [
-      { "source": "/(.*)", "destination": "/" }
-    ]
+  "rewrites": [
+    {
+      "source": "/duelo/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|WhatsApp|Twitterbot|TelegramBot|Discordbot|Slackbot|LinkedInBot|Pinterest|Googlebot).*"
+        }
+      ],
+      "destination": "/api/duelo-preview?id=:id"
+    },
+    { "source": "/(.*)", "destination": "/" }
+  ]
 }

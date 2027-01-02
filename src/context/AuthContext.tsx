@@ -7,6 +7,7 @@ import { fetchAmIAdmin, isOwnerEmail } from '../lib/appAdmin';
 import { getMonthlyAIUsage } from '../lib/aiUsage';
 import { CommunityPoints, fetchMyCommunityPoints } from '../lib/communityPoints';
 import { recordUsageEvent } from '../lib/usageTracking';
+import { getFirstTouch, trackEvent } from '../lib/analytics';
 
 // Create the AuthContext
 const AuthContext = createContext<any | undefined>(undefined);
@@ -101,11 +102,11 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // vale o contador antigo, sem travar nem liberar ninguém.
       let { data, error } = await supabase
         .from('profiles')
-        .select('id, has_access, manual_access, plan, subscription_end_date, name, avatar_url, ai_questions_created, ai_questions_month, ai_free_trial_quizzes_used, interest_areas, interest_subareas')
+        .select('id, has_access, manual_access, plan, subscription_end_date, name, avatar_url, ai_questions_created, ai_questions_month, ai_free_trial_quizzes_used, interest_areas, interest_subareas, university, course, class_year, exam_subject')
         .eq('id', userId)
         .single();
       let aiMonthColumnMissing = false;
-      if (error && /ai_questions_month|ai_free_trial_quizzes_used/.test(error.message || '')) {
+      if (error && /ai_questions_month|ai_free_trial_quizzes_used|university|course|class_year|exam_subject/.test(error.message || '')) {
         aiMonthColumnMissing = true;
         const fallback = await supabase
           .from('profiles')
@@ -149,6 +150,24 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         };
         
         setUserProfile(profileWithEmail);
+        // Cadastro leve vindo do cadastro com Google: aplica uma
+        // vez no perfil vazio e limpa o pendente, sem travar nada.
+        try {
+          const pendingRaw = localStorage.getItem('pf_cadastro_leve');
+          if (pendingRaw && !profileWithEmail.university && !profileWithEmail.course && !profileWithEmail.class_year && !profileWithEmail.exam_subject) {
+            const pending = JSON.parse(pendingRaw);
+            const leve = {
+              university: String(pending.university || '').trim() || null,
+              course: String(pending.course || '').trim() || null,
+              class_year: String(pending.class_year || '').trim() || null,
+              exam_subject: String(pending.exam_subject || '').trim() || null,
+            };
+            if (leve.university || leve.course || leve.class_year || leve.exam_subject) {
+              void supabase.from('profiles').update(leve).eq('id', userId);
+            }
+          }
+          if (pendingRaw) localStorage.removeItem('pf_cadastro_leve');
+        } catch { /* segue sem o cadastro leve */ }
         completed = true;
         return { profile: profileWithEmail, admin };
       }
@@ -312,17 +331,33 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   // Sign Up function
   const signUp = async (email: string, password: string, name: string) => {
     try {
+      const origem = getFirstTouch();
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           data: {
-            name: name
+            name: name,
+            signup_utm_source: origem.utm_source,
+            signup_utm_medium: origem.utm_medium,
+            signup_utm_campaign: origem.utm_campaign,
+            signup_referrer: origem.referrer
           }
         }
       });
-      
+
       if (error) throw error;
+      trackEvent("sign_up", { metodo: "email" });
+      // Origem first-touch no perfil, para o CRM. Se a sessao ainda
+      // nao existe (confirmacao de e-mail), fica nos metadados acima.
+      if (data.user?.id && data.session) {
+        await supabase.from('profiles').update({
+          signup_utm_source: origem.utm_source ?? null,
+          signup_utm_medium: origem.utm_medium ?? null,
+          signup_utm_campaign: origem.utm_campaign ?? null,
+          signup_referrer: origem.referrer ?? null,
+        }).eq('id', data.user.id);
+      }
       return data;
     } catch (error) {
       throw error;

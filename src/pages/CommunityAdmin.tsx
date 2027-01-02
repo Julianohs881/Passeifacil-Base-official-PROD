@@ -72,7 +72,10 @@ const CommunityAdmin = () => {
   useEffect(() => {
     if (!admin) return;
     loadSpecialists();
-    loadAdmins();
+    // A lista de administradores é só do dono (trava no banco). Admin
+    // que não é dono não chama a função, para não ver erro na tela.
+    if (isOwner) loadAdmins();
+    else setLoadingAdmins(false);
     fetchModerationLog(50).then((log) => {
       setModerationLog(log);
       setLoadingLog(false);
@@ -84,7 +87,7 @@ const CommunityAdmin = () => {
         );
       }
     });
-  }, [admin]);
+  }, [admin, isOwner]);
 
   const subjectsForSelected = useMemo(
     () =>
@@ -226,11 +229,10 @@ const CommunityAdmin = () => {
         </span>
         <div>
           <h1 className="font-display text-3xl font-extrabold text-[#0B1F3A]">
-            Especialistas e administradores
+            {isOwner ? "Especialistas e administradores" : "Especialistas"}
           </h1>
           <p className="text-sm text-slate-500">
-            Só você concede ou remove título de Especialista e acesso de administrador.
-            Administrador tem acesso total, sem pagar assinatura.
+            {isOwner ? "Só você concede ou remove título de Especialista e acesso de administrador. Administrador tem acesso total, sem pagar assinatura." : "Título de Especialista por matéria na Comunidade."}
           </p>
         </div>
       </div>
@@ -322,6 +324,7 @@ const CommunityAdmin = () => {
                 {saving ? "Concedendo..." : "Dar título de Especialista"}
               </Button>
             </div>
+            {isOwner && (
             <div className="mt-3 flex flex-col gap-2 border-t border-amber-200 pt-3 sm:flex-row sm:items-center">
               <p className="flex-1 text-sm text-slate-600">
                 Acesso total a todas as funções, sem assinatura, para quem você confia.
@@ -335,6 +338,7 @@ const CommunityAdmin = () => {
                 {savingAdmin ? "Concedendo..." : "Dar acesso de administrador"}
               </Button>
             </div>
+            )}
           </div>
         )}
       </section>
@@ -387,6 +391,7 @@ const CommunityAdmin = () => {
           </ul>
         )}
       </section>
+      {isOwner && (
       <section className="mt-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_2px_10px_rgba(11,31,58,0.05)]">
         <h2 className="flex items-center gap-2 font-display text-lg font-extrabold text-[#0B1F3A]">
           <ShieldCheck className="h-5 w-5 text-green-600" /> Administradores
@@ -443,6 +448,7 @@ const CommunityAdmin = () => {
           </ul>
         )}
       </section>
+      )}
       <section className="mt-6 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-[0_2px_10px_rgba(11,31,58,0.05)]">
         <h2 className="flex items-center gap-2 font-display text-lg font-extrabold text-[#0B1F3A]">
           <History className="h-5 w-5 text-green-600" /> Histórico de moderação

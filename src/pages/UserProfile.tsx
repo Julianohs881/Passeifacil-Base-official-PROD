@@ -28,6 +28,10 @@ const UserProfile = () => {
   const navigate = useNavigate();
   const { cancelSubscription, isLoading: isLoadingStripe } = useStripeSubscription();
   const [showCancelDialog, setShowCancelDialog] = useState(false);
+  // Cadastro leve opcional, editável aqui também.
+  const [curso, setCurso] = useState("");
+  const [turmaAno, setTurmaAno] = useState("");
+  const [materiaProva, setMateriaProva] = useState("");
 
   useEffect(() => {
     console.log("UserProfile useEffect - userProfile:", userProfile);
@@ -42,6 +46,9 @@ const UserProfile = () => {
       setName("");
     }
     
+    setCurso(userProfile?.course || "");
+    setTurmaAno(userProfile?.class_year || "");
+    setMateriaProva(userProfile?.exam_subject || "");
     if (userProfile?.avatar_url) {
       const drawing = passeiAvatarFromValue(userProfile.avatar_url);
       if (drawing) {
@@ -159,6 +166,13 @@ const UserProfile = () => {
       
       console.log("Profile update result:", result);
       if (!result) throw new Error("Não deu para salvar o perfil agora.");
+      // Cadastro leve em chamada separada: se a coluna ainda não
+      // existir neste ambiente, o resto do perfil já salvou.
+      await supabase.from("profiles").update({
+        course: curso.trim() || null,
+        class_year: turmaAno.trim() || null,
+        exam_subject: materiaProva.trim() || null,
+      }).eq("id", user.id);
       setAvatar(null);
       setAvatarRemoved(false);
       toast({
@@ -192,9 +206,9 @@ const UserProfile = () => {
         <Card className="overflow-hidden rounded-[28px] border-2 border-[#58CC02] bg-[#f7fff0] shadow-[0_4px_0_#46A302]">
           <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div className="flex items-center gap-3">
-              <PasseiCharacter variant="plan" bodyColor="#58cc02" className="h-20 w-20 shrink-0 sm:h-24 sm:w-24" label="" />
+              <PasseiCharacter variant="plan" bodyColor="#58cc02" className="h-14 w-14 shrink-0 sm:h-16 sm:w-16" label="" />
               <div>
-                <h2 className="font-display text-[24px] font-black lowercase leading-tight text-[#4b4b4b]">premium anual por R$ 9,90/mês</h2>
+                <h2 className="font-display text-[24px] font-black lowercase leading-tight text-[#4b4b4b]">Premium anual por R$ 9,90/mês</h2>
                 <p className="mt-1 text-sm font-bold text-[#777]">Total R$ 118,80/ano no cartão.</p>
                 <p className="mt-1 text-xs font-bold text-[#999]">você está no grátis</p>
               </div>
@@ -209,13 +223,13 @@ const UserProfile = () => {
         </Card>
       )}
 
-      <Card className="overflow-hidden rounded-[28px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#1cb0f6]">
+      <Card className="overflow-hidden rounded-[28px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#e5e5e5]">
         <CardHeader className="px-5 pb-2 pt-5 sm:px-6">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
-              <PasseiCharacter variant="wave" bodyColor="#ff9600" className="h-16 w-16 shrink-0 sm:h-20 sm:w-20" label="" />
+              
               <div>
-                <CardTitle className="font-display text-[30px] font-black lowercase leading-none text-[#58CC02]">meu perfil</CardTitle>
+                <CardTitle className="font-display text-[30px] font-black lowercase leading-none text-[#58CC02]">Meu perfil</CardTitle>
                 <CardDescription className="mt-1 font-bold text-[#777]">Foto, desenho e seus dados</CardDescription>
               </div>
             </div>
@@ -225,13 +239,13 @@ const UserProfile = () => {
         
         <CardContent className="px-5 pb-5 pt-3 sm:px-6 sm:pb-6">
           <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="flex flex-col sm:flex-row items-center gap-6">
-              <div className="flex w-full flex-col items-center sm:w-auto">
+            <div className="flex flex-col gap-5">
+              <div className="flex w-full flex-col items-center">
                 <span className="rounded-full ring-4 ring-[#d7ffb8]">
                   <PasseiAvatar
                     value={avatarMode === "desenho" ? encodePasseiAvatar(selectedDrawing) : avatarPreview} gesture={avatarMode === "desenho"}
                     name={name || "Aluno"}
-                    className="h-24 w-24 text-2xl"
+                    className="h-16 w-16 text-xl"
                     fallbackClassName="bg-[#d7ffb8] text-[#46a302]"
                   />
                 </span>
@@ -258,9 +272,9 @@ const UserProfile = () => {
                     )}
                   </div>
                 ) : (
-                  <div className="mt-4 w-full max-w-sm">
+                  <div className="mt-3 w-full max-w-md">
                     <p className="mb-2 text-center text-sm font-black text-[#777]">Escolha seu desenho</p>
-                    <div className="grid grid-cols-4 gap-2">
+                    <div className="grid grid-cols-7 gap-1.5 sm:grid-cols-7">
                       {PASSEI_AVATARS.map((option) => (
                         <button
                           key={option.id}
@@ -278,7 +292,7 @@ const UserProfile = () => {
                 )}
               </div>
               
-              <div className="flex-1 w-full">
+              <div className="w-full">
                 <div className="space-y-4">
                   <div>
                     <label htmlFor="name" className="text-sm font-black text-[#4b4b4b]">
@@ -307,6 +321,32 @@ const UserProfile = () => {
                       O email não pode ser alterado
                     </p>
                   </div>
+                  <div className="space-y-2 rounded-2xl border-2 border-dashed border-[#e5e5e5] p-3">
+                    <p className="text-sm font-black text-[#4b4b4b]">Seu curso e prova <span className="font-bold text-[#999]">(opcional)</span></p>
+                    <Input
+                      id="profile-course"
+                      value={curso}
+                      onChange={(e) => setCurso(e.target.value.slice(0, 120))}
+                      placeholder="Curso. Ex.: Nutrição"
+                      className="h-11 rounded-2xl border-2 border-[#e5e5e5] font-bold text-[#4b4b4b] focus-visible:border-[#58CC02] focus-visible:ring-[#d7ffb8]"
+                    />
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <Input
+                        id="profile-class-year"
+                        value={turmaAno}
+                        onChange={(e) => setTurmaAno(e.target.value.slice(0, 60))}
+                        placeholder="Turma/ano"
+                        className="h-11 rounded-2xl border-2 border-[#e5e5e5] font-bold text-[#4b4b4b] focus-visible:border-[#58CC02] focus-visible:ring-[#d7ffb8]"
+                      />
+                      <Input
+                        id="profile-exam-subject"
+                        value={materiaProva}
+                        onChange={(e) => setMateriaProva(e.target.value.slice(0, 120))}
+                        placeholder="Matéria da prova"
+                        className="h-11 rounded-2xl border-2 border-[#e5e5e5] font-bold text-[#4b4b4b] focus-visible:border-[#58CC02] focus-visible:ring-[#d7ffb8]"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -326,11 +366,11 @@ const UserProfile = () => {
 
       {/* Subscription Status Card */}
       {isPro() && userProfile?.subscription_end_date && (
-        <Card className="overflow-hidden rounded-[28px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#ffc800]">
+        <Card className="overflow-hidden rounded-[28px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#e5e5e5]">
           <CardHeader className="px-5 pb-2 pt-5 sm:px-6">
             <div className="flex items-center gap-2">
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#d7ffb8]"><Calendar className="h-5 w-5 text-[#46a302]" /></span>
-              <CardTitle className="font-display text-[22px] font-black lowercase text-[#58CC02]">status da assinatura</CardTitle>
+              <CardTitle className="font-display text-[22px] font-black lowercase text-[#58CC02]">Status da assinatura</CardTitle>
             </div>
           </CardHeader>
           <CardContent className="px-5 pb-5 pt-3 sm:px-6">
@@ -402,25 +442,25 @@ const UserProfile = () => {
       )}
       {/* Modal de confirmação de cancelamento */}
       <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
-        <DialogContent className="rounded-[28px] border-2 border-[#e5e5e5] bg-white font-sans shadow-[0_4px_0_#e5e5e5]">
-          <DialogTitle className="font-display text-[24px] font-black lowercase text-[#58CC02]">cancelar assinatura</DialogTitle>
-          <DialogDescription>
-            Tem certeza que deseja cancelar sua assinatura Premium? Você será redirecionado para o Stripe onde poderá confirmar o cancelamento. Sua conta será automaticamente rebaixada para gratuita após o cancelamento.
+        <DialogContent className="box-border w-[calc(100vw-2rem)] max-w-md overflow-x-hidden rounded-[28px] border-2 border-[#e5e5e5] bg-white font-sans shadow-[0_4px_0_#e5e5e5]">
+          <DialogTitle className="font-display pr-8 text-[24px] font-black text-[#58CC02]">Cancelar assinatura?</DialogTitle>
+          <DialogDescription className="leading-relaxed">
+            Você vai para o Stripe confirmar o cancelamento. O Premium continua até o fim do período ou dos 30 dias grátis já liberados. Cancelando antes dos 30 dias, não cobra nada. Depois, sua conta volta ao plano grátis.
           </DialogDescription>
-          <DialogFooter>
-            <Button variant="outline" className="rounded-2xl border-2 border-[#e5e5e5] font-black text-[#4b4b4b] shadow-[0_3px_0_#e5e5e5]" onClick={() => setShowCancelDialog(false)}>
+          <DialogFooter className="w-full min-w-0 flex-col gap-3 sm:flex-row sm:space-x-0">
+            <Button variant="outline" className="h-auto min-w-0 flex-1 whitespace-normal rounded-2xl border-2 border-[#e5e5e5] px-4 py-3 text-center font-black leading-tight text-[#4b4b4b] shadow-[0_3px_0_#e5e5e5]" onClick={() => setShowCancelDialog(false)}>
               Não, manter Premium
             </Button>
             <Button
               variant="destructive"
-              className="rounded-2xl font-black shadow-[0_3px_0_#c92f2f]"
+              className="h-auto min-w-0 flex-1 whitespace-normal rounded-2xl px-4 py-3 text-center font-black leading-tight shadow-[0_3px_0_#c92f2f]"
               onClick={async () => {
                 setShowCancelDialog(false);
                 await cancelSubscription();
               }}
               disabled={isLoadingStripe}
             >
-              {isLoadingStripe ? "Redirecionando..." : "Sim, cancelar assinatura"}
+              {isLoadingStripe ? "Redirecionando..." : "Sim, cancelar"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -13,15 +13,15 @@ import QuizFooter from "@/components/Quiz/QuizFooter";
 import QuizEmptyState from "@/components/Quiz/QuizEmptyState";
 import QuizResult from "@/components/Quiz/QuizResult";
 import QuizAccessLimits from "@/components/Quiz/QuizAccessLimits";
+import DudaDoubt from "@/components/Quiz/DudaDoubt";
 import { ImportQuestionDialog } from "@/components/Share/ImportQuestionDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import AIUsageDisplay from "@/components/CreateWithAI/AIUsageDisplay";
 import QuizTimerRanking from "@/components/Gamification/QuizTimerRanking";
 import { quizPresenceSubjects, useDuelPresence } from "@/lib/duelPresence";
-import { Copy, Link2, MessageCircle, Share2, Swords } from "lucide-react";
+import { Copy, Link2, MessageCircle, Swords } from "lucide-react";
 import { useDuelTrial } from "@/lib/useDuelTrial";
-import { copyText, duelInviteText, shareOrCopyText, whatsappShareUrl } from "@/lib/shareLink";
+import { copyText, duelInviteText, whatsappShareUrl } from "@/lib/shareLink";
 import {
   cancelDuel,
   createOpenDuelChallenge,
@@ -536,7 +536,7 @@ const QuizScreen = ({ id, sessionId }: { id?: string; sessionId?: string }) => {
             quizId={id}
             onAddQuestion={!isMoreSession && isCreator ? handleOpenAddModal : undefined}
             onQuestionCreated={fetchQuestions}
-            isCreator={!isMoreSession && isCreator}
+            isCreator={false}
             onImportQuestion={!isMoreSession && isCreator ? handleOpenImportQuestionDialog : undefined}
           />
           {isMoreSession && sessionMeta && !showResult && (
@@ -561,14 +561,6 @@ const QuizScreen = ({ id, sessionId }: { id?: string; sessionId?: string }) => {
             </div>
           )}
           
-          {/* Pro user AI usage display */}
-          {isPROUser && isCreator && !isMoreSession && (
-            <div className="hidden px-4 py-2 bg-white border-b-2 border-[#E5E5E5] sm:block">
-              <div className="container mx-auto">
-                <AIUsageDisplay variant="compact" />
-              </div>
-            </div>
-          )}
           
           {id && user && questions.length > 0 && (
             <QuizTimerRanking
@@ -677,7 +669,7 @@ const QuizScreen = ({ id, sessionId }: { id?: string; sessionId?: string }) => {
                       <span>
                         {(showMissingNotice || missingReturnMode) && missingCount > 0
                           ? `Falt${missingCount === 1 ? "a" : "am"} ${missingCount} ${missingCount === 1 ? "questão" : "questões"} sem responder`
-                          : `Continuando de onde parou · ${answeredAccessibleCount} respondida${answeredAccessibleCount === 1 ? "" : "s"}`}
+                          : "Continuando de onde parou"}
                       </span>
                       {resumed && !showMissingNotice && !missingReturnMode && firstUnansweredIndex !== undefined && firstUnansweredIndex !== currentQuestionIndex && (
                         <button
@@ -690,6 +682,7 @@ const QuizScreen = ({ id, sessionId }: { id?: string; sessionId?: string }) => {
                       )}
                     </div>
                   )}
+                  {userAnswers[currentQuestion.id] !== undefined && (
                   <div className="mx-auto mb-3 flex w-full max-w-3xl flex-wrap justify-end gap-2 px-1">
                     <Button
                       disabled={cancellingChallenge}
@@ -728,6 +721,7 @@ const QuizScreen = ({ id, sessionId }: { id?: string; sessionId?: string }) => {
                       <MessageCircle className="mr-1.5 h-4 w-4" />Perguntar sobre esta questão
                     </Button>
                   </div>
+                  )}
                   {(challengeMsg || challengeError || myOpenChallenge) && (
                     <div className="mx-auto mb-3 w-full max-w-3xl px-1">
                       {(challengeMsg || myOpenChallenge) && (
@@ -744,12 +738,6 @@ const QuizScreen = ({ id, sessionId }: { id?: string; sessionId?: string }) => {
                                 </a>
                                 <button type="button" className={chip} onClick={async () => setChallengeShareMsg(await copyText(inviteText) ? "Convite copiado." : "Não deu para copiar.")}>
                                   <Copy className="h-3.5 w-3.5" />Copiar convite
-                                </button>
-                                <button type="button" className={chip} onClick={async () => {
-                                  const result = await shareOrCopyText(inviteText, "Desafio no Passei Fácil");
-                                  setChallengeShareMsg(result === "copied" ? "Convite copiado." : result === "failed" ? "Não deu para compartilhar." : null);
-                                }}>
-                                  <Share2 className="h-3.5 w-3.5" />Compartilhar
                                 </button>
                                 <button type="button" className={chip} onClick={async () => setChallengeShareMsg(await copyText(duelUrl) ? "Link copiado." : "Não deu para copiar.")}>
                                   <Link2 className="h-3.5 w-3.5" />Copiar link
@@ -869,6 +857,22 @@ const QuizScreen = ({ id, sessionId }: { id?: string; sessionId?: string }) => {
                     onUpgradeClick={() => navigate('/subscription')}
                   />
                   
+                  {/* Duda: só depois de errar esta questão, nunca antes
+                      de responder. O servidor confere o erro registrado. */}
+                  {user &&
+                    userAnswers[currentQuestion.id] !== undefined &&
+                    userAnswers[currentQuestion.id] !== currentQuestion.correct_index && (
+                      <DudaDoubt
+                        key={currentQuestion.id}
+                        questionId={currentQuestion.id}
+                        quizId={id || ""}
+                        quizTitle={quiz?.title}
+                        subject={challengeSubject}
+                        course={quiz?.course}
+                        selectedIndex={userAnswers[currentQuestion.id]}
+                      />
+                    )}
+
                   {/* Exibir limites de acesso apenas para quizzes da comunidade (não-PRO e não-criador) */}
                   {!isCreator && !isProUser && questions.length > 0 && (
                     <QuizAccessLimits

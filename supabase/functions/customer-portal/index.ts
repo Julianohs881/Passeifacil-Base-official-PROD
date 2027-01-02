@@ -53,28 +53,63 @@ serve(async (req) => {
     if (!stripeKey) throw new Error("STRIPE_SECRET_KEY não está configurada");
     logStep("Chave do Stripe verificada");
     
-    // Verificar configuração do portal do cliente no Stripe
+    // Portal do cliente: em 28/12/2026 o teste do trial mostrou que
+    // o modo teste do Stripe nao tinha nenhuma configuracao de portal
+    // (configurations.list vazio), entao a sessao nunca abria e o
+    // aluno nao conseguia cancelar. Se nao houver configuracao ativa,
+    // cria uma minima e segura: cancelar no fim do periodo (trial nao
+    // cobra), trocar cartao e ver faturas. Sem troca de plano.
     const stripe = new Stripe(stripeKey, { apiVersion: "2023-10-16" });
-    
+    const origin = req.headers.get("origin") || "";
+    const defaultReturnUrl = origin
+      ? `${origin}/subscription`
+      : "https://passeifacil.com.br/subscription";
+    let portalConfigurationId: string | undefined;
     try {
-      // Tenta obter a configuração do portal do cliente para verificar se está configurada
-      const configs = await stripe.billingPortal.configurations.list({ limit: 1 });
-      
-      if (configs.data.length === 0) {
-        logStep("ERRO: Portal do cliente não está configurado no Stripe");
-        return new Response(JSON.stringify({ 
-          error: "Portal do cliente do Stripe não está configurado. Configure-o em https://dashboard.stripe.com/settings/billing/portal"
-        }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-          status: 400,
+      const configs = await stripe.billingPortal.configurations.list({ limit: 100 });
+      const active = configs.data.filter((c: any) => c.active);
+      const chosen = active.find((c: any) => c.is_default) || active[0];
+      if (chosen) {
+        portalConfigurationId = chosen.id;
+        logStep("Configuracao do portal encontrada");
+      } else {
+        const created = await stripe.billingPortal.configurations.create({
+          business_profile: { headline: "Passei Fácil" },
+          default_return_url: defaultReturnUrl,
+          features: {
+            customer_update: {
+              enabled: true,
+              allowed_updates: ["email", "address", "phone", "tax_id"],
+            },
+            invoice_history: { enabled: true },
+            payment_method_update: { enabled: true },
+            subscription_cancel: {
+              enabled: true,
+              mode: "at_period_end",
+              cancellation_reason: {
+                enabled: true,
+                options: [
+                  "too_expensive",
+                  "missing_features",
+                  "switched_service",
+                  "unused",
+                  "customer_service",
+                  "too_complex",
+                  "low_quality",
+                  "other",
+                ],
+              },
+            },
+            subscription_update: { enabled: false },
+          },
         });
+        portalConfigurationId = created.id;
+        logStep("Configuracao do portal criada (nao existia nenhuma ativa)");
       }
-      
-      logStep("Portal do cliente verificado e configurado corretamente");
     } catch (configError: any) {
-      logStep("ERRO: Falha ao verificar portal do cliente", { message: configError.message });
-      return new Response(JSON.stringify({ 
-        error: `Erro ao verificar configuração do portal do cliente: ${redactString(configError.message)}. Configure-o em https://dashboard.stripe.com/settings/billing/portal`
+      logStep("ERRO: Falha ao preparar portal do cliente", { message: configError.message, type: configError.type, code: configError.code });
+      return new Response(JSON.stringify({
+        error: `Erro ao preparar o portal do cliente: ${redactString(configError.message)}`
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 400,
@@ -103,23 +138,31 @@ serve(async (req) => {
     if (!user?.email) throw new Error("Usuário não autenticado ou email não disponível");
     logStep("Usuário autenticado", { userId: user.id, email: user.email });
     
-    // Verificar se o cliente já existe no Stripe
-    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-    
-    let customerId;
-    if (customers.data.length === 0) {
+    // Cliente do Stripe: primeiro o gravado no perfil (mesmo caminho
+    // do create-checkout), e-mail so como reserva. Buscar so por
+    // e-mail pode pegar outro customer com o mesmo e-mail e abrir o
+    // portal da assinatura errada.
+    const { data: profile } = await supabaseClient
+      .from("profiles").select("stripe_customer_id").eq("id", user.id).maybeSingle();
+    let customerId: string | undefined = profile?.stripe_customer_id || undefined;
+    if (customerId) {
+      const existing = await stripe.customers.retrieve(customerId).catch(() => null);
+      if (!existing || (existing as any).deleted) customerId = undefined;
+    }
+    if (!customerId) {
+      const customers = await stripe.customers.list({ email: user.email, limit: 1 });
+      if (customers.data.length > 0) customerId = customers.data[0].id;
+    }
+    if (!customerId) {
       return new Response(JSON.stringify({ error: "no_stripe_customer" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 404,
       });
-    } else {
-      customerId = customers.data[0].id;
-      logStep("Cliente existente encontrado no Stripe", { customerId });
     }
+    logStep("Cliente existente encontrado no Stripe", { customerId });
     
     // Criar a sessão do portal do cliente
-    const origin = req.headers.get("origin") || "";
-    let returnUrl = origin ? `${origin}/subscription` : "https://passei-facil-homologacao-juliano.vercel.app/subscription";
+    let returnUrl = origin ? `${origin}/subscription` : "https://passeifacil.com.br/subscription";
     try {
       const body = await req.clone().json().catch(() => ({}));
       const requested = new URL(body?.returnUrl || "");
@@ -132,6 +175,7 @@ serve(async (req) => {
       const session = await stripe.billingPortal.sessions.create({
         customer: customerId,
         return_url: returnUrl,
+        ...(portalConfigurationId ? { configuration: portalConfigurationId } : {}),
       });
       
       if (!session.url) {

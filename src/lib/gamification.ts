@@ -32,6 +32,8 @@ export interface DuelInfo {
   source_quiz_id?: string | null;
   /** Entrada em moedas gravada no duelo. Quiz próprio = 0. */
   coin_entry_amount?: number | null;
+  /** Desistência depois do aceite: quem desistiu perde, o outro ganha. */
+  forfeited_by?: string | null; forfeited_at?: string | null;
   my_attempt_id: string | null; my_correct: number | null; my_duration: number | null;
   other_correct: number | null; other_duration: number | null; other_finished: boolean;
 }
@@ -83,6 +85,22 @@ export async function startQuizAttempt(quizId: string) {
   const { data, error } = await db.rpc("start_quiz_attempt", { p_quiz_id: quizId });
   if (error || !data?.[0]) return null;
   return data[0] as { attempt_id: string; started_at: string };
+}
+
+// Cronômetro pausa fora do quiz: servidor acumula só os
+// trechos com a tela aberta e visível.
+export async function pauseQuizAttempt(attemptId: string) {
+  const { error } = await db.rpc("pause_quiz_attempt", {
+    p_attempt_id: attemptId,
+  });
+  return !error;
+}
+
+export async function resumeQuizAttempt(attemptId: string) {
+  const { error } = await db.rpc("resume_quiz_attempt", {
+    p_attempt_id: attemptId,
+  });
+  return !error;
 }
 
 export async function finishQuizAttempt(
@@ -222,7 +240,7 @@ export async function startDuelAttempt(duelId: string) {
   return data[0] as { attempt_id: string; started_at: string };
 }
 
-/** Aceite do oponente: servidor grava o início sincronizado (+5s). */
+/** Aceite do oponente: servidor grava o início sincronizado (+10s). */
 export async function acceptDuel(duelId: string): Promise<{
   accepted_at: string; starts_at: string; server_now: string;
 } | null> {
@@ -239,7 +257,20 @@ export async function acceptDuelDetailed(duelId: string): Promise<{
     p_duel_id: duelId, p_invite_token: null,
   });
   if (error) return { data: null, error: error.message || "erro desconhecido" };
-  return { data: data?.[0] || null, error: data?.[0] ? null : "erro desconhecido" };
+  const row = data?.[0];
+  if (!row?.starts_at) return { data: null, error: "erro desconhecido" };
+  // O banco devolve duel_id e starts_at. accepted_at e server_now são
+  // derivados aqui para a contagem não nascer com data inválida:
+  // aceite foi 10s antes do início, e "agora" é o momento da resposta.
+  const startsAt = new Date(row.starts_at).getTime();
+  return {
+    data: {
+      accepted_at: row.accepted_at || new Date(startsAt - 10000).toISOString(),
+      starts_at: row.starts_at,
+      server_now: row.server_now || new Date().toISOString(),
+    },
+    error: null,
+  };
 }
 
 /** Recusa chamada/revanche: servidor marca expirada (status existente,
@@ -260,6 +291,15 @@ export async function cancelDuel(duelId: string): Promise<boolean> {
   const { data, error } = await db.rpc("cancel_duel", { p_duel_id: duelId });
   try { localStorage.setItem(`pf_duel_declined_${duelId}`, "1"); } catch { /* segue */ }
   return !error && data !== false;
+}
+
+/** Desistir depois de aceitar: servidor fecha os dois placares,
+ * marca quem desistiu e o outro ganha (pote incluído). Vale quiz
+ * e flashcards, é o mesmo duelo por baixo. */
+export async function forfeitDuel(duelId: string): Promise<boolean> {
+  const { data, error } = await db.rpc("forfeit_duel", { p_duel_id: duelId });
+  if (error) { console.error("forfeit_duel", error); return false; }
+  return data !== false;
 }
 
 export interface DuelWeekRank {
@@ -531,6 +571,27 @@ export interface OpenDuelChallenge {
   creator_name: string; created_at: string; is_mine?: boolean;
   expires_at?: string | null;
   is_own_quiz?: boolean | null; source_quiz_id?: string | null;
+  source_quiz_title?: string | null; source_quiz_subject?: string | null;
+}
+
+/** Nome do quiz/flashcards e matéria do convite, para a pessoa
+ * saber se consegue participar antes de aceitar. Sem quiz de
+ * origem (comunidade), o assunto já é a matéria. */
+export function duelQuizLabel(challenge: {
+  subject?: string | null;
+  source_quiz_title?: string | null;
+  source_quiz_subject?: string | null;
+}): string | null {
+  const title = challenge.source_quiz_title?.trim();
+  const subject = challenge.source_quiz_subject?.trim();
+  if (!title && !subject) return null;
+  const kind = title && /^flashcards\b/i.test(title) ? "Flashcards" : "Quiz";
+  const parts: string[] = [];
+  if (title) parts.push(`${kind}: ${title}`);
+  if (subject && subject.toLowerCase() !== (title || "").toLowerCase()) {
+    parts.push(`Matéria: ${subject}`);
+  }
+  return parts.join(" · ") || null;
 }
 
 export async function createOpenDuelChallenge(

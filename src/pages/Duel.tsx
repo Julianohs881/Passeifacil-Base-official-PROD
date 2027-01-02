@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import {
   fetchDuel, fetchDuelDetailed, fetchDuelQuestions, startDuelAttempt, finishQuizAttempt,
-  acceptDuelDetailed, cancelDuel, declineDuel, answerDuelQuestion, createDuelDetailed, fetchMyDuels,
+  acceptDuelDetailed, cancelDuel, declineDuel, forfeitDuel, answerDuelQuestion, createDuelDetailed, fetchMyDuels,
   fetchWrongQuestions, formatDuration, DuelInfo, DuelQuestion, WrongQuestion,
 } from "@/lib/gamification";
 import { copyText, duelInviteText, shareOrCopyText, whatsappShareUrl } from "@/lib/shareLink";
@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import PasseiAvatar from "@/components/PasseiAvatar";
 import PasseiCoin from "@/components/Gamification/PasseiCoin";
 import { detectTrueFalse, trueFalseLabel } from "@/lib/trueFalse";
+import { FlashcardFlip } from "@/components/Flashcards";
 
 const QUESTION_SECONDS = 30;
 const firstName = (n?: string | null) => (n || "").trim().split(" ")[0] || "amigo";
@@ -40,6 +41,12 @@ interface LiveProgress {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CHEER_EMOJIS = ["👏", "🔥", "🥊", "🎉", "💪", "⭐"];
+const WAITING_MESSAGES = [
+  "Estamos chamando seu oponente",
+  "Isso pode demorar um pouco",
+  "Não desista",
+  "Manda o link pra turma enquanto espera",
+];
 /** Sem pacote novo do adversário por esse tempo, o progresso ao
  * vivo some (o heartbeat dele é a cada 4s). */
 const OTHER_LIVE_TTL_MS = 12000;
@@ -114,13 +121,19 @@ const duelCss = `
 .duel-pulse-ring{animation:duel-pulse-ring 1s ease-out infinite}
 @keyframes duel-cheer-float { 0%{transform:translateY(0) scale(.6) rotate(-8deg);opacity:0} 15%{opacity:1} 100%{transform:translateY(-46vh) scale(1.5) rotate(10deg);opacity:0} }
 .duel-cheer-float{animation:duel-cheer-float 2.4s ease-out both}
-@media (prefers-reduced-motion: reduce){.duel-cheer-float{animation:none}}
+@keyframes duel-radar { 0%{transform:scale(.35);opacity:.75} 100%{transform:scale(1.9);opacity:0} }
+@keyframes duel-wait-msg { 0%{transform:translateY(8px);opacity:0} 12%,88%{transform:translateY(0);opacity:1} 100%{transform:translateY(-8px);opacity:0} }
+@keyframes duel-wait-dot { 0%,100%{transform:translateY(0);opacity:.35} 50%{transform:translateY(-6px);opacity:1} }
+.duel-radar-ring{animation:duel-radar 2.1s ease-out infinite}
+.duel-wait-msg{animation:duel-wait-msg 3.2s ease-in-out both}
+.duel-wait-dot{animation:duel-wait-dot 1s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.duel-cheer-float,.duel-radar-ring,.duel-wait-msg,.duel-wait-dot{animation:none}}
 `;
 
 /**
  * Duelo simultâneo de 10 ou 25 questões, 30 segundos por questão.
  * Criador aguarda o amigo aceitar; no aceite o servidor marca o
- * início (+5s) e os dois começam juntos após a contagem.
+ * início (+10s) e os dois começam juntos após a contagem.
  * Progresso do adversário ao vivo (sem gabarito) por Realtime,
  * com polling de reserva. No resultado, só quem perdeu pede revanche;
  * quem ganhou vê o pedido ao vivo na mesma tela e aceita outra rodada
@@ -172,6 +185,8 @@ export default function Duel() {
   const [rematchCallId, setRematchCallId] = useState<string | null>(null);
   const [acceptingRematch, setAcceptingRematch] = useState(false);
   const [declining, setDeclining] = useState(false);
+  const [confirmingForfeit, setConfirmingForfeit] = useState(false);
+  const [forfeiting, setForfeiting] = useState(false);
   const [rematchDeclined, setRematchDeclined] = useState(false);
   const [correctIndices, setCorrectIndices] = useState<Record<string, number>>({});
   const [showReview, setShowReview] = useState(false);
@@ -195,9 +210,33 @@ export default function Duel() {
   // Torcida da arquibancada: emoji voando também na tela dos jogadores.
   const [cheers, setCheers] = useState<{ key: number; emoji: string; name: string; side: string; left: number }[]>([]);
   const [spectators, setSpectators] = useState(0);
+  const [waitingMsgIdx, setWaitingMsgIdx] = useState(0);
+  const [waitingSeconds, setWaitingSeconds] = useState(0);
   // Retomada fora do simultâneo: voltou depois do início sincronizado.
   const [resumed, setResumed] = useState<{ saved: number; lateSeconds: number; otherFinished: boolean } | null>(null);
   const cheerKeyRef = useRef(0);
+  const [virado, setVirado] = useState(false);
+  const [flashInfo, setFlashInfo] = useState<Record<string, { correct_index: number; explanation?: string | null }>>({});
+  const ehFlashcards = /^flashcards\b/i.test(String(duel?.subject || ""));
+  useEffect(() => { setVirado(false); }, [index]);
+  useEffect(() => {
+    if (!ehFlashcards || !id) return;
+    let cancelado = false;
+    (async () => {
+      const { data, error } = await (supabase as any).rpc("get_duel_flashcards", { p_duel_id: id });
+      let rows = !error && data?.length ? data : null;
+      if (!rows && duel?.source_quiz_id) {
+        const r = await (supabase as any).from("questions")
+          .select("id, correct_index, explanation").eq("quiz_id", duel.source_quiz_id);
+        rows = r.data;
+      }
+      if (cancelado || !rows) return;
+      const map: Record<string, { correct_index: number; explanation?: string | null }> = {};
+      rows.forEach((r: any) => { if (r?.id != null) map[r.id] = r; });
+      setFlashInfo(map);
+    })();
+    return () => { cancelado = true; };
+  }, [ehFlashcards, id, duel?.source_quiz_id]);
   const [muted, setMuted] = useState(() => {
     try { return localStorage.getItem("duel-muted") === "1"; } catch { return false; }
   });
@@ -247,6 +286,8 @@ export default function Duel() {
     setRematchCallId(null);
     setAcceptingRematch(false);
     setDeclining(false);
+    setConfirmingForfeit(false);
+    setForfeiting(false);
     setRematchDeclined(false);
     setCorrectIndices({});
     setShowReview(false);
@@ -314,7 +355,8 @@ export default function Duel() {
 
   // Polling de reserva: aceite, início e resultado do amigo aparecem
   // mesmo se o Realtime falhar. Para quando os dois terminaram.
-  const bothDone = Boolean((result || duel?.my_correct != null) && duel?.other_finished);
+  const bothDone = Boolean(duel?.forfeited_by ||
+    ((result || duel?.my_correct != null) && duel?.other_finished));
   useEffect(() => {
     if (bothDone) return;
     const t = setInterval(() => void reload(), 3000);
@@ -527,6 +569,17 @@ export default function Duel() {
   const isOpponent = Boolean(duel && myId && duel.opponent_id === myId);
   const isParticipant = isCreator || isOpponent;
   const accepted = Boolean(duel?.accepted_at && duel?.starts_at);
+  // Espera do criador: mensagem girando e relógio da espera.
+  // Só visual, não mexe em convite, expiração nem aceite.
+  useEffect(() => {
+    if (!isCreator || accepted || duel?.status === "expired") return;
+    setWaitingSeconds(0);
+    setWaitingMsgIdx(0);
+    const tick = setInterval(() => setWaitingSeconds((v) => v + 1), 1000);
+    const rotate = setInterval(
+      () => setWaitingMsgIdx((v) => (v + 1) % WAITING_MESSAGES.length), 3200);
+    return () => { clearInterval(tick); clearInterval(rotate); };
+  }, [isCreator, accepted, duel?.id, duel?.status]);
   const totalQuestions = questions.length || duel?.question_count || 10;
   totalQuestionsRef.current = totalQuestions;
   const legacy = Boolean(duel && duel.accepted_at === undefined);
@@ -541,7 +594,7 @@ export default function Duel() {
   }, [id, accepted, canPlayDuel, isParticipant, questions.length, myDone]);
 
   const beginAttempt = useCallback(async () => {
-    if (!id || !canPlayDuel || starting.current || attemptId || result) return;
+    if (!id || !canPlayDuel || starting.current || attemptId || result || duel?.forfeited_by) return;
     starting.current = true;
     const [qs, att] = await Promise.all([
       questions.length ? Promise.resolve(questions) : fetchDuelQuestions(id),
@@ -593,7 +646,7 @@ export default function Duel() {
     playTone("go", mutedRef.current);
   }, [id, canPlayDuel, attemptId, result, questions, myId, broadcastProgress, duel?.starts_at, duel?.other_finished]);
 
-  // Contagem sincronizada pelo relógio do servidor: 5..1 e começa
+  // Contagem sincronizada pelo relógio do servidor: 10..1 e começa
   // para os dois no mesmo instante (starts_at gravado no aceite).
   useEffect(() => {
     if (!duel?.starts_at || duel.status === "expired" || !canPlayDuel || attemptId || myDone || !isParticipant) return;
@@ -774,7 +827,8 @@ export default function Duel() {
       );
       return;
     }
-    serverOffsetRef.current = new Date(r.server_now).getTime() - Date.now();
+    const deslocamento = new Date(r.server_now).getTime() - Date.now();
+    if (Number.isFinite(deslocamento)) serverOffsetRef.current = deslocamento;
     // Feedback na hora: mostra aceito e a contagem sem esperar o
     // polling/reload confirmar (aceitar não fica sem resposta).
     setAcceptedFeedback(true);
@@ -854,7 +908,8 @@ export default function Duel() {
       );
       return;
     }
-    serverOffsetRef.current = new Date(r.server_now).getTime() - Date.now();
+    const deslocamento = new Date(r.server_now).getTime() - Date.now();
+    if (Number.isFinite(deslocamento)) serverOffsetRef.current = deslocamento;
     const channel = channelRef.current;
     if (channel) {
       void channel.send({
@@ -975,10 +1030,31 @@ export default function Duel() {
     setShareMsg(ok ? "Convite copiado. Manda no grupo ou para o seu amigo!" : "Selecione o link acima e copie.");
   };
 
-  const iWon = Boolean(myDone && duel?.other_finished && duel.other_correct != null &&
+  const forfeitedBy = duel?.forfeited_by || null;
+  const iForfeited = Boolean(forfeitedBy && myId && forfeitedBy === myId);
+  const otherForfeited = Boolean(forfeitedBy && otherId && forfeitedBy === otherId);
+  const answeredCountForForfeit = () =>
+    questions.filter((q) => answers[q.id] !== undefined).length;
+  const forfeitDuelNow = async () => {
+    if (!id || forfeiting) return;
+    setForfeiting(true);
+    setError(null);
+    const ok = await forfeitDuel(id);
+    setForfeiting(false);
+    setConfirmingForfeit(false);
+    if (!ok) {
+      setError("Não deu para desistir agora. Tente de novo.");
+      return;
+    }
+    setDuel((prev) => prev ? { ...prev, forfeited_by: myId, status: "finished" } : prev);
+    broadcastProgress(answeredCountForForfeit(), totalQuestions, true, "hurt");
+    void refreshTrial();
+    await reload();
+  };
+  const iWon = otherForfeited || Boolean(!forfeitedBy && myDone && duel?.other_finished && duel.other_correct != null &&
     (myDone.correct > duel.other_correct ||
       (myDone.correct === duel.other_correct && myDone.duration < (duel.other_duration || Infinity))));
-  const tied = Boolean(myDone && duel?.other_finished && duel.other_correct != null &&
+  const tied = Boolean(!forfeitedBy && myDone && duel?.other_finished && duel.other_correct != null &&
     myDone.correct === duel.other_correct && myDone.duration === duel.other_duration);
 
   // Confete + som de vitória uma vez, quando o resultado fecha.
@@ -1014,9 +1090,12 @@ export default function Duel() {
         if (!info || info.my_correct == null || !info.other_finished || info.other_correct == null) continue;
         const other = info.creator_id === myId ? info.opponent_id : info.creator_id;
         if (other !== otherId) continue;
-        const iWonDuel = info.my_correct > info.other_correct ||
-          (info.my_correct === info.other_correct && (info.my_duration ?? Infinity) < (info.other_duration ?? Infinity));
-        const tiedDuel = info.my_correct === info.other_correct && info.my_duration === info.other_duration;
+        const iWonDuel = info.forfeited_by
+          ? info.forfeited_by === other
+          : info.my_correct > info.other_correct ||
+            (info.my_correct === info.other_correct && (info.my_duration ?? Infinity) < (info.other_duration ?? Infinity));
+        const tiedDuel = !info.forfeited_by &&
+          info.my_correct === info.other_correct && info.my_duration === info.other_duration;
         if (myWins >= 2 || otherWins >= 2) { myWins = 0; otherWins = 0; history.length = 0; }
         if (tiedDuel) { history.push("tie"); continue; }
         if (iWonDuel) { myWins += 1; history.push("mine"); }
@@ -1158,7 +1237,12 @@ export default function Duel() {
   // mostra Aceitar para quem chegou pelo link/convite aberto.
   const hasVacancy = !duel.opponent_id && !isCreator;
   const waitingAccept = (isParticipant || hasVacancy) && !accepted && !legacy && !myDone && !callExpired;
-  const counting = accepted && !callExpired && !attemptId && !myDone && countdown !== null && countdown > 0;
+  const counting = accepted && !forfeitedBy && !callExpired && !attemptId && !myDone && countdown !== null && countdown > 0;
+  // Batalha começou (contagem ou respondendo): só a caixinha da
+  // batalha e as perguntas, sem título, descrição nem pote.
+  const inBattle = counting || Boolean(attemptId && !result && !callExpired && !forfeitedBy);
+  const canForfeit = isParticipant && accepted && !callExpired && !forfeitedBy &&
+    !(myDone && duel.other_finished);
 
   // Mascotes de luva: você à esquerda, rival à direita.
   const leftName = isParticipant
@@ -1176,7 +1260,7 @@ export default function Duel() {
     leftMood = "waiting"; rightMood = "waiting";
   } else if (counting) {
     leftMood = "countdown"; rightMood = "countdown";
-  } else if (myDone && duel.other_finished) {
+  } else if (forfeitedBy || (myDone && duel.other_finished)) {
     leftMood = tied ? "tie" : iWon ? "win" : "lose";
     rightMood = tied ? "tie" : iWon ? "lose" : "win";
   } else if (currentFeedback === "correct") {
@@ -1195,7 +1279,7 @@ export default function Duel() {
     ((isCreator && lastCheer.side === "creator") ||
      (!isCreator && lastCheer.side === "opponent"));
   return (
-    <div className="mx-auto w-full max-w-2xl scroll-mt-24 px-4 py-8">
+    <div className={`mx-auto w-full max-w-2xl scroll-mt-24 px-4 ${inBattle ? "py-3" : "py-8"}`}>
       <style>{duelCss}</style>
       {/* Emojis da torcida voando na tela dos jogadores também */}
       <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden" aria-hidden>
@@ -1206,7 +1290,7 @@ export default function Duel() {
           </span>
         ))}
       </div>
-      <div className="relative rounded-3xl border-2 border-green-100 bg-white p-6 shadow-sm">
+      <div className={`relative rounded-3xl border-2 border-green-100 bg-white shadow-sm ${inBattle ? "p-3 sm:p-4" : "p-6"}`}>
         {iWon && (
           <div className="pointer-events-none absolute inset-0 z-20 flex justify-around overflow-hidden rounded-3xl" aria-hidden>
             {Array.from({ length: 28 }).map((_, i) => {
@@ -1225,21 +1309,31 @@ export default function Duel() {
           </div>
         )}
 
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2 text-xl font-extrabold text-[#0B1F3A]">
-            <Swords className="h-6 w-6 text-green-600" /> Duelo simultâneo
+        {!inBattle ? (
+          <>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2 text-xl font-extrabold text-[#0B1F3A]">
+                <Swords className="h-6 w-6 text-green-600" /> Duelo simultâneo
+              </div>
+              <button type="button" onClick={toggleMute} aria-label={muted ? "Ativar som" : "Silenciar"}
+                      className="rounded-full border border-slate-200 p-2 text-slate-500 hover:bg-slate-50">
+                {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+              </button>
+            </div>
+            <p className="mt-1 text-sm font-semibold text-slate-600">
+              {firstName(duel.creator_name)} × {duel.opponent_name ? firstName(duel.opponent_name) : "amigo"}
+              {duel.subject ? ` · ${duel.subject}` : ""} · {totalQuestions} questões · 30s cada
+            </p>
+            {!ownQuizDuel && <DuelCoinPot duelId={duel.id} />}
+          </>
+        ) : (
+          <div className="mb-2 flex justify-end">
+            <button type="button" onClick={toggleMute} aria-label={muted ? "Ativar som" : "Silenciar"}
+                    className="rounded-full border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-50">
+              {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+            </button>
           </div>
-          <button type="button" onClick={toggleMute} aria-label={muted ? "Ativar som" : "Silenciar"}
-                  className="rounded-full border border-slate-200 p-2 text-slate-500 hover:bg-slate-50">
-            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-          </button>
-        </div>
-        <p className="mt-1 text-sm text-slate-600">
-          {firstName(duel.creator_name)} desafiou{duel.opponent_name ? ` ${firstName(duel.opponent_name)}` : " um amigo"}
-          {duel.subject ? ` em ${duel.subject}` : ""}. {totalQuestions} questões, 30 segundos por questão,
-          os dois ao mesmo tempo. Mais acertos ganha; empate, menor tempo.
-        </p>
-        {!ownQuizDuel && <DuelCoinPot duelId={duel.id} />}
+        )}
         {error && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {premiumGate && !ownQuizDuel && !myDone && (
           <div className="mt-4 space-y-3">
@@ -1317,7 +1411,7 @@ export default function Duel() {
             {attemptId && !result && !callExpired && questions[index] && answeredCount < totalQuestions && (
               <div className="mt-2 rounded-xl bg-white/90 px-2.5 py-2 shadow-sm ring-1 ring-slate-200/70">
                 <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold text-slate-700 sm:text-xs">
-                  <span>Questão {index + 1} de {questions.length}</span>
+                  <span>{ehFlashcards ? "Flashcard" : "Questão"} {index + 1} de {questions.length}</span>
                   <span className="flex shrink-0 items-center gap-1.5">
                     <span className={`flex items-center gap-1 ${questionLeft <= 5 ? "text-red-600" : ""}`}>
                       <Timer className="h-3.5 w-3.5" /> questão: {questionLeft}s
@@ -1347,6 +1441,40 @@ export default function Duel() {
           ) : undefined}
         />
 
+        {forfeitedBy && isParticipant && (
+          <p className={`duel-pop mt-4 rounded-2xl p-4 text-center text-base font-extrabold ${otherForfeited ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-700"}`} role="status">
+            {otherForfeited
+              ? `🏳️ ${otherName} desistiu. Você ganhou o duelo! 🎉`
+              : `🏳️ Você desistiu. ${otherName} ganhou o duelo.`}
+          </p>
+        )}
+        {canForfeit && !confirmingForfeit && (
+          <div className="mt-3 flex justify-center">
+            <Button variant="ghost" size="sm" onClick={() => setConfirmingForfeit(true)}
+                    className="font-bold text-slate-500 hover:text-red-600">
+              🏳️ Desistir
+            </Button>
+          </div>
+        )}
+        {canForfeit && confirmingForfeit && (
+          <div className="mt-3 rounded-2xl border-2 border-red-200 bg-red-50 p-4 text-center">
+            <p className="font-extrabold text-[#0B1F3A]">Desistir do duelo?</p>
+            <p className="mt-1 text-sm font-semibold text-slate-600">
+              {otherName} ganha o duelo{ownQuizDuel ? "" : " e o pote de moedas"} na hora. Não dá para voltar atrás.
+            </p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <Button onClick={() => void forfeitDuelNow()} disabled={forfeiting}
+                      className="h-11 bg-red-500 px-6 font-extrabold text-white shadow-[0_3px_0_#dc2626] hover:bg-red-400">
+                {forfeiting ? "Desistindo..." : "Sim, desistir"}
+              </Button>
+              <Button variant="outline" onClick={() => setConfirmingForfeit(false)} disabled={forfeiting}
+                      className="h-11 border-2 border-slate-200 bg-white px-6 font-extrabold text-slate-700">
+                Continuar jogando
+              </Button>
+            </div>
+          </div>
+        )}
+
         {callExpired && (
           <div className="mt-6 rounded-2xl bg-slate-100 p-5 text-center">
             <p className="text-lg font-extrabold text-[#0B1F3A]">⌛ Esse duelo expirou</p>
@@ -1362,20 +1490,34 @@ export default function Duel() {
         {/* Aguardando aceite / aceitar */}
         {waitingAccept && (
           <div className="mt-6 text-center">
-            <Hourglass className="duel-bounce-soft mx-auto h-12 w-12 text-amber-500" />
+            {!isCreator && <Hourglass className="duel-bounce-soft mx-auto h-12 w-12 text-amber-500" />}
             {isCreator ? (
               <>
-                <p className="mt-3 text-lg font-extrabold text-[#0B1F3A]">
-                  Aguardando {firstName(duel.opponent_name)} aceitar...
+                <div className="relative mx-auto mt-2 flex h-28 w-28 items-center justify-center" aria-hidden>
+                  <span className="duel-radar-ring absolute inset-0 rounded-full border-4 border-green-300" />
+                  <span className="duel-radar-ring absolute inset-0 rounded-full border-4 border-green-200" style={{ animationDelay: "0.7s" }} />
+                  <span className="duel-radar-ring absolute inset-0 rounded-full border-4 border-amber-200" style={{ animationDelay: "1.4s" }} />
+                  <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-[#D7FFB8] text-3xl shadow-[0_4px_0_#61B800]">🥊</span>
+                </div>
+                <p key={waitingMsgIdx} className="duel-wait-msg mt-2 min-h-7 text-xl font-black text-[#0B1F3A]" role="status" aria-live="polite">
+                  {WAITING_MESSAGES[waitingMsgIdx]}
+                  <span className="duel-wait-dot inline-block">.</span>
+                  <span className="duel-wait-dot inline-block" style={{ animationDelay: "0.15s" }}>.</span>
+                  <span className="duel-wait-dot inline-block" style={{ animationDelay: "0.3s" }}>.</span>
                 </p>
-                <p className="mt-1 text-sm text-slate-600">
-                  Quando aceitar, a contagem começa e vocês jogam ao mesmo tempo.
-                  {ownQuizDuel ? "Mande o convite no grupo ou para ele entrar. É grátis para aceitar e jogar." : "Mande o convite no grupo ou para ele entrar. Quem recebe pode testar grátis para aceitar e jogar."}
+                <p className="mt-1 text-sm font-semibold text-slate-600">
+                  Quando aceitar, começa para os dois.
                 </p>
-                <Button onClick={cancelChallenge} disabled={declining} variant="outline"
-                        className="mt-3 h-11 border-2 border-slate-200 px-6 font-extrabold text-slate-600 hover:bg-slate-50">
-                  {declining ? "Cancelando..." : "Cancelar chamada"}
-                </Button>
+                <p className="mx-auto mt-3 inline-flex items-center gap-2 rounded-full bg-green-50 px-4 py-1.5 text-sm font-extrabold text-green-700 ring-1 ring-green-200">
+                  <Timer className="h-4 w-4" />
+                  Esperando há {String(Math.floor(waitingSeconds / 60)).padStart(2, "0")}:{String(waitingSeconds % 60).padStart(2, "0")}
+                </p>
+                <div>
+                  <Button onClick={cancelChallenge} disabled={declining} variant="outline"
+                          className="mt-4 h-11 border-2 border-slate-200 px-6 font-extrabold text-slate-600 hover:bg-slate-50">
+                    {declining ? "Cancelando..." : "Cancelar desafio"}
+                  </Button>
+                </div>
               </>
             ) : (
               <>
@@ -1384,11 +1526,9 @@ export default function Duel() {
                 </p>
                 <p className="mt-1 text-sm text-slate-600">
                   {ownQuizDuel
-                    ? <>Aceite para começar: duelo do quiz dele, grátis para você. contagem de 10 segundos e os dois respondem as mesmas {totalQuestions} questões ao mesmo tempo, 30 segundos por questão.</>
-                    : <>Aceite para começar: entrada de 20 moedas, pote de 40 para o vencedor. contagem de 10 segundos e os dois respondem as mesmas {totalQuestions} questões ao mesmo tempo, 30 segundos por questão.
-                      {!hasPremiumAccess
-                        ? " Duelo da comunidade é Premium; para aceitar, assine."
-                        : ""}</>}
+                    ? <>{totalQuestions} questões ao mesmo tempo · 30s cada · grátis.</>
+                    : <>Entrada de 20 moedas · pote de 40 · {totalQuestions} questões · 30s cada.
+                      {!hasPremiumAccess ? " Comunidade é Premium." : ""}</>}
                 </p>
                 {(ownQuizDuel || !trialLoaded || canPlayDuel) && (
                   <Button onClick={accept} disabled={accepting || (!ownQuizDuel && !trialLoaded)}
@@ -1404,7 +1544,7 @@ export default function Duel() {
               </>
             )}
             <div className="mt-5 rounded-xl bg-slate-50 p-3 text-left">
-              <p className="text-sm font-bold text-slate-700">Convite do duelo para mandar no grupo ou para o amigo:</p>
+              <p className="text-sm font-bold text-slate-700">Convite para mandar:</p>
               <p className="mt-1 max-w-full break-words rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 [overflow-wrap:anywhere]">{inviteText}</p>
               <div className="mt-2 flex max-w-full flex-wrap gap-2">
                 <Input readOnly value={duelUrl} onFocus={(e) => e.target.select()} className="h-11 min-w-0 basis-full break-all bg-white text-xs sm:basis-auto sm:flex-1" />
@@ -1440,7 +1580,7 @@ export default function Duel() {
             ✅ Desafio aceito! Preparando a contagem para os dois...
           </p>
         )}
-        {attemptId && !result && answeredCount >= totalQuestions && (
+        {attemptId && !result && !forfeitedBy && answeredCount >= totalQuestions && (
           <div className="mt-6 text-center">
             <p className="font-extrabold text-[#0B1F3A]">
               {finishingUi ? "Fechando seu placar..." : "Você respondeu tudo!"}
@@ -1456,13 +1596,9 @@ export default function Duel() {
 
         {/* Contagem sincronizada */}
         {counting && (
-          <div className="mt-8 text-center">
-            <p className="font-bold text-slate-600">Prepare-se! Começa para os dois em</p>
-            <div key={countdown} className="duel-count my-2 text-8xl font-black text-green-600">
-              {countdown}
-            </div>
-            <p className="text-sm text-slate-500">{totalQuestions} questões · 30 segundos por questão</p>
-          </div>
+          <p className="mt-3 text-center text-sm font-extrabold text-slate-600" role="status">
+            Prepare-se! Começa em {countdown}...
+          </p>
         )}
 
         {/* Legado: duelo antigo, antes do simultâneo */}
@@ -1485,21 +1621,47 @@ export default function Duel() {
         )}
         {legacy && canPlayDuel && !attemptId && !myDone && !callExpired && isParticipant && (
           <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm font-bold text-amber-800">
-            ⚠️ Duelo antigo, sem início simultâneo: cada um responde no seu tempo.
-            Mais acertos ganha; empate, menor tempo.
+            ⚠️ Duelo antigo: cada um no seu tempo.
           </p>
         )}
 
         {/* Jogo */}
-        {attemptId && !result && !callExpired && questions[index] && (
-          <div className="mt-6">
+        {attemptId && !result && !forfeitedBy && !callExpired && questions[index] && (
+          <div className="mt-4">
 
             <div className={currentFeedback === "wrong" || currentFeedback === "timeout" ? "duel-shake" : ""}>
-              <p className="whitespace-pre-wrap font-semibold text-[#0B1F3A]">{questions[index].statement}</p>
+              {!ehFlashcards && <p className="whitespace-pre-wrap font-semibold text-[#0B1F3A]">{questions[index].statement}</p>}
               {questions[index].image_url && (
                 <img src={questions[index].image_url} alt="" className="mt-3 max-h-64 rounded-xl" />
               )}
-              {(() => { const trueFalse = detectTrueFalse(questions[index].options); return (
+              {ehFlashcards ? (() => {
+                const info = flashInfo[questions[index].id];
+                const certa = info ? questions[index].options[info.correct_index] : null;
+                const marcar = (ok: boolean) => {
+                  if (!info) return;
+                  const errada = (info.correct_index + 1) % Math.max(1, questions[index].options.length);
+                  void answer(ok ? info.correct_index : errada);
+                };
+                return (
+                <div className="mt-4 grid gap-3">
+                  <FlashcardFlip
+                    pergunta={questions[index].statement}
+                    resposta={certa ?? "Carregando resposta..."}
+                    explicacao={info?.explanation}
+                    virado={virado}
+                    onVirar={() => setVirado((v) => !v)}
+                    indice={index}
+                  />
+                  {virado && (
+                    <div className="flex gap-2">
+                      <button type="button" disabled={!info || selected?.questionId === questions[index].id} onClick={() => marcar(false)}
+                        className="flex h-12 flex-1 items-center justify-center rounded-2xl bg-red-500 px-5 text-sm font-extrabold text-white shadow-[0_4px_0_#dc2626] disabled:opacity-50">✕ Errei</button>
+                      <button type="button" disabled={!info || selected?.questionId === questions[index].id} onClick={() => marcar(true)}
+                        className="flex h-12 flex-1 items-center justify-center rounded-2xl bg-[#58cc02] px-5 text-sm font-extrabold text-white shadow-[0_4px_0_#46a302] disabled:opacity-50">✓ Acertei</button>
+                    </div>
+                  )}
+                </div> );
+              })() : (() => { const trueFalse = detectTrueFalse(questions[index].options); return (
               <div className={trueFalse ? "mt-4 grid grid-cols-2 gap-3" : "mt-4 space-y-2"}>
                 {questions[index].options.map((opt, i) => {
                   // Só acende se a seleção for DESTA questão. answers é
@@ -1554,7 +1716,7 @@ export default function Duel() {
 
         {/* Resultado / aguardando amigo terminar */}
         {myDone && !callExpired && (
-          <div className={`text-center ${duel.other_finished ? "mt-3" : `mt-6 rounded-2xl p-5 ${iWon ? "bg-green-50" : tied ? "bg-amber-50" : "bg-slate-50"}`}`}>
+          <div className={`text-center ${duel.other_finished || forfeitedBy ? "mt-3" : `mt-6 rounded-2xl p-5 ${iWon ? "bg-green-50" : tied ? "bg-amber-50" : "bg-slate-50"}`}`}>
             {!duel.other_finished && (<>
             <Trophy className={`mx-auto h-12 w-12 ${iWon ? "duel-bounce-soft text-amber-500" : "text-slate-400"}`} />
             <div className="mt-2 text-xl font-extrabold text-[#0B1F3A]">
@@ -1576,7 +1738,7 @@ export default function Duel() {
                 <> · Amigo: {otherCorrectShown}/{totalQuestions} em {formatDuration(duel.other_duration)}</>}
             </p>
             </>)}
-            {duel.other_finished && duel.other_correct != null && myDone.correct === duel.other_correct && (
+            {!forfeitedBy && duel.other_finished && duel.other_correct != null && myDone.correct === duel.other_correct && (
               <p className="mx-auto mt-3 w-fit rounded-full bg-amber-100 px-4 py-1.5 text-sm font-extrabold text-amber-900">
                 {tied
                   ? `⏱️ Empate total: ${myDone.correct} x ${duel.other_correct} acertos e mesmo tempo (${formatDuration(myDone.duration)})`
@@ -1640,9 +1802,18 @@ export default function Duel() {
                       ? `${showReview ? "Fechar" : "Revisar"} meus erros (${myDone.total - myDone.correct})`
                       : "Você acertou tudo 🎉"}
                   </Button>
+                  <Link to="/desafios" className="block">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-14 w-full rounded-full border-2 border-slate-200 bg-white px-5 text-base font-black text-slate-600 shadow-[0_4px_0_#E5E5E5] transition hover:bg-slate-50 active:translate-y-0.5 active:shadow-none"
+                    >
+                      Encerrar
+                    </Button>
+                  </Link>
                 </div>
                 <p className="mt-2 text-xs font-semibold text-slate-500">
-                  Revanche usa questões novas da mesma matéria. Revisar mostra só os seus erros.
+                  Revanche: questões novas. Encerrar sai do duelo.
                 </p>
                 {rematchCallId && canPlayDuel && (
                   <Button onClick={declineRematch} disabled={acceptingRematch || declining} variant="ghost" size="sm"

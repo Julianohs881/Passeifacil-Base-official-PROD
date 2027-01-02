@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +10,12 @@ import { Eye, EyeOff } from "lucide-react";
 import PasseiCharacter from "@/components/PasseiCharacters";
 
 const Login = () => {
-  const [email, setEmail] = useState("");
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const retornoRaw = searchParams.get("retorno") || (location.state as any)?.from || "";
+  const retorno = typeof retornoRaw === "string" && retornoRaw.startsWith("/") && !retornoRaw.startsWith("//") ? retornoRaw : "";
+  const motivo = searchParams.get("motivo") || (location.state as any)?.motivo || "";
+  const [email, setEmail] = useState(() => searchParams.get("email") || "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -26,7 +31,7 @@ const Login = () => {
     try {
       setLoading(true);
       setError("");
-      try { if (planoEscolhido) sessionStorage.setItem("pf_assinar_apos_cadastro", planoEscolhido); else sessionStorage.removeItem("pf_assinar_apos_cadastro"); } catch { /* segue */ }       await signInWithGoogle();
+      try { if (planoEscolhido) sessionStorage.setItem("pf_assinar_apos_cadastro", planoEscolhido); else sessionStorage.removeItem("pf_assinar_apos_cadastro"); if (retorno) sessionStorage.setItem("pf_retorno_apos_login", retorno); } catch { /* segue */ }       await signInWithGoogle();
     } catch (error: any) {
       console.error("Erro no login com Google:", error);
       const mensagem = "Não foi possível entrar com Google. Tente de novo.";
@@ -43,6 +48,9 @@ const Login = () => {
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!email.trim()) { setError("Por favor, insira seu e-mail"); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError("Por favor, insira um e-mail válido"); return; }
+    if (!password) { setError("Por favor, insira sua senha"); return; }
     try {
       setLoading(true);
       setError("");
@@ -51,13 +59,13 @@ const Login = () => {
         title: "Entrada realizada com sucesso!",
         description: "Bem-vindo de volta!",
       });
-      navigate(planoEscolhido ? `/subscription?plano=${planoQuery}` : '/quizzes');
+      navigate(planoEscolhido ? `/subscription?plano=${planoQuery}` : retorno || '/quizzes');
     } catch (error: any) {
       console.error("Erro no login:", error);
       const mensagem = error.message?.includes("Invalid login credentials")
         ? "E-mail ou senha incorretos. Confira e tente de novo."
         : error.message?.includes("Email not confirmed")
-          ? "Confirme seu e-mail para entrar."
+          ? "Seu e-mail ainda não foi confirmado. Abre o link que enviamos para a sua caixa de entrada (olha o spam também) e tenta de novo."
           : "Não foi possível entrar. Tente de novo.";
       setError(mensagem);
       toast({
@@ -71,7 +79,7 @@ const Login = () => {
   };
 
   return (
-    <div className="flex min-h-screen bg-white">
+    <div className="flex bg-white lg:min-h-[calc(100dvh-72px)]">
       {/* Lado esquerdo - Logo e frase */}
       <div className="relative hidden overflow-hidden bg-[#f7fff0] lg:flex lg:w-1/2 items-center p-12 xl:p-16">
         <div className="max-w-lg w-full">
@@ -86,7 +94,7 @@ const Login = () => {
           {/* Frase e parágrafo alinhados à esquerda */}
           <div className="text-left">
             <h1 className="pf-type-display text-[44px] leading-[1.02] text-[#58cc02] mb-4">
-              estude sem estudar sozinho
+              Com Passei Fácil você passa fácil
             </h1>
             <p className="text-lg font-semibold leading-relaxed text-[#777777]">
               Crie quiz com IA, desafie um colega e revise seus erros antes da prova.
@@ -96,17 +104,23 @@ const Login = () => {
       </div>
 
       {/* Lado direito - Formulário de login */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-5 sm:p-8">
+      <div className="w-full lg:w-1/2 flex items-start justify-center px-4 py-4 sm:p-8 lg:items-center">
         <Card className="w-full max-w-md rounded-[24px] border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#e5e5e5]">
-          <CardHeader>
-            <div className="mb-2 flex justify-center"><PasseiCharacter variant="wave" className="h-20 w-20" label="" /></div>
+          <CardHeader className="space-y-1 px-5 pb-2 pt-5 sm:px-6 sm:pt-6">
+            <div className="mb-1 flex justify-center"><PasseiCharacter variant="wave" className="h-14 w-14 sm:h-20 sm:w-20" label="" /></div>
             <CardTitle className="pf-type-display text-center text-[32px] leading-none text-[#58cc02]">bem-vindo de volta</CardTitle>
             <CardDescription className="text-center font-semibold text-[#777777]">
               Entre para continuar seus quizzes
             </CardDescription>
           </CardHeader>
           
-          <CardContent>             {planoEscolhido && (<div className="mb-6 rounded-[20px] border-2 border-[#b8f28a] bg-[#f7fff0] p-5 shadow-[0_4px_0_#d7ffb8]"><p className="font-extrabold text-[#4b4b4b]">{planoEscolhido === 'anual' ? 'Plano Premium anual: R$ 9,90/mês · Total: R$ 118,80/ano' : 'Plano Premium mensal: R$ 19,90/mês'}</p><p className="mt-2 text-sm font-semibold text-[#4b4b4b]">{planoEscolhido === 'anual' ? 'Depois de entrar, você confirma a assinatura anual no cartão: R$ 118,80/ano. Cancele quando quiser, sem multa.' : 'Depois de entrar, você confirma a assinatura mensal no Pix ou cartão: R$ 19,90/mês. Cancele quando quiser, sem multa.'}</p></div>)}
+          <CardContent className="px-5 sm:px-6">
+            {motivo === "estudo-inteligente" && (
+              <div className="mb-4 rounded-2xl border-2 border-[#e9d5ff] bg-[#faf5ff] p-3 text-sm font-semibold text-[#6b21a8]" role="status">
+                Para abrir o Estudo Inteligente você precisa entrar na sua conta. Depois de entrar, a gente te leva de volta pra ele.
+              </div>
+            )}
+            {planoEscolhido && (<div className="mb-6 rounded-[20px] border-2 border-[#b8f28a] bg-[#f7fff0] p-5 shadow-[0_4px_0_#d7ffb8]"><p className="font-extrabold text-[#4b4b4b]">{planoEscolhido === 'anual' ? 'Plano Premium anual: R$ 9,90/mês · Total: R$ 118,80/ano' : 'Plano Premium mensal: R$ 19,90/mês'}</p><p className="mt-2 text-sm font-semibold text-[#4b4b4b]">{planoEscolhido === 'anual' ? 'Depois de entrar, você confirma a assinatura anual no cartão: R$ 118,80/ano. Cancele quando quiser, sem multa.' : 'Depois de entrar, você confirma a assinatura mensal no Pix ou cartão: R$ 19,90/mês. Cancele quando quiser, sem multa.'}</p></div>)}
             {/* Botão de login com Google */}
             <div className="mb-6">
               <Button
@@ -148,7 +162,7 @@ const Login = () => {
             </div>
 
             {/* Formulário de login com email/senha */}
-            <form onSubmit={handleEmailLogin} className="space-y-4">
+            <form onSubmit={handleEmailLogin} noValidate className="space-y-3">
               <div className="space-y-2">
                 <Label htmlFor="login-email" className="font-extrabold text-[#4b4b4b]">E-mail</Label>
                 <Input
@@ -178,8 +192,10 @@ const Login = () => {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#afafaf] hover:text-[#58cc02]"
+                    className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-[#afafaf] hover:text-[#58cc02]"
                     aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                    aria-pressed={showPassword}
+                    title={showPassword ? "Ocultar senha" : "Mostrar senha"}
                   >
                     {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                   </button>

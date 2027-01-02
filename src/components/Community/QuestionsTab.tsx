@@ -22,7 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { subjectColor } from "@/lib/subjectColor";
-import { CheckCircle2, ChevronDown, Crown, HelpCircle, MessageCircle, Paperclip, Plus, Search, Target, Timer } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, Crown, HelpCircle, MessageCircle, Paperclip, Search, Target, Timer } from "lucide-react";
 import {
   CommunityQuestion,
   createQuestion,
@@ -31,6 +31,7 @@ import {
   fetchSpecialists,
   findSimilarQuestions,
   formatDate,
+  displayQuestionTitle,
   isTitleDerivedFromBody,
   normalizeCommunityText,
   relativeTime,
@@ -49,7 +50,7 @@ import PasseiCharacter from "@/components/PasseiCharacters";
 const chipTrigger =
   "h-11 w-auto min-w-[170px] rounded-full border-slate-200 bg-white px-4 font-semibold text-[#0B1F3A] shadow-[0_2px_8px_rgba(11,31,58,0.05)] hover:border-green-300 focus:ring-green-500";
 
-const QuestionsTab = () => {
+const QuestionsTab = ({ lista = false }: { lista?: boolean }) => {
   const { user, userProfile } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -68,7 +69,30 @@ const QuestionsTab = () => {
   const [askOpen, setAskOpen] = useState(false);
   const [loginInvite, setLoginInvite] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ question: "", subject: "", course: "" });
+  // Rascunho da pergunta sobrevive ao cadastro: quem escreveu, foi criar
+  // conta e voltou, encontra o texto aqui.
+  const [form, setForm] = useState(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("pf_rascunho_pergunta") || "null");
+      if (saved && typeof saved === "object") {
+        return {
+          question: typeof saved.question === "string" ? saved.question : "",
+          subject: typeof saved.subject === "string" ? saved.subject : "",
+          course: typeof saved.course === "string" ? saved.course : "",
+        };
+      }
+    } catch { /* sem rascunho */ }
+    return { question: "", subject: "", course: "" };
+  });
+  useEffect(() => {
+    try {
+      if (form.question.trim() || form.subject.trim()) {
+        sessionStorage.setItem("pf_rascunho_pergunta", JSON.stringify(form));
+      } else {
+        sessionStorage.removeItem("pf_rascunho_pergunta");
+      }
+    } catch { /* segue sem salvar */ }
+  }, [form]);
   const [courseSuggestions, setCourseSuggestions] = useState<string[]>([]);
 
   const load = async (showSkeleton = true) => {
@@ -130,6 +154,7 @@ const QuestionsTab = () => {
   const attachedQuizId = searchParams.get("quiz");
   const attachedQuestionId = searchParams.get("questao");
   const attachedQuizTitle = searchParams.get("prova") || "";
+  const attachedSourceKind = searchParams.get("origem") || "quiz";
   // Botão "Perguntar" e botão da questão do quiz: abre o formulário
   // já com matéria, curso e questão anexada quando vier da prova.
   useEffect(() => {
@@ -140,15 +165,24 @@ const QuestionsTab = () => {
         ...current,
         subject: materia || current.subject,
         course: curso || current.course,
-        question: current.question || (attachedQuestionId ? "Não entendi esta questão da prova. Alguém pode explicar? " : ""),
+        question: current.question || searchParams.get("duvida") || (attachedQuestionId ? "Não entendi esta questão da prova. Alguém pode explicar? " : ""),
       }));
       if (user) {
         setAskOpen(true);
       } else {
+        // Guarda o retorno completo, com perguntar e a dúvida já escrita,
+        // para voltar ao formulário aberto depois do cadastro.
+        try {
+          sessionStorage.setItem(
+            "pf_retorno_apos_login",
+            `/explore?${searchParams.toString()}`
+          );
+        } catch { /* segue para o convite */ }
         setLoginInvite("perguntar para a comunidade");
       }
       const next = new URLSearchParams(searchParams);
       next.delete("perguntar");
+      next.delete("duvida");
       setSearchParams(next, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -296,6 +330,7 @@ const QuestionsTab = () => {
       course: canonical(form.course, allCourseSuggestions),
       quizId: attachedQuizId,
       quizQuestionId: attachedQuestionId,
+      sourceKind: attachedSourceKind,
     });
     setSaving(false);
     if (!created || !created.id) {
@@ -313,6 +348,7 @@ const QuestionsTab = () => {
     } catch {
       // sem armazenamento local, o curso do perfil pré-preenche da próxima vez
     }
+    try { sessionStorage.removeItem("pf_rascunho_pergunta"); } catch { /* segue */ }
     setAskOpen(false);
     setDuplicateConfirmed(false);
     setForm({ question: "", subject: "", course: form.course.trim() });
@@ -346,12 +382,6 @@ const QuestionsTab = () => {
             ))}
           </SelectContent>
         </Select>
-        <Button
-          onClick={() => (user ? setAskOpen(true) : setLoginInvite("perguntar para a comunidade"))}
-          className="h-14 shrink-0 rounded-full bg-green-600 px-6 text-base font-bold text-white shadow-[0_10px_24px_rgba(22,163,74,0.30)] hover:bg-green-700"
-        >
-          <Plus className="mr-2 h-5 w-5" /> Perguntar
-        </Button>
       </div>
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filtrar dúvidas">
@@ -368,7 +398,7 @@ const QuestionsTab = () => {
             onClick={() => setFeedFilter(chip.id)}
             className={`rounded-full px-4 py-2 text-sm font-extrabold transition ${
               feedFilter === chip.id
-                ? "bg-[#0B1F3A] text-white"
+                ? "border-2 border-[#58cc02] bg-[#d7ffb8] text-[#2f6b00]"
                 : "border border-slate-200 bg-white text-[#0B1F3A] hover:border-green-300"
             }`}
           >
@@ -418,9 +448,23 @@ const QuestionsTab = () => {
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className={lista ? "space-y-2 transition-all duration-200" : "space-y-4 transition-all duration-200"}>
           {filtered.map((q) => {
             const color = subjectColor(q.subject || q.course);
+            if (lista) {
+              return (
+                <div key={q.id} onClick={() => navigate(`/explore/pergunta/${q.id}`)} className="flex w-full cursor-pointer items-center gap-3 rounded-2xl border-2 border-[#e5e5e5] bg-white px-3 py-2.5 text-left shadow-[0_3px_0_#e5e5e5] transition-all duration-200 hover:border-[#b8e986] hover:bg-[#f7fff0]">
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${color.soft} ${color.text}`} aria-hidden="true"><HelpCircle className="h-5 w-5" /></span>
+                  <div className="min-w-0 flex-1">
+                    <h3 title={displayQuestionTitle(q.title, q.body)} className="truncate font-display text-[0.98rem] font-extrabold leading-tight text-[#0B1F3A]">{displayQuestionTitle(q.title, q.body)}</h3>
+                    <p className="truncate text-xs font-semibold leading-tight text-slate-500">{[q.subject || q.course || null, `${q.answersCount} ${q.answersCount === 1 ? "resposta" : "respostas"}`, q.accepted_answer_id ? "Resolveu a dúvida" : q.answersCount === 0 ? "Sem resposta" : null].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  <span className="hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#e8f9df] px-2 py-1 text-[0.68rem] font-extrabold leading-none text-[#46a302] min-[420px]:inline-flex"><HelpCircle className="h-3 w-3" /> Pergunta</span>
+                  <ShareQuestionButton questionId={q.id} title={q.title} className="h-9 shrink-0 px-2.5 text-xs" />
+                  <ChevronRight className="h-5 w-5 shrink-0 text-slate-300" />
+                </div>
+              );
+            }
             return (
               <div
                 key={q.id}
@@ -431,7 +475,7 @@ const QuestionsTab = () => {
                   <AuthorAvatar name={q.authorName} avatar={q.authorAvatar} size="lg" />
                   <div className="min-w-0 flex-1">
                     <h3 className="font-display text-lg font-extrabold leading-snug text-[#0B1F3A]">
-                      {q.title}
+                      {displayQuestionTitle(q.title, q.body)}
                     </h3>
                     {q.body && !isTitleDerivedFromBody(q.title, q.body) && (
                       <p className="mt-1 line-clamp-2 text-sm text-slate-500">{q.body}</p>

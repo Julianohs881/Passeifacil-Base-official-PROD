@@ -6,7 +6,7 @@ import type {
 } from "@/components/ui/toast"
 
 const TOAST_LIMIT = 1
-const TOAST_REMOVE_DELAY = 1000000
+const TOAST_REMOVE_DELAY = 1000
 
 type ToasterToast = ToastProps & {
   id: string
@@ -152,6 +152,9 @@ function toast({ ...props }: Toast) {
   dispatch({
     type: "ADD_TOAST",
     toast: {
+      // Sem duration explicito o toast ficava na tela (o padrao
+      // antigo de remocao era ~16 min). 5s e some.
+      duration: props.duration ?? 5000,
       ...props,
       id,
       open: true,

@@ -5,6 +5,16 @@ import { useAuth } from "@/context/AuthContext";
 import { type AIContentType, type AIGenerateOptions, type AIQuestionMode } from "./AIQuestionModal";
 import { getMonthlyAIUsage } from "@/lib/aiUsage";
 
+// Erro tecnico nunca aparece para o aluno (29/12/2026): JSON,
+// parse, position e afins viram frase simples.
+function mensagemAmigavelGeracao(message: string): string {
+  const texto = String(message || "").trim();
+  if (!texto || /json|parse|position|expected|unexpected token|openai|api error|failed to fetch|network|supabase|postgres|relation|column/i.test(texto)) {
+    return "Não deu para gerar agora. Tenta de novo em instantes.";
+  }
+  return texto;
+}
+
 interface UseAIQuestionProps {
   quizId: string;
   onSuccess: () => void;
@@ -15,6 +25,7 @@ interface GeneratedAIQuestion {
   options: string[];
   correct_index: number;
   explanation?: string;
+  source_start_seconds?: number | null;
   theme?: string;
   difficulty?: string;
 }
@@ -34,6 +45,9 @@ interface PDFProcessingSummary {
 
 interface GenerateQuestionResult {
   questions: GeneratedAIQuestion[];
+  smart_items?: unknown[];
+  session_id?: string | null;
+  youtube?: { videoId: string; title: string; channel: string; url: string; truncated?: boolean; warning?: string };
   summary?: PDFProcessingSummary;
   quota?: { used: number; remaining: number; limit: number; is_admin: boolean };
 }
@@ -124,11 +138,10 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
       return false;
     }
 
-    const count = mode === "single"
+    const isSmartStudy = options?.purpose === "smart_study";
+    const count = isSmartStudy ? 16 : mode === "single"
       ? 1
-      : mode === "pdf"
-        ? options?.pdfGenerationCount || QUESTIONS_COUNT
-        : QUESTIONS_COUNT;
+      : options?.pdfGenerationCount || QUESTIONS_COUNT;
 
     if (!isAdmin && aiQuestionsRemaining < count) {
       toast({
@@ -151,7 +164,7 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
       } else if (contentType === "image") {
         setProcessingStep("Extraindo texto da imagem (isso pode levar alguns segundos)...");
       } else {
-        setProcessingStep(mode === "single" ? "Analisando conteúdo e criando 1 questão..." : "Analisando conteúdo e gerando 10 questões...");
+        setProcessingStep(contentType === "youtube" ? "Lendo a legenda da aula e gerando..." : mode === "single" ? "Analisando conteúdo e criando 1 questão..." : `Analisando conteúdo e gerando ${count} questões...`);
       }
 
       const { data: generatedQuestions, error } = await supabase.functions.invoke("generate-question", {
@@ -159,8 +172,12 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
           content,
           contentType,
           count,
-          mode,
+          mode: isSmartStudy ? "batch" : mode,
           context: "create_quiz",
+          purpose: options?.purpose,
+          smartStudy: isSmartStudy
+            ? { action: "create", subject: options?.quizSubject || "" }
+            : undefined,
           quizId: targetQuizId,
           pdfOptions: {
             generationCount: options?.pdfGenerationCount || 10,
@@ -177,13 +194,36 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
           const parsed = ctx?.clone ? await ctx.clone().json() : null;
           message = parsed?.error || message;
         } catch { /* mantém mensagem original */ }
-        throw new Error(message || error.message || "A IA não conseguiu gerar agora.");
+        throw new Error(mensagemAmigavelGeracao(message || error.message || ""));
       }
 
-      const { questions: generatedQuestionList, summary, quota } = splitGeneratedResult(generatedQuestions);
+      const { questions: generatedQuestionList, summary, quota, youtube } = splitGeneratedResult(generatedQuestions);
+
+      // Estudo Inteligente: itens e sessao ja nascem salvos no
+      // servidor. Aqui so confere que veio lote e conta a IA.
+      if (isSmartStudy) {
+        const smartItems = (generatedQuestions as GenerateQuestionResult)?.smart_items || [];
+        if (!Array.isArray(smartItems) || smartItems.length !== count) {
+          throw new Error("Não deu para montar o Estudo Inteligente agora. Tenta de novo.");
+        }
+        if (youtube) {
+          await supabase.from("quizzes").update({
+            youtube_video_id: youtube.videoId,
+            youtube_title: youtube.title,
+            youtube_channel: youtube.channel,
+          }).eq("id", targetQuizId);
+        }
+        await updateAIQuestionsCreated(smartItems.length);
+        toast({
+          title: "Estudo Inteligente pronto",
+          description: "Você responde de 8 jeitos diferentes e o progresso fica salvo.",
+        });
+        onSuccess();
+        return true;
+      }
 
       if (!Array.isArray(generatedQuestionList) || generatedQuestionList.length === 0) {
-        throw new Error("A resposta gerada não contém dados válidos");
+        throw new Error("Não deu para gerar agora. Tenta de novo em instantes.");
       }
 
       if (mode !== "pdf" && generatedQuestionList.length !== count) {
@@ -246,11 +286,16 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
       setProcessingStep("Salvando questões no banco de dados...");
 
       const questionsToInsert = uniqueQuestions.map(q => {
-        const metadata = [
+        // Flashcard é cartão curto: nada de Tema/Dificuldade no verso.
+        const isFlashcards = options?.purpose === "flashcards";
+        const metadata = isFlashcards ? "" : [
           q.theme ? `Tema: ${q.theme}` : null,
           q.difficulty ? `Dificuldade: ${q.difficulty}` : null,
         ].filter(Boolean).join("\n");
-        const explanation = [q.explanation || "", metadata].filter(Boolean).join("\n\n");
+        const cleanExplanation = isFlashcards
+          ? (q.explanation || "").replace(/\b(tema|dificuldade)\s*:[^\n]*/gi, "").trim()
+          : q.explanation || "";
+        const explanation = [cleanExplanation, metadata].filter(Boolean).join("\n\n");
 
         return {
           quiz_id: targetQuizId,
@@ -258,6 +303,13 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
           options: q.options,
           correct_index: q.correct_index,
           explanation,
+          source_url: youtube?.url || null,
+          source_start_seconds: typeof q.source_start_seconds === "number" ? q.source_start_seconds : null,
+          // source_type/source_detail são NOT NULL no banco: nunca
+          // mandar undefined, que vira null e derruba o salvamento
+          // logado (31/12/2026, log do Postgres).
+          source_type: youtube ? "youtube_legenda" : "aluno",
+          source_detail: youtube ? `${youtube.title}${youtube.channel ? ` · ${youtube.channel}` : ""}` : "",
         };
       });
 
@@ -266,6 +318,14 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
         .insert(questionsToInsert);
 
       if (saveError) throw saveError;
+
+      if (youtube) {
+        await supabase.from("quizzes").update({
+          youtube_video_id: youtube.videoId,
+          youtube_title: youtube.title,
+          youtube_channel: youtube.channel,
+        }).eq("id", targetQuizId);
+      }
 
       await updateAIQuestionsCreated(uniqueQuestions.length);
 
@@ -283,6 +343,9 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
         summary?.hasMoreThanThirty ? "Este PDF tem muitas questões. Para evitar erro e manter a qualidade, escolha um intervalo para importar." : null,
       ].filter(Boolean);
 
+      if (youtube?.warning) {
+        toast({ title: "Aula longa", description: youtube.warning });
+      }
       toast({
         title: uniqueQuestions.length === 1 ? "Questão criada com sucesso" : `${uniqueQuestions.length} questões criadas com sucesso`,
         description: isAdmin
@@ -302,7 +365,7 @@ export const useAIQuestion = ({ quizId, onSuccess }: UseAIQuestionProps) => {
       console.error("Error creating questions with AI:", error);
       toast({
         title: "Erro ao criar questões",
-        description: error instanceof Error ? error.message : "Ocorreu um erro ao processar sua solicitação",
+        description: mensagemAmigavelGeracao(error instanceof Error ? error.message : ""),
         variant: "destructive",
       });
       return false;

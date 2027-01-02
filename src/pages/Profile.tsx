@@ -14,13 +14,21 @@ interface Profile {
   username: string;
   full_name: string;
   avatar_url: string;
+  university: string;
+  course: string;
+  class_year: string;
+  exam_subject: string;
 }
 
 const Profile = () => {
   const [profile, setProfile] = useState<Profile>({
     username: '',
     full_name: '',
-    avatar_url: ''
+    avatar_url: '',
+    university: '',
+    course: '',
+    class_year: '',
+    exam_subject: ''
   });
   const [loading, setLoading] = useState(false);
   const { user } = useAuth();
@@ -41,7 +49,7 @@ const Profile = () => {
       
       const { data, error } = await supabase
         .from('profiles')
-        .select('username, full_name, avatar_url')
+        .select('username, full_name, avatar_url, university, course, class_year, exam_subject')
         .eq('id', user.id)
         .single();
       
@@ -50,7 +58,11 @@ const Profile = () => {
       setProfile({
         username: data.username || '',
         full_name: data.full_name || '',
-        avatar_url: data.avatar_url || ''
+        avatar_url: data.avatar_url || '',
+        university: (data as any).university || '',
+        course: (data as any).course || '',
+        class_year: (data as any).class_year || '',
+        exam_subject: (data as any).exam_subject || ''
       });
     } catch (error: any) {
       console.error('Erro ao carregar perfil:', error.message);
@@ -77,6 +89,10 @@ const Profile = () => {
           username: profile.username,
           full_name: profile.full_name,
           avatar_url: profile.avatar_url,
+          university: profile.university.trim() || null,
+          course: profile.course.trim() || null,
+          class_year: profile.class_year.trim() || null,
+          exam_subject: profile.exam_subject.trim() || null,
           updated_at: new Date().toISOString(),
         })
         .eq('id', user.id);
@@ -148,6 +164,26 @@ const Profile = () => {
                     onChange={handleChange}
                     placeholder="https://exemplo.com/sua-foto.jpg" 
                   />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="university">Faculdade</Label>
+                  <Input id="university" name="university" type="text" value={profile.university} onChange={handleChange} placeholder="Ex.: UniCesumar" list="faculdades-perfil" />
+                  <datalist id="faculdades-perfil">{["UniCesumar", "UEM", "PUC", "Unipar", "Fatecie"].map((f) => <option key={f} value={f} />)}</datalist>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="course">Curso</Label>
+                  <Input id="course" name="course" type="text" value={profile.course} onChange={handleChange} placeholder="Ex.: Nutrição" list="cursos-perfil" />
+                  <datalist id="cursos-perfil">{["Nutrição", "Direito", "Medicina", "Enfermagem", "Psicologia", "Administração", "Engenharia", "Pedagogia"].map((c) => <option key={c} value={c} />)}</datalist>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="grid gap-2">
+                    <Label htmlFor="class_year">Turma/ano</Label>
+                    <Input id="class_year" name="class_year" type="text" value={profile.class_year} onChange={handleChange} placeholder="Ex.: 3º ano" />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="exam_subject">Matéria da prova</Label>
+                    <Input id="exam_subject" name="exam_subject" type="text" value={profile.exam_subject} onChange={handleChange} placeholder="Ex.: Dietoterapia" />
+                  </div>
                 </div>
                 <Button 
                   type="submit" 

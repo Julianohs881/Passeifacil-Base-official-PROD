@@ -17,17 +17,27 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { isOwnerEmail } from "@/lib/appAdmin";
 import {
+  fetchOwnerCrmDashboard,
+  fetchOwnerKpisDashboard,
   fetchOwnerSubscribersDashboard,
   fetchOwnerUsageDashboard,
+  type OwnerCrmDashboard,
+  type OwnerCrmQueueEntry,
+  type OwnerKpisDashboard,
   type OwnerSubscribersDashboard,
   type OwnerUsageDashboard,
   type UsageArea,
   type UsageTodayUser,
 } from "@/lib/usageTracking";
+import {
+  AiCostPanel,
+  DisputeQueuePanel,
+  SupportQueuePanel,
+} from "@/components/AdminQueues";
 
 const AREA_LABELS: Record<UsageArea, string> = {
   inicio: "Início",
-  meus_quizzes: "Meus Quizzes",
+  meus_quizzes: "Estudar",
   provas: "Provas",
   atividades: "Atividades",
   comunidade: "Comunidade",
@@ -76,7 +86,7 @@ function usageSummary(user: UsageTodayUser): string {
     parts.push(`Comunidade ${user.opened_comunidade}x`);
   }
   if (user.opened_meus_quizzes) {
-    parts.push(`Meus Quizzes ${user.opened_meus_quizzes}x`);
+    parts.push(`Estudar ${user.opened_meus_quizzes}x`);
   }
   if (user.quiz_answers) {
     parts.push(`${user.quiz_answers} questões respondidas`);
@@ -164,6 +174,53 @@ function StatCard({
   );
 }
 
+const STAGE_LABELS: Record<string, string> = {
+  cadastro: "Cadastro grátis",
+  ativado: "Ativado",
+  trial: "Trial",
+  pagante: "Pagante",
+  vencido: "Vencido",
+  manual: "Manual",
+};
+
+function QueueList({
+  title,
+  entries,
+  emptyText,
+  dateLabel,
+}: {
+  title: string;
+  entries: OwnerCrmQueueEntry[];
+  emptyText: string;
+  dateLabel: (entry: OwnerCrmQueueEntry) => string;
+}) {
+  return (
+    <section className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+      <h3 className="text-base font-extrabold text-[#0B1F3A]">
+        {title}{" "}
+        <span className="text-green-700">({entries.length})</span>
+      </h3>
+      {entries.length === 0 ? (
+        <p className="mt-3 text-sm text-slate-600">{emptyText}</p>
+      ) : (
+        <ul className="mt-3 space-y-3">
+          {entries.map((entry, index) => (
+            <li key={`${entry.email}-${index}`} className="text-sm">
+              <div className="font-extrabold text-[#0B1F3A]">
+                {entry.name}
+              </div>
+              <div className="text-slate-500">{entry.email}</div>
+              <div className="font-semibold text-slate-700">
+                {dateLabel(entry)}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export default function OwnerUsage() {
   const { user } = useAuth();
   const [days, setDays] = useState<7 | 30>(30);
@@ -175,6 +232,10 @@ export default function OwnerUsage() {
   const [subscribersError, setSubscribersError] = useState<string | null>(
     null
   );
+  const [kpis, setKpis] = useState<OwnerKpisDashboard | null>(null);
+  const [kpisError, setKpisError] = useState<string | null>(null);
+  const [crm, setCrm] = useState<OwnerCrmDashboard | null>(null);
+  const [crmError, setCrmError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -209,13 +270,41 @@ export default function OwnerUsage() {
     }
   }, []);
 
+  const loadKpisAndCrm = useCallback(async () => {
+    try {
+      setKpis(await fetchOwnerKpisDashboard());
+      setKpisError(null);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Não foi possível carregar.";
+      setKpisError(
+        /could not find the function|function .* does not exist/i.test(message)
+          ? "Os KPIs comerciais ainda não foram aplicados neste ambiente."
+          : message
+      );
+    }
+    try {
+      setCrm(await fetchOwnerCrmDashboard(50));
+      setCrmError(null);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Não foi possível carregar.";
+      setCrmError(
+        /could not find the function|function .* does not exist/i.test(message)
+          ? "O CRM ainda não foi aplicado neste ambiente."
+          : message
+      );
+    }
+  }, []);
+
   useEffect(() => {
     if (!isOwnerEmail(user?.email)) return;
     void load();
     void loadSubscribers();
+    void loadKpisAndCrm();
     const interval = window.setInterval(() => void load(), 60000);
     return () => window.clearInterval(interval);
-  }, [load, loadSubscribers, user?.email]);
+  }, [load, loadSubscribers, loadKpisAndCrm, user?.email]);
 
   const maxUsers = useMemo(
     () => Math.max(1, ...(data?.series.map((day) => day.users) || [1])),
@@ -866,6 +955,329 @@ export default function OwnerUsage() {
           </>
         )}
       </section>
+      <section className="mt-10">
+        <div className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-green-700">
+          <TrendingUp className="h-4 w-4" />
+          KPIs comerciais
+        </div>
+        <h2 className="mt-2 text-2xl font-extrabold text-[#0B1F3A]">
+          Receita recorrente e funil
+        </h2>
+        <p className="mt-2 max-w-3xl text-slate-600">
+          MRR é receita recorrente normalizada: mensal conta R$ 19,90 e
+          anual conta R$ 9,90 por mês, separado do caixa recebido acima.
+          Pagante não inclui trial nem liberação manual. Quem não tem
+          pagamento registrado fica fora do MRR, então ele é um mínimo.
+        </p>
+
+        {kpisError && (
+          <div className="mt-6 rounded-3xl bg-amber-50 p-5 font-semibold text-amber-900 ring-1 ring-amber-200">
+            {kpisError}
+          </div>
+        )}
+
+        {kpis && (
+          <>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+              <StatCard
+                icon={<Wallet className="h-5 w-5" />}
+                label="MRR"
+                value={formatMoney(kpis.mrr)}
+                detail={`${kpis.monthly_count} mensal · ${kpis.annual_count} anual${
+                  kpis.unknown_period_count
+                    ? ` · ${kpis.unknown_period_count} sem período identificado`
+                    : ""
+                }`}
+              />
+              <StatCard
+                icon={<Crown className="h-5 w-5" />}
+                label="Pagantes ativos"
+                value={formatCount(kpis.active_paying)}
+                detail={`${kpis.active_trial} em trial · ${kpis.active_manual} manual, fora da conta`}
+              />
+              <StatCard
+                icon={<Wallet className="h-5 w-5" />}
+                label="Ticket médio mensal"
+                value={formatMoney(kpis.ticket_medio)}
+                detail="MRR por pagante com período identificado"
+              />
+              <StatCard
+                icon={<UserPlus className="h-5 w-5" />}
+                label="Cadastros em 30 dias"
+                value={formatCount(kpis.signups_30d)}
+                detail={`${kpis.signups_7d} nos últimos 7 dias`}
+              />
+              <StatCard
+                icon={<TrendingUp className="h-5 w-5" />}
+                label="Conversão turma 30 dias"
+                value={
+                  kpis.conversion_cohort_pct === null
+                    ? "sem registro"
+                    : `${kpis.conversion_cohort_pct.toLocaleString("pt-BR")}%`
+                }
+                detail={`${kpis.conversion_cohort_paid} de ${kpis.conversion_cohort_signups} cadastros de 60 a 30 dias atrás pagaram em 30 dias`}
+              />
+              <StatCard
+                icon={<Repeat className="h-5 w-5" />}
+                label="Churn 30 dias, estimativa mínima"
+                value={
+                  kpis.churn_pct_30d === null
+                    ? "sem registro"
+                    : `${kpis.churn_pct_30d.toLocaleString("pt-BR")}%`
+                }
+                detail={`${kpis.churned_30d} venceram sem renovar, base de ${kpis.churn_base_30d}. Quem renovou não aparece, é piso`}
+              />
+            </div>
+
+            <div className="mt-6 grid gap-6 lg:grid-cols-2">
+              <section className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6">
+                <h3 className="text-xl font-extrabold text-[#0B1F3A]">
+                  Base alimentada pelos alunos, 30 dias
+                </h3>
+                <ul className="mt-4 space-y-2 text-sm font-semibold text-slate-700">
+                  <li>
+                    Provas e materiais enviados: {kpis.exam_submissions_30d}{" "}
+                    · arquivos aprovados: {kpis.exam_files_approved_30d}
+                  </li>
+                  <li>
+                    Perguntas novas: {kpis.questions_asked_30d} · respondidas:{" "}
+                    {kpis.questions_answered_30d} · respostas:{" "}
+                    {kpis.community_answers_30d}
+                  </li>
+                  <li>
+                    Duelos criados: {kpis.duels_created_30d} · com convite
+                    aceito: {kpis.duels_accepted_30d}
+                  </li>
+                  <li>
+                    LTV:{" "}
+                    {kpis.ticket_medio !== null &&
+                    kpis.churn_pct_30d !== null &&
+                    kpis.churn_pct_30d > 0
+                      ? formatMoney(
+                          kpis.ticket_medio / (kpis.churn_pct_30d / 100)
+                        )
+                      : "sem registro, churn ainda sem base para calcular"}
+                  </li>
+                </ul>
+              </section>
+              <section className="rounded-3xl bg-slate-50 p-5 ring-1 ring-slate-200 sm:p-6">
+                <h3 className="text-xl font-extrabold text-[#0B1F3A]">
+                  Sem registro por enquanto
+                </h3>
+                <ul className="mt-4 space-y-2 text-sm font-semibold text-slate-700">
+                  <li>Visitas e conversão visita para cadastro: sem analytics confirmado.</li>
+                  <li>CAC por canal, LTV/CAC e payback: sem gasto e origem registrados por canal.</li>
+                  <li>Ativação em 24h: sem registro do primeiro uso ligado ao cadastro.</li>
+                  <li>Trial para pago: só depois que o trial rodar e converter.</li>
+                </ul>
+              </section>
+            </div>
+          </>
+        )}
+      </section>
+
+      <section className="mt-10">
+        <div className="flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide text-green-700">
+          <Users className="h-4 w-4" />
+          CRM
+        </div>
+        <h2 className="mt-2 text-2xl font-extrabold text-[#0B1F3A]">
+          Alunos por etapa e fila do dia
+        </h2>
+        <p className="mt-2 max-w-3xl text-slate-600">
+          Só leitura, sem disparo de mensagem. Curso e faculdade vêm do
+          quiz mais recente do aluno. Origem do cadastro ainda não é
+          registrada e aparece como sem registro.
+        </p>
+
+        {crmError && (
+          <div className="mt-6 rounded-3xl bg-amber-50 p-5 font-semibold text-amber-900 ring-1 ring-amber-200">
+            {crmError}
+          </div>
+        )}
+
+        {crm && (
+          <>
+            <div className="mt-6 grid gap-4 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9">
+              {(
+                [
+                  ["Cadastro grátis", crm.stages.cadastro],
+                  ["Ativado", crm.stages.ativado],
+                  ["Trial", crm.stages.trial],
+                  ["Pagante", crm.stages.pagante],
+                  ["Risco de cancelar", crm.stages.risco],
+                  ["Vencido", crm.stages.vencido],
+                  ["Recuperado", crm.stages.recuperado],
+                  ["Embaixador", crm.stages.embaixador],
+                  ["Manual", crm.stages.manual],
+                ] as const
+              ).map(([label, value]) => (
+                <div
+                  key={label}
+                  className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-slate-200"
+                >
+                  <div className="text-xs font-extrabold uppercase tracking-wide text-slate-500">
+                    {label}
+                  </div>
+                  <div className="mt-1 text-2xl font-extrabold text-[#0B1F3A]">
+                    {value.toLocaleString("pt-BR")}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-sm text-slate-500">
+              Risco, recuperado e embaixador são marcadores e podem estar
+              em mais de uma etapa ao mesmo tempo.
+            </p>
+
+            <h3 className="mt-8 text-xl font-extrabold text-[#0B1F3A]">
+              Fila de ação do dia
+            </h3>
+            <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <QueueList
+                title="Trial acabando em até 2 dias"
+                entries={crm.queue.trial_ending_2d}
+                emptyText="Nenhum trial acabando agora."
+                dateLabel={(entry) =>
+                  entry.end_date
+                    ? `Trial termina em ${formatDate(entry.end_date)}`
+                    : "sem data de fim"
+                }
+              />
+              <QueueList
+                title="Pix vencendo em até 3 dias"
+                entries={crm.queue.pix_expiring_3d}
+                emptyText="Nenhum Pix vencendo agora."
+                dateLabel={(entry) =>
+                  entry.end_date
+                    ? `Vence em ${formatDate(entry.end_date)}`
+                    : "sem data de fim"
+                }
+              />
+              <QueueList
+                title="Pagante sem entrar há 14 dias ou mais"
+                entries={crm.queue.inactive_paying_14d}
+                emptyText="Nenhum pagante sumido com presença registrada."
+                dateLabel={(entry) =>
+                  entry.last_seen_at
+                    ? `Última entrada em ${formatDate(entry.last_seen_at)}`
+                    : "sem registro de presença"
+                }
+              />
+              <QueueList
+                title="Cadastro sem ativar"
+                entries={crm.queue.not_activated}
+                emptyText="Nenhum cadastro parado."
+                dateLabel={(entry) =>
+                  entry.signed_up_at
+                    ? `Cadastrou em ${formatDate(entry.signed_up_at)}`
+                    : "sem data de cadastro"
+                }
+              />
+              <QueueList
+                title="Vencido sem renovar, 30 dias"
+                entries={crm.queue.expired_not_renewed}
+                emptyText="Ninguém vencido nos últimos 30 dias."
+                dateLabel={(entry) =>
+                  entry.end_date
+                    ? `Venceu em ${formatDate(entry.end_date)}`
+                    : "sem data de fim"
+                }
+              />
+              <QueueList
+                title="Subiu prova ou material, 7 dias"
+                entries={crm.queue.recent_uploaders}
+                emptyText="Nenhum envio recente. Agradecer e pedir convite para a turma quando aparecer."
+                dateLabel={(entry) =>
+                  [entry.course, entry.faculty].filter(Boolean).join(" · ") ||
+                  "curso sem registro"
+                }
+              />
+            </div>
+
+            <section className="mt-6 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6">
+              <h3 className="text-xl font-extrabold text-[#0B1F3A]">
+                Alunos, atividade mais recente primeiro
+              </h3>
+              <p className="mt-1 text-sm text-slate-500">
+                Mostrando {crm.students.length} alunos. Última atividade é
+                do registro de presença do painel; sem presença, sem
+                registro.
+              </p>
+              <div className="mt-5 overflow-x-auto">
+                <table className="w-full min-w-[980px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                      <th className="pb-3 pr-4">Aluno</th>
+                      <th className="pb-3 pr-4">Etapa</th>
+                      <th className="pb-3 pr-4">Curso e faculdade</th>
+                      <th className="pb-3 pr-4">Origem</th>
+                      <th className="pb-3 pr-4">Plano e vencimento</th>
+                      <th className="pb-3 pr-4">Última atividade</th>
+                      <th className="pb-3">Material e convite</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {crm.students.map((student, index) => (
+                      <tr
+                        key={`${student.email}-${index}`}
+                        className="border-b border-slate-100 align-top last:border-0"
+                      >
+                        <td className="py-3 pr-4">
+                          <div className="font-extrabold text-[#0B1F3A]">
+                            {student.name}
+                          </div>
+                          <div className="text-slate-500">
+                            {student.email}
+                          </div>
+                        </td>
+                        <td className="py-3 pr-4 font-semibold text-slate-700">
+                          {STAGE_LABELS[student.stage] || student.stage}
+                          {student.at_risk ? " · risco" : ""}
+                          {student.recovered ? " · recuperado" : ""}
+                          {student.ambassador ? " · embaixador" : ""}
+                        </td>
+                        <td className="py-3 pr-4 font-semibold text-slate-700">
+                          {[student.course, student.faculty, student.course_year, student.exam_subject]
+                            .filter(Boolean)
+                            .join(" · ") || "sem registro"}
+                        </td>
+                        <td className="py-3 pr-4 font-semibold text-slate-700">
+                          {student.origin || "sem registro"}
+                        </td>
+                        <td className="py-3 pr-4 font-semibold text-slate-700">
+                          {student.plan}
+                          {student.end_date
+                            ? ` · até ${formatDate(student.end_date)}`
+                            : ""}
+                        </td>
+                        <td className="py-3 pr-4 font-semibold text-slate-700">
+                          {student.last_seen_at
+                            ? formatDateTime(student.last_seen_at)
+                            : "sem registro"}
+                        </td>
+                        <td className="py-3 font-semibold text-slate-700">
+                          {student.uploaded
+                            ? "subiu material"
+                            : "não subiu material"}{" "}
+                          ·{" "}
+                          {student.invited
+                            ? "convite aceito"
+                            : "sem convite aceito"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </>
+        )}
+      </section>
+
+      <AiCostPanel />
+      <SupportQueuePanel />
+      <DisputeQueuePanel />
     </div>
   );
 }

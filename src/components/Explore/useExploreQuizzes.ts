@@ -63,6 +63,7 @@ export const useExploreQuizzes = () => {
   const [faculties, setFaculties] = useState<string[]>([]);
   const [courseYears, setCourseYears] = useState<string[]>([]);
   const [courses, setCourses] = useState<string[]>([]);
+  const [subjects, setSubjects] = useState<string[]>([]);
 
   useEffect(() => {
     // Provas não são leitura pública: visitante sem login nem busca a lista.
@@ -115,19 +116,32 @@ export const useExploreQuizzes = () => {
       setQuizzes(transformedData);
       setFilteredQuizzes(transformedData);
       
-      // Extract unique values for filters
-      const uniqueFaculties = Array.from(
-        new Set(transformedData.map((quiz) => quiz.faculty).filter(Boolean))
-      ) as string[];
+      // Opcoes do filtro limpas: sem duplicar por caixa/acento
+      // (UniCesumar x unicesumar), sem titulo de quiz vazado no
+      // campo e sem valor de visibilidade (privado/publico).
+      // So a lista de opcoes muda; nenhum dado e apagado.
+      const chave = (v: string) =>
+        v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+      const titulos = new Set(transformedData.map((q) => chave(String(q.title || ""))));
+      const lixo = new Set(["privado", "publico", "private", "public", "quiz", "flashcards", "estudo inteligente", "sem registro", "null", "undefined"]);
+      const opcoes = (valores: (string | null | undefined)[]) => {
+        const porChave = new Map<string, string>();
+        for (const bruto of valores) {
+          const valor = String(bruto || "").replace(/\s+/g, " ").trim();
+          if (!valor || valor.length > 60) continue;
+          const k = chave(valor);
+          if (!k || lixo.has(k) || titulos.has(k) || /^https?:/i.test(valor)) continue;
+          const atual = porChave.get(k);
+          // Fica a grafia com maiuscula (UniCesumar), nao a minuscula.
+          if (!atual || (/[A-Z]/.test(valor) && !/[A-Z]/.test(atual))) porChave.set(k, valor);
+        }
+        return Array.from(porChave.values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
+      };
+      const uniqueFaculties = opcoes(transformedData.map((quiz) => quiz.faculty));
+      const uniqueCourseYears = opcoes(transformedData.map((quiz) => quiz.course_year));
+      const uniqueCourses = opcoes(transformedData.map((quiz) => quiz.course));
       
-      const uniqueCourseYears = Array.from(
-        new Set(transformedData.map((quiz) => quiz.course_year).filter(Boolean))
-      ) as string[];
-      
-      const uniqueCourses = Array.from(
-        new Set(transformedData.map((quiz) => quiz.course).filter(Boolean))
-      ) as string[];
-      
+      setSubjects(uniqueCourses);
       setFaculties(uniqueFaculties);
       setCourseYears(uniqueCourseYears);
       setCourses(uniqueCourses);
@@ -141,6 +155,13 @@ export const useExploreQuizzes = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const norm = (value?: string | null) =>
+    (value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const combina = (valor: string | null | undefined, filtro: string) => {
+    const a = norm(valor); const b = norm(filtro);
+    return !!a && !!b && (a === b || a.includes(b) || b.includes(a));
   };
 
   const applyFilters = (values: FilterValues) => {
@@ -158,9 +179,7 @@ export const useExploreQuizzes = () => {
     
     // Apply faculty filter
     if (values.faculty && values.faculty.trim() !== "" && values.faculty !== "all-faculties") {
-      result = result.filter(quiz => 
-        quiz.faculty === values.faculty
-      );
+      result = result.filter(quiz => combina(quiz.faculty, values.faculty));
     }
     
     // Apply course year filter
@@ -172,11 +191,19 @@ export const useExploreQuizzes = () => {
     
     // Apply course filter
     if (values.course && values.course.trim() !== "" && values.course !== "all-courses") {
-      result = result.filter(quiz => 
-        quiz.course === values.course
+      result = result.filter(quiz =>
+        combina(quiz.course, values.course) || combina(quiz.title, values.course)
       );
     }
     
+    // Matéria: nas provas da Comunidade ela vem no campo do quiz
+    // (ex.: Dietoterapia), então compara com ele e com o título.
+    if (values.subject && values.subject.trim() !== "" && values.subject !== "all-subjects") {
+      result = result.filter(quiz =>
+        combina(quiz.course, values.subject) || combina(quiz.title, values.subject)
+      );
+    }
+
     // Apply area of interest filter
     if (values.areaOfInterest && values.areaOfInterest.trim() !== "" && values.areaOfInterest !== "all-areas") {
       result = result.filter(quiz => 
@@ -202,11 +229,12 @@ export const useExploreQuizzes = () => {
   const clearFilters = () => {
     return {
       search: "",
-      faculty: "",
-      courseYear: "",
-      course: "",
-      areaOfInterest: "",
-      subareaOfInterest: "",
+      faculty: "all-faculties",
+      courseYear: "all-years",
+      course: "all-courses",
+      subject: "all-subjects",
+      areaOfInterest: "all-areas",
+      subareaOfInterest: "all-subareas",
     };
   };
 
@@ -217,6 +245,7 @@ export const useExploreQuizzes = () => {
     faculties,
     courseYears,
     courses,
+    subjects,
     applyFilters,
     clearFilters,
     setFilteredQuizzes,

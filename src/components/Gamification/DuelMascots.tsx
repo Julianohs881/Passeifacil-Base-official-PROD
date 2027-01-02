@@ -319,7 +319,7 @@ export default function DuelArena({
             )}
           </div>
           <Mascot mood={leftMood} variant="green" />
-          <p className="max-w-full truncate rounded-full bg-green-600 px-3 py-1 text-xs font-extrabold text-white sm:text-sm">
+          <p className="relative z-10 mt-3 max-w-full truncate rounded-full bg-green-600 px-3 py-1 text-xs font-extrabold text-white sm:text-sm">
             {leftLabel ? `${leftLabel} · ` : ""}{firstName(leftName)}
           </p>
           {combo >= 2 && (leftMood === "combo" || leftMood === "cheer") && (
@@ -350,7 +350,7 @@ export default function DuelArena({
             )}
           </div>
           <Mascot mood={effectiveRightMood} variant="orange" flip />
-          <p className="max-w-full truncate rounded-full bg-orange-500 px-3 py-1 text-xs font-extrabold text-white sm:text-sm">
+          <p className="relative z-10 mt-3 max-w-full truncate rounded-full bg-orange-500 px-3 py-1 text-xs font-extrabold text-white sm:text-sm">
             {rightLabel ? `${rightLabel} · ` : ""}{firstName(rightName)}
           </p>
         </div>

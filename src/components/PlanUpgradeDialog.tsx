@@ -41,9 +41,11 @@ const PlanUpgradeDialog: React.FC<PlanUpgradeDialogProps> = ({ isOpen, onClose }
 
           <ul className="space-y-2.5 text-[15px] font-semibold text-[#4b4b4b]">
             {[
-              "Provas da comunidade liberadas",
-              "Duelo da comunidade liberado",
-              "Mais IA para criar quizzes",
+              "Tudo do grátis",
+              "Provas da turma na Comunidade",
+              "Duelo nas provas da Comunidade",
+              "Mais IA pra criar com seu material",
+              "Revisão dos seus erros",
                           ].map((item) => (
               <li key={item} className="flex items-center gap-2">
                 <Check className="h-5 w-5 shrink-0 text-[#58cc02]" strokeWidth={3} />
@@ -52,7 +54,7 @@ const PlanUpgradeDialog: React.FC<PlanUpgradeDialogProps> = ({ isOpen, onClose }
             ))}
           </ul>
           <p className="rounded-2xl bg-[#f7f7f7] px-4 py-3 text-center text-sm font-semibold text-[#777]">
-            No grátis: criar com IA, duelo do seu quiz, Perguntas, assistir, torcer e palpitar.
+            No grátis: criar com seu material, perguntas pra turma, duelo com um colega e Duda na questão que você errou.
           </p>
 
           <DialogFooter className="sm:justify-center">

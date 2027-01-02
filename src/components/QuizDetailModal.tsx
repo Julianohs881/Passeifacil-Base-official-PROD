@@ -34,9 +34,13 @@ const QuizDetailModal: React.FC<QuizDetailModalProps> = ({
   
   if (!quiz) return null;
 
+  const ehFlashcards = quiz.kind === "flashcards" || /^flashcards\b/i.test(String(quiz.title || ""));
+  const ehSmart = quiz.kind === "smart_study" || /^estudo inteligente\b/i.test(String(quiz.title || ""));
   // Quiz privado de usuário: duelo grátis direto daqui, sem
   // precisar entrar no quiz para achar o botão Desafiar.
+  // Estudo Inteligente nao entra em duelo: e estudo salvo do aluno.
   const ownPrivateQuiz = Boolean(
+    !ehSmart &&
     user &&
     (quiz as any).visibility !== "public" &&
     !(quiz as any).from_student_submissions &&
@@ -47,7 +51,7 @@ const QuizDetailModal: React.FC<QuizDetailModalProps> = ({
     setChallenging(true);
     setChallengeError(null);
     const { id, error } = await createOpenDuelChallenge(
-      quiz.course || quiz.title, 10, quiz.id
+      ehFlashcards ? quiz.title : (quiz.course || quiz.title), 10, quiz.id
     );
     setChallenging(false);
     if (id) {
@@ -68,8 +72,10 @@ const QuizDetailModal: React.FC<QuizDetailModalProps> = ({
   };
 
   const handleStartQuiz = () => {
-    onStartQuiz(quiz.id);
     onClose();
+    if (ehSmart) navigate(`/estudo-inteligente/${quiz.id}`);
+    else if (ehFlashcards) navigate(`/flashcards/${quiz.id}`);
+    else onStartQuiz(quiz.id);
   };
 
   // Verificar se é um ExtendedQuiz (tem campo createdBy)
@@ -84,7 +90,7 @@ const QuizDetailModal: React.FC<QuizDetailModalProps> = ({
             {quiz.title}
           </DialogTitle>
           <DialogDescription className="text-center font-semibold text-slate-500">
-            Detalhes do quiz
+            {ehSmart ? "Estudo Inteligente" : ehFlashcards ? "Flashcards" : "Detalhes do quiz"}
           </DialogDescription>
         </DialogHeader>
         
@@ -172,7 +178,7 @@ const QuizDetailModal: React.FC<QuizDetailModalProps> = ({
             className="w-full min-w-0 flex-1 whitespace-normal order-1 sm:w-auto sm:order-2"
           >
             <Play className="mr-2 h-4 w-4" />
-            Iniciar quiz
+            {ehSmart ? "Continuar estudando" : ehFlashcards ? "Iniciar" : "Iniciar quiz"}
           </Button>
         </DialogFooter>
       </DialogContent>

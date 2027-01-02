@@ -159,7 +159,7 @@ function buildSteps(hasPremiumAccess: boolean): TourStep[] {
     {
       route: "/quizzes",
       title: "menu",
-      text: "Aqui ficam Meus quizzes, Perfil e Assinar Premium. Em Ver como funciona, você revê este passo a passo quando quiser.",
+      text: "Aqui você acha Estudar, Perfil e Assinar Premium. Em Faça uma pergunta, você manda sua dúvida pra turma.",
       variant: "wave",
       bodyColor: "#ff9600",
       fixed: true,
@@ -170,8 +170,8 @@ function buildSteps(hasPremiumAccess: boolean): TourStep[] {
       route: "/quizzes",
       title: "dentro do menu",
       text: hasPremiumAccess
-        ? "Meus quizzes, Comunidade e Desafios ficam aqui. Ver como funciona revê este passo a passo, Perfil é sua conta, Assinatura mostra seu Premium e Sair encerra a sessão."
-        : "Meus quizzes, Comunidade e Desafios ficam aqui. Ver como funciona revê este passo a passo, Perfil é sua conta, Assinar Premium libera tudo e Sair encerra a sessão.",
+        ? "Estudar, Comunidade e Desafios ficam aqui. Faça uma pergunta manda sua dúvida pra turma, Perfil é sua conta, Assinatura mostra seu Premium e Sair encerra a sessão."
+        : "Estudar, Comunidade e Desafios ficam aqui. Faça uma pergunta manda sua dúvida pra turma, Perfil é sua conta, Assinar Premium libera tudo e Sair encerra a sessão.",
       variant: "wave",
       bodyColor: "#58cc02",
       fixed: true,
@@ -408,7 +408,7 @@ const GuidedTour = () => {
     tourStorageKey,
   ]);
 
-  // Menu "Ver como funciona": rever o vídeo ou refazer o passo a passo.
+  // Rever o vídeo ou refazer o passo a passo pelo Ver como funciona da landing.
   useEffect(() => {
     const openChoice = () => setChoiceOpen(true);
     const openTour = () => start();

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Trophy, Timer, Crown } from "lucide-react";
 import {
   startQuizAttempt, finishQuizAttempt, fetchQuizRanking,
+  pauseQuizAttempt, resumeQuizAttempt,
   formatDuration, RankingRow,
 } from "@/lib/gamification";
 
@@ -18,6 +19,10 @@ interface FinishedTimer {
 interface StoredTimer {
   attemptId: string | null;
   startedAt: number;
+  /** Tempo só com o quiz aberto e visível, já acumulado. */
+  accumulatedMs: number;
+  /** Início do trecho visível atual; null = pausado/fora. */
+  segmentStartedAt: number | null;
   mode: TimerMode;
   pending?: boolean;
   runKind: TimerRunKind;
@@ -92,6 +97,15 @@ function readStoredTimer(storageKey: string): StoredTimer | null {
     return {
       attemptId: typeof stored.attemptId === "string" ? stored.attemptId : null,
       startedAt: stored.startedAt,
+      accumulatedMs:
+        typeof stored.accumulatedMs === "number" &&
+        Number.isFinite(stored.accumulatedMs) &&
+        stored.accumulatedMs >= 0
+          ? stored.accumulatedMs
+          : stored.finished
+            ? stored.finished.duration * 1000
+            : Math.max(0, Date.now() - stored.startedAt),
+      segmentStartedAt: null,
       mode: stored.mode,
       pending: Boolean(stored.pending),
       runKind:
@@ -163,11 +177,99 @@ export default function QuizTimerRanking({
   const initializedRunRef = useRef<number | null>(null);
   const finishKeyRef = useRef<string | null>(null);
   const storedRef = useRef<StoredTimer | null>(null);
+  const accumulatedMsRef = useRef(0);
+  const segmentStartedAtRef = useRef<number | null>(null);
+  const attemptIdRef = useRef<string | null>(null);
+  const modeRef = useRef<TimerMode>("local");
+  const startedAtRef = useRef<number | null>(null);
+  const finishedRef = useRef<FinishedTimer | null>(null);
+  const showResultRef = useRef(showResult);
+  const lastHeartbeatRef = useRef(0);
+  showResultRef.current = showResult;
+
+  const persistTimer = (patch: Partial<StoredTimer> = {}) => {
+    if (!storedRef.current) return;
+    const stored: StoredTimer = {
+      ...storedRef.current,
+      ...patch,
+      accumulatedMs: accumulatedMsRef.current,
+      segmentStartedAt: segmentStartedAtRef.current,
+    };
+    storedRef.current = stored;
+    writeStoredTimer(storageKey, stored);
+  };
+
+  const currentElapsedMs = () =>
+    accumulatedMsRef.current +
+    (segmentStartedAtRef.current
+      ? Math.max(0, Date.now() - segmentStartedAtRef.current)
+      : 0);
+
+  // Pausa na hora ao sair da tela, trocar de aba/app ou
+  // minimizar. O tempo fora nunca entra no acumulado.
+  const pauseTimer = (syncServer = true) => {
+    if (!segmentStartedAtRef.current) return;
+    accumulatedMsRef.current += Math.max(
+      0,
+      Date.now() - segmentStartedAtRef.current,
+    );
+    segmentStartedAtRef.current = null;
+    setElapsed(Math.floor(accumulatedMsRef.current / 1000));
+    persistTimer();
+    if (syncServer && attemptIdRef.current && modeRef.current === "ranking") {
+      void pauseQuizAttempt(attemptIdRef.current);
+    }
+  };
+
+  const resumeTimer = () => {
+    if (
+      segmentStartedAtRef.current ||
+      !startedAtRef.current ||
+      finishedRef.current ||
+      showResultRef.current ||
+      document.visibilityState !== "visible"
+    ) {
+      return;
+    }
+    segmentStartedAtRef.current = Date.now();
+    lastHeartbeatRef.current = Date.now();
+    persistTimer();
+    if (attemptIdRef.current && modeRef.current === "ranking") {
+      void resumeQuizAttempt(attemptIdRef.current);
+    }
+  };
 
   const questionSignature = questionIds.join("|");
   const storageKey =
     `quiz_timer_${quizId}_${sessionId || "base"}_${userId}`;
   const complete = accessibleCount > 0 && answeredCount >= accessibleCount;
+
+  useEffect(() => { attemptIdRef.current = attemptId; }, [attemptId]);
+  useEffect(() => { modeRef.current = mode; }, [mode]);
+  useEffect(() => { startedAtRef.current = startedAt; }, [startedAt]);
+  useEffect(() => { finishedRef.current = finished; }, [finished]);
+
+  // Sair do quiz pausa; voltar continua de onde parou.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") pauseTimer();
+      else resumeTimer();
+    };
+    const onPageHide = () => pauseTimer();
+    // Sem pause no blur: perder o foco da janela (notificacao,
+    // barra de endereco) com a pagina visivel congelava o
+    // cronometro em 00:00, porque o focus nem sempre volta.
+    // Quem pausa e a pagina escondida (visibility/pagehide).
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      pauseTimer();
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onPageHide);
+    };
+    // pause/resume leem refs; storageKey muda só com outro quiz.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey]);
 
   useEffect(() => { fetchQuizRanking(quizId).then(setRanking); }, [quizId]);
 
@@ -206,6 +308,8 @@ export default function QuizTimerRanking({
       stored.startedAt <= now + 60_000
     ) {
       if (stored.finished && complete) {
+        accumulatedMsRef.current = stored.finished.duration * 1000;
+        segmentStartedAtRef.current = null;
         storedRef.current = stored;
         setAttemptId(stored.attemptId);
         setStartedAt(stored.startedAt);
@@ -228,39 +332,55 @@ export default function QuizTimerRanking({
           stored.mode === "ranking" && !stored.attemptId && !pendingRequest
             ? { ...stored, mode: "local", pending: false }
             : stored;
+        // Volta para o quiz: continua do acumulado salvo, sem
+        // contar o tempo em que ficou fora.
+        accumulatedMsRef.current = resumed.accumulatedMs;
+        segmentStartedAtRef.current =
+          document.visibilityState === "visible" ? now : null;
+        lastHeartbeatRef.current = now;
         storedRef.current = resumed;
-        writeStoredTimer(storageKey, resumed);
+        persistTimer();
+        attemptIdRef.current = resumed.attemptId;
+        modeRef.current = resumed.mode;
+        startedAtRef.current = resumed.startedAt;
+        finishedRef.current = null;
         setAttemptId(resumed.attemptId);
         setStartedAt(resumed.startedAt);
-        setElapsed(Math.max(0, Math.floor((now - resumed.startedAt) / 1000)));
+        setElapsed(Math.floor(resumed.accumulatedMs / 1000));
         setFinished(null);
         setMode(resumed.mode);
+        if (resumed.attemptId && resumed.mode === "ranking" && segmentStartedAtRef.current) {
+          void resumeQuizAttempt(resumed.attemptId);
+        }
 
         if (pendingRequest) {
           pendingRequest.then((result) => {
             if (initializedRunRef.current !== runKey) return;
             if (!result) {
-              const local = { ...resumed, mode: "local" as TimerMode, pending: false };
-              storedRef.current = local;
-              writeStoredTimer(storageKey, local);
+              modeRef.current = "local";
+              persistTimer({ mode: "local", pending: false });
               setMode("local");
               return;
             }
             const serverStartedAt = Date.parse(result.started_at);
-            const confirmed: StoredTimer = {
-              ...resumed,
+            const confirmedStartedAt = Number.isFinite(serverStartedAt)
+              ? serverStartedAt
+              : resumed.startedAt;
+            attemptIdRef.current = result.attempt_id;
+            modeRef.current = "ranking";
+            startedAtRef.current = confirmedStartedAt;
+            persistTimer({
               attemptId: result.attempt_id,
-              startedAt: Number.isFinite(serverStartedAt)
-                ? serverStartedAt
-                : resumed.startedAt,
+              startedAt: confirmedStartedAt,
               mode: "ranking",
               pending: false,
-            };
-            storedRef.current = confirmed;
-            writeStoredTimer(storageKey, confirmed);
-            setAttemptId(confirmed.attemptId);
-            setStartedAt(confirmed.startedAt);
+            });
+            setAttemptId(result.attempt_id);
+            setStartedAt(confirmedStartedAt);
             setMode("ranking");
+            if (!segmentStartedAtRef.current) {
+              void pauseQuizAttempt(result.attempt_id);
+            }
           });
         }
         return;
@@ -272,6 +392,8 @@ export default function QuizTimerRanking({
     // Quiz já completo ao abrir, sem tentativa salva: não inventa
     // um tempo novo só para mostrar o resultado antigo.
     if (complete) {
+      accumulatedMsRef.current = 0;
+      segmentStartedAtRef.current = null;
       storedRef.current = null;
       setAttemptId(null);
       setStartedAt(null);
@@ -286,9 +408,15 @@ export default function QuizTimerRanking({
       runKind !== "retry-errors" &&
       !retryIncorrectOnly &&
       answeredCount === 0;
+    accumulatedMsRef.current = 0;
+    segmentStartedAtRef.current =
+      document.visibilityState === "visible" ? now : null;
+    lastHeartbeatRef.current = now;
     const initial: StoredTimer = {
       attemptId: null,
       startedAt: now,
+      accumulatedMs: 0,
+      segmentStartedAt: segmentStartedAtRef.current,
       mode: shouldRank ? "ranking" : "local",
       pending: shouldRank,
       runKind,
@@ -297,6 +425,10 @@ export default function QuizTimerRanking({
     };
     storedRef.current = initial;
     writeStoredTimer(storageKey, initial);
+    attemptIdRef.current = null;
+    modeRef.current = initial.mode;
+    startedAtRef.current = now;
+    finishedRef.current = null;
     setAttemptId(null);
     setStartedAt(now);
     setElapsed(0);
@@ -309,24 +441,29 @@ export default function QuizTimerRanking({
     startAttemptOnce(requestKey, quizId).then((result) => {
       if (initializedRunRef.current !== runKey) return;
       if (!result) {
-        const local: StoredTimer = { ...initial, mode: "local", pending: false };
-        storedRef.current = local;
-        writeStoredTimer(storageKey, local);
+        modeRef.current = "local";
+        persistTimer({ mode: "local", pending: false });
         setMode("local");
         return;
       }
       const serverStartedAt = Date.parse(result.started_at);
-      const confirmed: StoredTimer = {
-        ...initial,
+      const confirmedStartedAt = Number.isFinite(serverStartedAt)
+        ? serverStartedAt
+        : now;
+      attemptIdRef.current = result.attempt_id;
+      modeRef.current = "ranking";
+      startedAtRef.current = confirmedStartedAt;
+      persistTimer({
         attemptId: result.attempt_id,
-        startedAt: Number.isFinite(serverStartedAt) ? serverStartedAt : now,
+        startedAt: confirmedStartedAt,
         pending: false,
-      };
-      storedRef.current = confirmed;
-      writeStoredTimer(storageKey, confirmed);
-      setAttemptId(confirmed.attemptId);
-      setStartedAt(confirmed.startedAt);
+      });
+      setAttemptId(result.attempt_id);
+      setStartedAt(confirmedStartedAt);
       setMode("ranking");
+      if (!segmentStartedAtRef.current) {
+        void pauseQuizAttempt(result.attempt_id);
+      }
     });
     // answeredCount/accessibleCount são a foto da abertura da
     // rodada; mudar ao responder não pode reiniciar o relógio.
@@ -335,11 +472,45 @@ export default function QuizTimerRanking({
 
   useEffect(() => {
     if (!startedAt || finished || showResult) return;
-    const update = () =>
-      setElapsed(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    const update = () => {
+      // Autocorrecao: visivel e sem trecho aberto, retoma em vez
+      // de ficar parado no tempo acumulado.
+      if (!segmentStartedAtRef.current && document.visibilityState === "visible") {
+        resumeTimer();
+      }
+      const nowMs = Date.now();
+      // Checkpoint local a cada segundo: fechar o navegador de
+      // repente perde no máximo esse trecho, nunca conta fora.
+      if (
+        segmentStartedAtRef.current &&
+        nowMs - segmentStartedAtRef.current >= 1000
+      ) {
+        accumulatedMsRef.current += nowMs - segmentStartedAtRef.current;
+        segmentStartedAtRef.current = nowMs;
+        persistTimer();
+      }
+      setElapsed(Math.floor(currentElapsedMs() / 1000));
+      // Heartbeat do ranking: fecha e reabre o trecho no
+      // servidor para uma queda não contar o tempo fora.
+      if (
+        segmentStartedAtRef.current &&
+        attemptIdRef.current &&
+        modeRef.current === "ranking" &&
+        nowMs - lastHeartbeatRef.current >= 15000
+      ) {
+        lastHeartbeatRef.current = nowMs;
+        const id = attemptIdRef.current;
+        void pauseQuizAttempt(id).then(() => {
+          if (segmentStartedAtRef.current && attemptIdRef.current === id) {
+            void resumeQuizAttempt(id);
+          }
+        });
+      }
+    };
     update();
     const t = setInterval(update, 500);
     return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startedAt, finished, showResult]);
 
   // Ao abrir o resultado, congela o tempo. Rodada do ranking
@@ -347,10 +518,10 @@ export default function QuizTimerRanking({
   // final e preserva o ranking antigo.
   useEffect(() => {
     if (!showResult || !startedAt || finished) return;
-    const duration = Math.max(
-      0,
-      Math.floor((Date.now() - startedAt) / 1000),
-    );
+    // Resultado aberto congela: pausa local e o servidor fecha
+    // o trecho visível na finalização, sem tempo fora.
+    pauseTimer(false);
+    const duration = Math.floor(accumulatedMsRef.current / 1000);
     setElapsed(duration);
 
     if (mode === "local") {

@@ -163,7 +163,9 @@ serve(async (req) => {
           paymentStatus: session.payment_status
         });
         
-        if (session.payment_status !== 'paid') {
+        // Trial de 30 dias: checkout fecha sem pagamento agora
+        // (no_payment_required) e já libera Premium.
+        if (!['paid', 'no_payment_required'].includes(session.payment_status)) {
           log("Checkout ainda não foi pago completamente", { 
             status: session.payment_status 
           });
@@ -283,8 +285,8 @@ serve(async (req) => {
           email: customer.email
         });
         
-        // Atualizar usuário no Supabase apenas se a assinatura estiver ativa
-        if (subscription.status === 'active') {
+        // Ativa ou em trial de 30 dias: Premium liberado nos dois.
+        if (['active', 'trialing'].includes(subscription.status)) {
           await processSubscriptionForUser(
             supabaseClient, 
             stripe,
@@ -497,7 +499,7 @@ async function processSubscriptionForUser(
   const priceId = subscription.items.data[0]?.price.id;
   const allowedPriceIds = [
     Deno.env.get("STRIPE_PRICE_ID"),
-    Deno.env.get("STRIPE_PRICE_ID_ANNUAL") || "price_1UquqEHkkP9uJXtOgLp8mMRO",
+    Deno.env.get("STRIPE_PRICE_ID_ANNUAL") || "price_1Ur2aKHkkP9uJXtOTn3ONGzZ",
   ].filter(Boolean);
   if (!priceId || !allowedPriceIds.includes(priceId)) {
     throw new Error("Price Stripe não reconhecido para Premium");

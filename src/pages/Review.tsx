@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { RotateCcw, CheckCircle2, XCircle } from "lucide-react";
 import { fetchWrongQuestions, WrongQuestion } from "@/lib/gamification";
+import QuestionExplanation from "@/components/Question/QuestionExplanation";
 
 /** Revisão simples das questões que o aluno errou (lote de 10). */
 export default function Review() {
@@ -67,7 +68,7 @@ export default function Review() {
               })}
             </div>
             {picked !== null && q.explanation && (
-              <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">{q.explanation}</p>
+              <QuestionExplanation explanation={q.explanation} isVisible />
             )}
             {picked !== null && (
               <Button className="mt-4 bg-green-600 font-bold hover:bg-green-700"

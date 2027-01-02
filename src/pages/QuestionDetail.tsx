@@ -22,6 +22,7 @@ import {
   Flag,
   HelpCircle,
   MessageCircle,
+  MoreVertical,
   Paperclip,
   Pencil,
   Send,
@@ -38,6 +39,7 @@ import {
   Specialist,
   canModerateSubject,
   createAnswer,
+  displayQuestionTitle,
   fetchAnswers,
   fetchQuestion,
   fetchQuizAttachment,
@@ -97,6 +99,7 @@ const QuestionDetail = () => {
   const [editQuestionOpen, setEditQuestionOpen] = useState(false);
   const [editQuestionForm, setEditQuestionForm] = useState({ title: "", body: "" });
   const [deleteQuestionOpen, setDeleteQuestionOpen] = useState(false);
+  const [questionMenuOpen, setQuestionMenuOpen] = useState(false);
   const [editAnswerTarget, setEditAnswerTarget] = useState<CommunityAnswer | null>(null);
   const [editAnswerBody, setEditAnswerBody] = useState("");
   const [deleteAnswerTarget, setDeleteAnswerTarget] = useState<CommunityAnswer | null>(null);
@@ -152,7 +155,7 @@ const QuestionDetail = () => {
   }, [id, user?.id]);
 
   useEffect(() => {
-    if (question?.title) document.title = `${question.title} · Passei Fácil`;
+    if (question?.title) document.title = `${displayQuestionTitle(question.title, question.body)} · Passei Fácil`;
   }, [question?.title]);
 
   const onlineSpecialists = useSpecialistPresence({
@@ -450,7 +453,7 @@ const QuestionDetail = () => {
             <ArrowLeft className="mr-2 h-4 w-4" /> Perguntas e respostas
           </Link>
         </Button>
-        <ShareQuestionButton questionId={question.id} title={question.title} className="h-10 px-5" />
+        <ShareQuestionButton questionId={question.id} title={displayQuestionTitle(question.title, question.body)} className="h-10 px-5" />
       </div>
 
       <div className="mb-5">
@@ -463,8 +466,8 @@ const QuestionDetail = () => {
             <HelpCircle className="h-6 w-6" />
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-2xl font-extrabold leading-tight text-[#0B1F3A] sm:text-3xl">
-              {question.title}
+            <h1 className="font-display text-xl font-extrabold leading-tight text-[#0B1F3A] sm:text-2xl">
+              {displayQuestionTitle(question.title, question.body)}
             </h1>
             <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
               {question.subject && (
@@ -505,38 +508,54 @@ const QuestionDetail = () => {
               <span>· {relativeTime(question.created_at)}</span>
             </div>
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-1">
+          <div className="relative shrink-0">
             <button
-              onClick={() =>
-                user ? setReportTarget({ questionId: question.id }) : setLoginInvite("denunciar")
-              }
-              className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+              onClick={() => setQuestionMenuOpen((open) => !open)}
+              aria-label="Opções da pergunta"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
             >
-              <Flag className="h-3.5 w-3.5" /> Denunciar
+              <MoreVertical className="h-5 w-5" />
             </button>
-            {canEditQuestion && (
-              <>
-                <button
-                  onClick={() => {
-                    setEditQuestionForm({ title: question.title, body: question.body || "" });
-                    setEditQuestionOpen(true);
-                  }}
-                  className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-bold text-slate-500 hover:bg-green-50 hover:text-green-700"
-                >
-                  <Pencil className="h-3.5 w-3.5" /> Editar
-                </button>
-                <button
-                  onClick={() => setDeleteQuestionOpen(true)}
-                  className="flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-bold text-rose-500 hover:bg-rose-50"
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> Excluir
-                </button>
+            {questionMenuOpen && (
+              <div className="absolute right-0 top-10 z-20 w-44 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg">
                 {canModerate && !isQuestionAuthor && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-800 ring-1 ring-amber-300">
+                  <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-800 ring-1 ring-amber-300">
                     <ShieldCheck className="h-3 w-3" /> {isAdmin ? "Moderação da equipe" : "Moderação do especialista"}
                   </span>
                 )}
-              </>
+                <button
+                  onClick={() => {
+                    setQuestionMenuOpen(false);
+                    user ? setReportTarget({ questionId: question.id }) : setLoginInvite("denunciar");
+                  }}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-semibold text-slate-600 hover:bg-rose-50 hover:text-rose-600"
+                >
+                  <Flag className="h-4 w-4" /> Denunciar
+                </button>
+                {canEditQuestion && (
+                  <>
+                    <button
+                      onClick={() => {
+                        setQuestionMenuOpen(false);
+                        setEditQuestionForm({ title: question.title, body: question.body || "" });
+                        setEditQuestionOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-bold text-slate-600 hover:bg-green-50 hover:text-green-700"
+                    >
+                      <Pencil className="h-4 w-4" /> Editar
+                    </button>
+                    <button
+                      onClick={() => {
+                        setQuestionMenuOpen(false);
+                        setDeleteQuestionOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-bold text-rose-500 hover:bg-rose-50"
+                    >
+                      <Trash2 className="h-4 w-4" /> Excluir
+                    </button>
+                  </>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -556,7 +575,7 @@ const QuestionDetail = () => {
         <section className="mt-5 rounded-3xl border border-violet-200 bg-violet-50/70 p-5">
           <p className="flex flex-wrap items-center gap-2 font-display font-extrabold text-[#0B1F3A]">
             <Paperclip className="h-5 w-5 text-violet-600" />
-            Questão anexada{attachment.quiz_title ? ` de “${attachment.quiz_title}”` : " da prova"}
+            Questão anexada{attachment.quiz_title ? ` de “${attachment.quiz_title}”${attachment.subject ? ` · ${attachment.subject}` : ""}` : " da prova"}
           </p>
           {attachment.can_view_statement && attachment.statement ? (
             <>
@@ -582,9 +601,17 @@ const QuestionDetail = () => {
               O enunciado fica dentro da prova para quem tem acesso. A dúvida escrita acima é o que a comunidade responde.
             </p>
           )}
-          <Button asChild variant="outline" className="mt-3 rounded-full font-bold">
-            <Link to={`/quiz/${attachment.quiz_id}`}>Abrir a prova</Link>
-          </Button>
+          {(attachment.source_path || attachment.quiz_id) && (
+            <Button asChild variant="outline" className="mt-3 rounded-full font-bold">
+              <Link to={attachment.source_path || `/quiz/${attachment.quiz_id}`}>
+                {attachment.source_kind === "smart_study"
+                  ? "Abrir o Estudo Inteligente"
+                  : attachment.source_kind === "flashcard"
+                    ? "Abrir os flashcards"
+                    : "Abrir a prova"}
+              </Link>
+            </Button>
+          )}
         </section>
       )}
 

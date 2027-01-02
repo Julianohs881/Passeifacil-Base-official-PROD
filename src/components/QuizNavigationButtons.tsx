@@ -24,6 +24,7 @@ interface QuizNavigationButtonsProps {
   missingCount?: number;
   onGoFirstUnanswered?: () => void;
   hideNext?: boolean;
+  hidePrevious?: boolean;
   onRestart?: () => void;
   restartLabel?: string;
   restartDescription?: string;
@@ -41,6 +42,7 @@ const QuizNavigationButtons = ({
   missingCount = 0,
   onGoFirstUnanswered,
   hideNext = false,
+  hidePrevious = false,
   onRestart,
   restartLabel = "Refazer prova",
   restartDescription = "Suas respostas desta rodada serão apagadas.",
@@ -86,6 +88,7 @@ const QuizNavigationButtons = ({
   return (
     <>
       <div className={`flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-3 ${className}`}>
+        {!hidePrevious && (
         <Button
           variant="outline"
           size="lg"
@@ -97,6 +100,7 @@ const QuizNavigationButtons = ({
           <ArrowLeft size={20} className="mr-2" />
           Anterior
         </Button>
+        )}
         {onRestart && (
           <Button
             type="button"

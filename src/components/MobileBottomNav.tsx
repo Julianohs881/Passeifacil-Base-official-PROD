@@ -4,9 +4,10 @@ import { useAuth } from "@/context/AuthContext";
 
 // Barra inferior do celular para o aluno novo achar os 4 acessos principais
 // sem depender dos três risquinhos do topo. Some onde cobriria ação fixa:
-// landing/login/cadastro, responder quiz (botão Próxima), duelo/arquibancada
+// landing/login/cadastro, responder quiz e Estudo Inteligente (barra de ação
+// no rodapé, sobrando espaço pra responder), duelo/arquibancada
 // e telas admin. O respiro inferior do conteúdo fica no <main> do App.
-const HIDDEN_PREFIXES = ["/quiz/", "/duelo/", "/admin/", "/auth/"];
+const HIDDEN_PREFIXES = ["/quiz/", "/estudo-inteligente/", "/duelo/", "/admin/", "/auth/"];
 const HIDDEN_PATHS = new Set(["/", "/login", "/register", "/forgot-password", "/reset-password"]);
 
 const MobileBottomNav = () => {
@@ -27,7 +28,7 @@ const MobileBottomNav = () => {
       tourId: "criar-ia",
       icon: Sparkles,
       badge: null as string | null,
-      active: pathname === "/quizzes/new",
+      active: pathname === "/quizzes/new" || /^\/quizzes\/[^/]+\/edit$/.test(pathname),
       iconClass: "bg-[#58cc02] shadow-[0_3px_0_#46a302] group-active:shadow-[0_1px_0_#46a302]",
     },
     {
@@ -36,7 +37,7 @@ const MobileBottomNav = () => {
       tourId: "perguntas",
       icon: HelpCircle,
       badge: "grátis",
-      active: pathname === "/explore" && tab === "perguntas",
+      active: (pathname === "/explore" && tab === "perguntas") || pathname.startsWith("/explore/pergunta/"),
       iconClass: "bg-[#1cb0f6] shadow-[0_3px_0_#1899d6] group-active:shadow-[0_1px_0_#1899d6]",
     },
     {
@@ -45,7 +46,7 @@ const MobileBottomNav = () => {
       tourId: "desafios",
       icon: Trophy,
       badge: null,
-      active: pathname === "/desafios",
+      active: pathname === "/desafios" || pathname.startsWith("/duelo/"),
       iconClass: "bg-[#ff9600] shadow-[0_3px_0_#cc7800] group-active:shadow-[0_1px_0_#cc7800]",
     },
     {
@@ -89,10 +90,10 @@ const MobileBottomNav = () => {
                 </span>
               )}
             </span>
-            <span className="pf-type-card-title text-[11px] leading-none">{label}</span>
+            <span className="pf-type-card-title text-xs leading-none">{label}</span>
             {badge && (
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[8px] font-black uppercase leading-none tracking-wide ${
+                className={`rounded-full px-2 py-[3px] text-[10px] font-black uppercase leading-none tracking-wide ${
                   badge === "grátis" ? "bg-[#ddf4ff] text-[#1899d6]" : "bg-[#fff3c4] text-[#b77900]"
                 }`}
               >

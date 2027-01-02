@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BadgeCheck,
+  ChevronDown,
   CopyCheck,
   FileUp,
   Loader2,
@@ -27,7 +28,7 @@ import {
  * Repetida o sistema reconhece sozinho, sem gastar revisão. Questão
  * nova aprovada entra no banco e rende pontos.
  */
-export default function ExamSubmissionTab({ inModal = false }: { inModal?: boolean }) {
+export default function ExamSubmissionTab({ inModal = false, arquivoInicial }: { inModal?: boolean; arquivoInicial?: { name: string; type: string; dataUrl: string } }) {
   const { user } = useAuth();
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -42,6 +43,7 @@ export default function ExamSubmissionTab({ inModal = false }: { inModal?: boole
   const [rows, setRows] = useState<MyExamSubmission[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [knownSubjects, setKnownSubjects] = useState<string[]>([]);
+  const [enviosAbertos, setEnviosAbertos] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -54,6 +56,18 @@ export default function ExamSubmissionTab({ inModal = false }: { inModal?: boole
     void load();
     void fetchKnownSubjects().then(setKnownSubjects);
   }, [load]);
+
+  // Arquivo jogado na entrada única da home já entra aqui.
+  useEffect(() => {
+    if (!arquivoInicial) return;
+    let cancelled = false;
+    (async () => {
+      const blob = await (await fetch(arquivoInicial.dataUrl)).blob();
+      if (cancelled) return;
+      setFiles((current) => current.length ? current : [new File([blob], arquivoInicial.name, { type: arquivoInicial.type })]);
+    })();
+    return () => { cancelled = true; };
+  }, [arquivoInicial]);
 
   const pickFiles = (list: FileList | null) => {
     if (!list) return;
@@ -293,9 +307,26 @@ export default function ExamSubmissionTab({ inModal = false }: { inModal?: boole
       </section>
 
       <section>
-        <h3 className="font-display text-lg font-extrabold text-[#0B1F3A]">
-          Meus envios
-        </h3>
+        <button
+          type="button"
+          onClick={() => setEnviosAbertos((aberto) => !aberto)}
+          aria-expanded={enviosAbertos}
+          className="flex w-full items-center gap-2 text-left"
+        >
+          <h3 className="font-display text-lg font-extrabold text-[#0B1F3A]">
+            Meus envios
+          </h3>
+          {rows.length > 0 && (
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600">
+              {rows.length}
+            </span>
+          )}
+          <ChevronDown
+            className={`ml-auto h-5 w-5 text-slate-400 transition-transform ${enviosAbertos ? "rotate-180" : ""}`}
+          />
+        </button>
+        {enviosAbertos && (
+          <>
         {loadError && (
           <p className="mt-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
             Envio novo ainda não liberado nesta versão. Tenta mais tarde.
@@ -358,6 +389,8 @@ export default function ExamSubmissionTab({ inModal = false }: { inModal?: boole
             </article>
           ))}
         </div>
+          </>
+        )}
       </section>
     </div>
   );

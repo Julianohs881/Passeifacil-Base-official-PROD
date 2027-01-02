@@ -90,7 +90,14 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    // Sem explicar, a pessoa caia no cadastro/login sem saber por
+    // que (ex.: link do Estudo Inteligente) e perdia o destino.
+    const destino = `${location.pathname}${location.search}`;
+    const ehEstudo = location.pathname.startsWith("/estudo-inteligente/");
+    const para = ehEstudo
+      ? `/register?motivo=estudo-inteligente&retorno=${encodeURIComponent(destino)}`
+      : `/login?retorno=${encodeURIComponent(destino)}`;
+    return <Navigate to={para} replace state={{ from: destino, motivo: ehEstudo ? "estudo-inteligente" : "" }} />;
   }
 
   const isAdminRoute =

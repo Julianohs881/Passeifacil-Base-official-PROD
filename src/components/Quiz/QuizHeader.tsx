@@ -25,9 +25,9 @@ const QuizHeader: React.FC<QuizHeaderProps> = ({
   const navigate = useNavigate();
 
   return (
-    <div className="border-b-2 border-[#E5E5E5] bg-white px-4 py-4 font-sans">
+    <div className="border-b-2 border-[#E5E5E5] bg-white px-3 py-2.5 font-sans sm:px-4 sm:py-4">
       <div className="container mx-auto">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:gap-3 sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-2 sm:gap-4">
             <Button
               variant="ghost"
@@ -39,7 +39,7 @@ const QuizHeader: React.FC<QuizHeaderProps> = ({
               Voltar
             </Button>
             {title && (
-              <h1 className="min-w-0 break-words text-xl font-extrabold tracking-[-0.01em] text-[#3C3C3C] sm:truncate">
+              <h1 className="min-w-0 break-words text-base font-extrabold sm:text-xl tracking-[-0.01em] text-[#3C3C3C] sm:truncate">
                 {title}
               </h1>
             )}

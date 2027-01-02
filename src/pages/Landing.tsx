@@ -2,10 +2,12 @@ import { Link } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { Check, CreditCard, ShieldCheck, XCircle } from "lucide-react";
 import { useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 import PlanUpgradeDialog from "@/components/PlanUpgradeDialog";
-import MiniQuiz from "@/components/MiniQuiz";
+import EntradaLanding from "@/components/EntradaLanding";
 import PasseiCharacter from "@/components/PasseiCharacters";
 import { PASSEI_AVATARS, PasseiAvatarDrawing } from "@/components/PasseiAvatar";
+import { PROMOCAO_30_DIAS_ATIVA } from "@/lib/promotion";
 
 const PRICING_CONFIG = {
   monthlyPriceDisplay: "R$ 19,90",
@@ -30,11 +32,11 @@ const testimonials = [
   },
   {
     name: "Karolina",
-    text: "Juliano, seu método do Passei fácil foi incrível!! Me ajudou demais e acredito que tenha ajudado a todos que estavam! Foi a salvação, eu amei! Obrigadaa 👏🫶",
+    text: "O método do Passei Fácil foi incrível!! Me ajudou demais e acredito que tenha ajudado a todos que estavam! Foi a salvação, eu amei! Obrigadaa 👏🫶",
   },
   {
     name: "Mara",
-    text: "Olá Juliano, passando pra deixar meu agradecimento pelo suporte que tive através do passei fácil, desde que passei a usar o Quis só tive notas boas nas provas, foi de suma importância, muito obrigada mesmo e parabéns por ter criado esse suporte!!",
+    text: "Olá Passei Fácil, passando pra deixar meu agradecimento pelo suporte que tive através do passei fácil, desde que passei a usar o Quis só tive notas boas nas provas, foi de suma importância, muito obrigada mesmo e parabéns por ter criado esse suporte!!",
   },
   {
     name: "Elisa",
@@ -45,15 +47,31 @@ const testimonials = [
 const faqs = [
   {
     q: "Como funciona a assinatura?",
-    a: "A assinatura mensal de R$ 19,90 dá acesso aos recursos Premium do Passei Fácil, incluindo criação de quizzes, geração de questões por IA, acesso completo aos quizzes da comunidade e compartilhamento. A cobrança é feita mensalmente e você pode cancelar a qualquer momento.",
+    a: PROMOCAO_30_DIAS_ATIVA ? "No mensal, o Premium custa R$ 19,90 por mês. No anual, custa R$ 118,80 por ano no cartão, o equivalente a R$ 9,90 por mês. Na primeira assinatura no cartão, mensal ou anual, você tem 30 dias grátis. No Pix, o mensal é pago a cada 30 dias, sem trial e sem renovação automática." : "No mensal, o Premium custa R$ 19,90 por mês, no Pix ou no cartão. No anual, custa R$ 118,80 por ano no cartão, o equivalente a R$ 9,90 por mês. O cartão renova sozinho e você cancela quando quiser. No Pix, o mensal é pago a cada 30 dias, sem renovação automática.",
+  },
+  {
+    q: "O plano grátis pede cartão?",
+    a: "Não. Você cria a conta grátis sem cartão e já pode criar com o seu material, fazer perguntas grátis e duelar com um colega. Cartão só entra se você escolher assinar o Premium.",
+  },
+  ...(PROMOCAO_30_DIAS_ATIVA ? [{
+    q: "Se eu esquecer de cancelar os 30 dias grátis, cobra quanto?",
+    a: "Se não cancelar antes do fim dos 30 dias, cobra o plano que você escolheu: R$ 19,90 no mensal ou R$ 118,80 no anual. Cancelando dentro do período grátis, não cobra nada. Depois de cancelar, o acesso Premium continua até o fim do período já liberado ou pago.",
+  }] : []),
+  {
+    q: "A foto da minha prova fica pública para a turma?",
+    a: "Não. O material que você manda para criar seu quiz, flashcards ou Estudo Inteligente fica no seu estudo. Ele só vai para a Comunidade se você enviar uma prova por lá e ela for conferida e aprovada.",
+  },
+  {
+    q: "A IA pode errar a resposta?",
+    a: "Pode. Por isso cada questão tem explicação e, quando você erra, a Duda ajuda a entender aquela questão. Se continuar discordando do gabarito, você pode enviar a dúvida para os colegas em Perguntas, com a questão anexada e sem mostrar o gabarito.",
   },
   {
     q: "Posso cancelar quando quiser?",
-    a: "Sim! Você pode cancelar sua assinatura a qualquer momento através da sua conta. Após o cancelamento, você ainda terá acesso aos recursos até o final do período já pago. Não há taxas de cancelamento ou contratos de longo prazo.",
+    a: "Sim. Você cancela pela sua conta, sem taxa de cancelamento. O acesso Premium continua até o fim do período já pago ou liberado, e a assinatura não renova depois disso.",
   },
   {
     q: "Quais métodos de pagamento são aceitos?",
-    a: "Aceitamos pagamentos via Pix e cartão de crédito, com confirmação rápida para você começar a usar os recursos Premium sem esperar.",
+    a: PROMOCAO_30_DIAS_ATIVA ? "Pix e cartão de crédito. O cartão renova sozinho e tem 30 dias grátis na primeira assinatura. O Pix é pago a cada 30 dias, sem trial e sem renovação automática." : "Pix e cartão de crédito. O cartão renova sozinho, mensal ou anual, e você cancela quando quiser. O Pix é pago a cada 30 dias, sem renovação automática.",
   },
 ];
 
@@ -157,92 +175,93 @@ function LandingSection({
 const Landing = () => {
   const { user } = useAuth();
   const [isUpgradeDialogOpen, setIsUpgradeDialogOpen] = useState(false);
+  const [mostrarTodosDepoimentos, setMostrarTodosDepoimentos] = useState(false);
   const startTo = user ? "/quizzes" : "/register";
   const annualTo = user ? "/subscription?plano=premium-anual" : "/register?plano=premium-anual";   const monthlyTo = user ? "/subscription?plano=premium-mensal" : "/register?plano=premium-mensal";
 
   return (
     <div className="pf-landing">
       
-      <LandingSection
-        first
-        title="a prova está chegando?"
-        text="Com Passei Fácil você passa fácil. Pratique em questões, revise os erros e fixe de verdade — um pouco por dia."
-        kind="exam"
-      />
-      <LandingSection
-        title="passe sem estudar sozinho"
-        text="Treine um pouquinho por dia, com a sua turma junto e sem aquela tela chata de banco gigante."
-        kind="mission"
-      />
-      <LandingSection
-        title="a prova da turma vira treino"
-        text="Questões da matéria viram quiz rápido, com explicação na hora e revisão do que você errou."
-        kind="quiz"
-      />
-      <LandingSection
-        title="desafie um colega"
-        text="Duelo ao mesmo tempo, mesmas questões, conversinha dos bonequinhos e revanche quando perder."
-        kind="duel"
-      />
-      <LandingSection
-        title="tire dúvida com a turma"
-        text="Pergunte sobre a questão, responda um colega e aprenda explicando."
-        kind="community"
-      />
-      <LandingSection
-        title="mande a prova, a gente monta o quiz"
-        text="Foto ou PDF da prova entra para conferência e vira treino para você e para a turma."
-        kind="upload"
-      />
+      <section className="pf-landing-section pf-landing-hero">
+        <div className="pf-landing-section-inner">
+          <h1 className="pf-landing-title">a prova está chegando?</h1>
+          <p className="pf-landing-text">Foto ou PDF da prova, tema ou link da aula no YouTube viram quiz, flashcards e Estudo Inteligente pra você treinar, revisar os erros e fixar de verdade.</p>
+          <PhoneScene kind="exam" />
+        </div>
+      </section>
 
-      
-      <MiniQuiz />
+      <EntradaLanding />
 
-      <section className="pf-landing-section" id="como-funciona">
+      <section className="pf-landing-section pf-landing-compact">
+        <div className="pf-landing-section-inner pf-landing-wide">
+          <h2 className="pf-landing-title">estude com a turma, sem estudar sozinho</h2>
+          <div className="pf-landing-compact-grid">
+            <article className="pf-landing-compact-card">
+              <h3>Treine um pouquinho por dia</h3>
+              <p>Com a sua turma junto, sem aquela tela chata de banco gigante.</p>
+            </article>
+            <article className="pf-landing-compact-card">
+              <h3>a prova da turma vira treino</h3>
+              <p>Questões da matéria viram quiz rápido, com explicação na hora e revisão do que você errou. Foto ou PDF da prova entra para conferência e vira treino para você e para a turma.</p>
+            </article>
+            <article className="pf-landing-compact-card">
+              <h3>Desafie um colega da sua turma</h3>
+              <p>Vocês respondem as mesmas questões ao mesmo tempo, quem acertar mais e mais rápido ganha. Perdeu? Pede revanche. Travou numa questão? Pergunta pra turma, de graça.</p>
+            </article>
+          </div>
+          <a href="#testar" className="pf-landing-start-button">Testar com meu material</a>
+        </div>
+      </section>
+
+      <section className="pf-landing-section" id="planos">
+        <span id="como-funciona" aria-hidden="true" />
         <div className="pf-landing-section-inner pf-landing-wide">
           <h2 className="pf-landing-title">comece agora</h2>
-          <p className="pf-landing-text">No anual no cartão, Premium sai por metade. Pix continua no mensal.</p>
+          <p className="pf-landing-text">{PROMOCAO_30_DIAS_ATIVA ? "Volta às aulas: 30 dias grátis no cartão na primeira assinatura. Pix continua no mensal, sem trial." : "Comece grátis e assine quando quiser. No cartão renova sozinho; no Pix você paga a cada 30 dias."}</p>
           <div className="pf-landing-plans">
             <article className="pf-landing-plan pf-landing-plan-free">
               <h3>grátis</h3>
               <p className="pf-landing-plan-sub">Para criar e desafiar</p>
               <p className="pf-landing-price">R$ 0<span>/mês</span></p>
               <ul className="pf-landing-benefits">
-                <li><Check /> Criar quiz com IA</li>
-                <li><Check /> Duelo de quiz de usuário</li>
-                <li><Check /> Perguntas grátis</li>
-                <li><Check /> Assistir, torcer e palpitar</li>
-                <li><Check /> Mandar prova</li>
+                <li><Check /> Criar quiz, flashcards e Estudo Inteligente com seu material</li>
+                <li><Check /> Perguntas grátis pra turma</li>
+                <li><Check /> Duelo com um colega</li>
+                <li><Check /> Duda pra tirar dúvida da questão que você errou</li>
+                <li><Check /> Mandar prova da sua turma</li>
               </ul>
-              <Link to={startTo} className="pf-landing-start-button pf-landing-plan-button-outline">COMEÇAR GRÁTIS</Link>
+              <Link to={startTo} onClick={() => trackEvent("cta_start_click", { plano: "gratis" })} className="pf-landing-start-button pf-landing-plan-button-outline">COMEÇAR GRÁTIS</Link>
             </article>
             <article className="pf-landing-plan pf-landing-plan-featured">
               <span className="pf-landing-plan-badge">metade do preço</span>
               <h3>premium anual</h3>
-              <p className="pf-landing-plan-sub">Só no cartão · cancele quando quiser</p>
+              <p className="pf-landing-plan-sub">{PROMOCAO_30_DIAS_ATIVA ? "30 dias grátis no cartão · cancele quando quiser" : "No cartão · cancele quando quiser"}</p>
               <p className="pf-landing-price">R$ 9,90<span>/mês</span></p>
               <p className="pf-landing-plan-note"><span>Total: R$ 118,80/ano</span><span>Economia de R$ 120,00</span></p>
-              <p className="pf-landing-plan-fine">Cobrança anual recorrente. Cancele quando quiser.</p>
+              <p className="pf-landing-plan-fine">{PROMOCAO_30_DIAS_ATIVA ? "Sem cobrança hoje. Depois dos 30 dias, R$ 118,80/ano se não cancelar." : "R$ 118,80/ano no cartão, renova sozinho se não cancelar."}</p>
               <ul className="pf-landing-benefits">
-                <li><Check /> Tudo do Premium mensal</li>
+                <li><Check /> Tudo do grátis</li>
+                <li><Check /> Provas da turma na Comunidade</li>
+                <li><Check /> Duelo nas provas da Comunidade</li>
+                <li><Check /> Mais IA pra criar com seu material</li>
+                <li><Check /> Revisão dos seus erros</li>
                 <li><Check /> Sem pagar Pix todo mês</li>
-                <li><Check /> Provas e duelo liberados</li>
-                <li><Check /> Mais IA para criar quizzes</li>
               </ul>
-              <Link to={annualTo} className="pf-landing-start-button">ASSINAR ANUAL</Link>
+              <Link to={annualTo} onClick={() => trackEvent("cta_start_click", { plano: "anual" })} className="pf-landing-start-button">ASSINAR ANUAL</Link>
             </article>
             <article className="pf-landing-plan pf-landing-plan-monthly">
               <h3>premium mensal</h3>
-              <p className="pf-landing-plan-sub">Pix ou cartão</p>
+              <p className="pf-landing-plan-sub">{PROMOCAO_30_DIAS_ATIVA ? "30 dias grátis no cartão · Pix sem trial" : "Pix ou cartão · cancele quando quiser"}</p>
               <p className="pf-landing-price">R$ 19,90<span>/mês</span></p>
               <p className="pf-landing-plan-fine">R$ 238,80 em 12 meses</p>
               <ul className="pf-landing-benefits">
-                <li><Check /> Provas da comunidade</li>
-                <li><Check /> Duelo da comunidade</li>
-                <li><Check /> Mais IA para criar quizzes</li>
-                <li><Check /> Moedas para duelos</li>
+                <li><Check /> Tudo do grátis</li>
+                <li><Check /> Provas da turma na Comunidade</li>
+                <li><Check /> Duelo nas provas da Comunidade</li>
+                <li><Check /> Mais IA pra criar com seu material</li>
+                <li><Check /> Revisão dos seus erros</li>
               </ul>
-              <Link to={monthlyTo} className="pf-landing-start-button">ASSINAR MENSAL</Link>
+              <Link to={monthlyTo} onClick={() => trackEvent("cta_start_click", { plano: "mensal" })} className="pf-landing-start-button">ASSINAR MENSAL</Link>
             </article>
           </div>
           <div className="pf-landing-trust pf-landing-plans-trust">
@@ -260,7 +279,7 @@ const Landing = () => {
           <h2 className="pf-landing-title">depoimentos</h2>
           <p className="pf-landing-text">Quem estuda com o Passei Fácil conta como foi.</p>
           <div className="pf-landing-testimonials">
-            {testimonials.map((item, index) => (
+            {(mostrarTodosDepoimentos ? testimonials : testimonials.slice(0, 3)).map((item, index) => (
               <article key={item.name} className="pf-landing-testimonial">
                 <div className="pf-landing-testimonial-head">
                   <PasseiAvatarDrawing option={PASSEI_AVATARS[index % PASSEI_AVATARS.length]} className="h-14 w-14 shrink-0 rounded-full" label={item.name} />
@@ -273,6 +292,9 @@ const Landing = () => {
               </article>
             ))}
           </div>
+          <button type="button" className="pf-landing-secondary-button pf-landing-ver-mais" onClick={() => setMostrarTodosDepoimentos((v) => !v)}>
+            {mostrarTodosDepoimentos ? "Ver menos depoimentos" : "Ver mais depoimentos"}
+          </button>
         </div>
       </section>
 
@@ -293,7 +315,7 @@ const Landing = () => {
       <footer className="pf-landing-footer">
         <div>
           <span className="pf-landing-footer-logo"><img src="/logo-nunito.svg" alt="Passei Fácil" /></span>
-          <p>A plataforma que transforma a maneira como você estuda.</p>
+          <p>Com Passei Fácil você passa fácil.</p>
           <p>Pix e cartão · Cancele quando quiser</p>
         </div>
         <nav aria-label="Links rápidos">

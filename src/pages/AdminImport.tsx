@@ -409,7 +409,7 @@ const AdminImport = () => {
           className="mt-6 rounded-full bg-green-600 hover:bg-green-700"
           onClick={() => navigate("/quizzes")}
         >
-          Voltar para Meus Quizzes
+          Voltar para Estudar
         </Button>
       </div>
     );
@@ -421,7 +421,7 @@ const AdminImport = () => {
         to="/quizzes"
         className="inline-flex items-center gap-1 text-sm font-semibold text-green-700 hover:underline"
       >
-        <ArrowLeft className="h-4 w-4" /> Meus Quizzes
+        <ArrowLeft className="h-4 w-4" /> Estudar
       </Link>
       <h1 className="mt-3 text-3xl font-extrabold text-[#0B1F3A]">
         Importar questões em lote

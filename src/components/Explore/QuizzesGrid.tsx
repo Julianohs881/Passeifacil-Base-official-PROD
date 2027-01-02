@@ -9,14 +9,16 @@ interface QuizzesGridProps {
   onQuizClick: (quizId: string) => void;
   specialists?: Specialist[];
   onModerated?: () => void;
+  lista?: boolean;
 }
 
-const QuizzesGrid = ({ quizzes, loading, onQuizClick, specialists = [], onModerated }: QuizzesGridProps) => {
+const QuizzesGrid = ({ quizzes, loading, onQuizClick, specialists = [], onModerated, lista = false }: QuizzesGridProps) => {
   if (loading) {
     return (
-      <div className="grid gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3" aria-label="Carregando quizzes">
+      <div className="grid gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Carregando provas da Comunidade">
+        <span className="sr-only">Carregando provas da Comunidade...</span>
         {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="animate-pulse overflow-hidden rounded-[24px] border-2 border-[#e5e5e5] bg-white shadow-[0_5px_0_#e5e5e5]">
+          <div key={i} aria-hidden="true" className="animate-pulse overflow-hidden rounded-[24px] border-2 border-[#e5e5e5] bg-white shadow-[0_5px_0_#e5e5e5]">
             <div className="space-y-3 p-5">
               <div className="h-11 w-11 rounded-2xl bg-slate-200" />
               <div className="h-5 w-4/5 rounded-full bg-slate-200" />
@@ -44,9 +46,9 @@ const QuizzesGrid = ({ quizzes, loading, onQuizClick, specialists = [], onModera
   }
 
   return (
-    <div className="grid gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
+    <div className={lista ? "flex flex-col gap-2 transition-all duration-200" : "grid gap-5 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 transition-all duration-200"}>
       {quizzes.map((quiz) => (
-        <QuizExploreCard key={quiz.id} quiz={quiz} onQuizClick={onQuizClick} specialists={specialists} onModerated={onModerated} />
+        <QuizExploreCard key={quiz.id} quiz={quiz} onQuizClick={onQuizClick} specialists={specialists} onModerated={onModerated} lista={lista} />
       ))}
     </div>
   );

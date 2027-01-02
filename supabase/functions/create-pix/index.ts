@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std/http/server.ts";
 import { corsHeaders } from "../_shared/cors.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -7,19 +8,33 @@ serve(async (req) => {
     return new Response('ok', { headers: corsHeaders });
   }
   try {
-    // Recebe os dados enviados pelo frontend
-    const { user_id, email } = await req.json();
-    if (!user_id || !email) {
-      return new Response(JSON.stringify({
-        error: "user_id e email são obrigatórios"
-      }), {
-        status: 400,
-        headers: {
-          "Content-Type": "application/json",
-          ...corsHeaders
-        }
+    // Quem paga é o usuário logado do token, nunca o corpo da
+    // requisição: user_id/e-mail vindos do front poderiam apontar
+    // o Pix (external_reference) para outra conta.
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: "Entre na sua conta para pagar com Pix." }), {
+        status: 401,
+        headers: { "Content-Type": "application/json", ...corsHeaders }
       });
     }
+    const supabaseClient = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+      { auth: { persistSession: false } }
+    );
+    const { data: userData, error: userError } = await supabaseClient.auth.getUser(
+      authHeader.replace("Bearer ", "")
+    );
+    const user = userData?.user;
+    if (userError || !user?.id || !user?.email) {
+      return new Response(JSON.stringify({ error: "Entre na sua conta para pagar com Pix." }), {
+        status: 401,
+        headers: { "Content-Type": "application/json", ...corsHeaders }
+      });
+    }
+    const user_id = user.id;
+    const email = user.email;
     
     // Normaliza o secret colado no painel: remove espaços/quebras,
     // aspas em volta e um eventual prefixo "Bearer " duplicado.

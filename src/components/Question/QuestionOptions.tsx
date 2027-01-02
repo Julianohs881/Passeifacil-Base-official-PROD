@@ -39,14 +39,14 @@ const QuestionOptions: React.FC<QuestionOptionsProps> = ({
   return (
     // key por questão: alternativas remontam limpas ao trocar,
     // sem carregar verde/transição da questão anterior no celular.
-    <div key={question.id} className={trueFalse ? "mt-6 grid w-full grid-cols-2 gap-3" : "space-y-3 mt-6 w-full"} role="radiogroup" aria-label={trueFalse ? "Verdadeiro ou falso" : "Alternativas"}>
+    <div key={question.id} className={trueFalse ? "mt-4 grid w-full grid-cols-2 gap-2.5 sm:mt-6 sm:gap-3" : "mt-4 w-full space-y-2.5 sm:mt-6 sm:space-y-3"} role="radiogroup" aria-label={trueFalse ? "Verdadeiro ou falso" : "Alternativas"}>
       {question.options.map((option, index) => {
         const optionId = `option-${question.id}-${index}`;
         const isSelected = userAnswer === index;
         const isCorrectOption = question.correct_index === index;
 
         let optionClass =
-          "relative w-full cursor-pointer select-none break-words rounded-2xl border-2 border-b-4 border-[#E5E5E5] border-b-[#D9D9D9] bg-white p-4 text-[15px] font-semibold leading-relaxed text-[#4B4B4B] shadow-none transition-[border-color,transform] duration-100 [font-family:Nunito,system-ui,sans-serif] touch-manipulation [-webkit-tap-highlight-color:transparent] active:translate-y-[2px] active:border-b-2 sm:p-5 sm:text-base";
+          "relative w-full cursor-pointer select-none break-words rounded-2xl border-2 border-b-4 border-[#E5E5E5] border-b-[#D9D9D9] bg-white p-3 text-[15px] font-semibold leading-snug sm:leading-relaxed text-[#4B4B4B] shadow-none transition-[border-color,transform] duration-100 [font-family:Nunito,system-ui,sans-serif] touch-manipulation [-webkit-tap-highlight-color:transparent] active:translate-y-[2px] active:border-b-2 sm:p-5 sm:text-base";
 
         if (!isAnswered) {
           // Hover só onde existe mouse de verdade. No celular o
@@ -84,7 +84,7 @@ const QuestionOptions: React.FC<QuestionOptionsProps> = ({
             <div className={trueFalse ? "flex flex-col items-center gap-2 text-center" : "flex items-start"}>
               <div className="mr-3.5 flex-shrink-0">
                 <span
-                  className={`flex items-center justify-center rounded-full font-black shadow-none ${trueFalse ? "h-14 w-14 text-2xl" : "h-10 w-10 text-sm"} ${
+                  className={`flex items-center justify-center rounded-full font-black shadow-none ${trueFalse ? "h-11 w-11 text-xl sm:h-14 sm:w-14 sm:text-2xl" : "h-9 w-9 text-sm sm:h-10 sm:w-10"} ${
                     isAnswered && isCorrectOption
                       ? "bg-[#58CC02] text-white"
                       : isAnswered && isSelected
@@ -97,7 +97,7 @@ const QuestionOptions: React.FC<QuestionOptionsProps> = ({
                   {trueFalse ? trueFalse[index] : String.fromCharCode(65 + index)}
                 </span>
               </div>
-              <div className={`flex-1 pr-8 pt-2 leading-relaxed ${isAnswered && (isSelected || isCorrectOption) ? "font-extrabold text-[#3C3C3C]" : "font-semibold text-[#4B4B4B]"}`}>
+              <div className={`flex-1 pr-8 pt-1.5 leading-snug sm:pt-2 sm:leading-relaxed ${isAnswered && (isSelected || isCorrectOption) ? "font-extrabold text-[#3C3C3C]" : "font-semibold text-[#4B4B4B]"}`}>
                 {trueFalse ? trueFalseLabel(trueFalse[index]) : renderFormattedText(option)}
                 {isAnswered && isCorrectOption && (
                   <span className="ml-2 inline-flex rounded-full bg-[#58CC02] px-2 py-0.5 align-middle text-[11px] font-black text-white">
@@ -138,7 +138,7 @@ const QuestionOptions: React.FC<QuestionOptionsProps> = ({
           <PasseiCharacter
             variant={userAnswer === question.correct_index ? "correct" : "wrong"}
             bodyColor={userAnswer === question.correct_index ? "#58CC02" : "#1CB0F6"}
-            className="h-24 w-24 shrink-0 sm:h-28 sm:w-28"
+            className="h-16 w-16 shrink-0 sm:h-28 sm:w-28"
             label=""
           />
           <span>

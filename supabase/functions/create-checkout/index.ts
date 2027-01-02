@@ -3,6 +3,11 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
+// Promoção de 30 dias grátis no cartão: desligada em 02/01/2027 por
+// decisão do Juliano (ele ainda vai escolher início e fim). A função
+// continua pronta; religar exige true aqui e em src/lib/promotion.ts.
+const PROMOCAO_30_DIAS_ATIVA = false;
+
 // Constantes para CORS
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -60,7 +65,7 @@ serve(async (req) => {
     const requestBody = await req.json().catch(() => ({}));
     const plan = requestBody?.plan === "annual" ? "annual" : "monthly";
     const stripePriceId = plan === "annual"
-      ? (Deno.env.get("STRIPE_PRICE_ID_ANNUAL") || "price_1UquqEHkkP9uJXtOgLp8mMRO")
+      ? (Deno.env.get("STRIPE_PRICE_ID_ANNUAL") || "price_1Ur2aKHkkP9uJXtOTn3ONGzZ")
       : Deno.env.get("STRIPE_PRICE_ID");
     if (!stripePriceId) throw new Error("STRIPE_PRICE_ID não está configurada");
     logStep("Plano e Price ID do Stripe verificados", { plan });
@@ -105,8 +110,13 @@ serve(async (req) => {
         customerId = customers.data[0].id;
         logStep("Cliente encontrado no Stripe", { customerId });
       }
+      // Volta às aulas: 30 dias grátis só na primeira assinatura no
+      // cartão. Quem já assinou antes (qualquer status) não repete o
+      // trial; assina pagando normal. Pix não entra na promoção.
+      let trialDays = PROMOCAO_30_DIAS_ATIVA ? 30 : 0;
       if (customerId) {
         const subscriptions = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 10 });
+        if (subscriptions.data.length > 0) trialDays = 0;
         const active = subscriptions.data.find((s) => ["active", "trialing", "past_due"].includes(s.status));
         if (active) {
           await supabaseClient.from("profiles").update({
@@ -135,7 +145,7 @@ serve(async (req) => {
       if (customerSaveError) logStep("AVISO: customer nao gravado no perfil", { error: customerSaveError.message });
       
       // Criar sessão de checkout do Stripe usando o Price ID da variável de ambiente
-      logStep("Criando sessão de checkout", { plan });
+      logStep("Criando sessão de checkout", { plan, trialDays });
       const session = await stripe.checkout.sessions.create({
         customer: customerId,
         
@@ -147,9 +157,17 @@ serve(async (req) => {
         ],
         mode: "subscription",
         payment_method_types: ["card"],
+        // Campo de cupom na tela do Stripe (promoção futura).
+        allow_promotion_codes: true,
+        // Cartão é pedido já no começo do trial: se não cancelar em
+        // 30 dias, a cobrança entra sozinha no cartão salvo.
+        payment_method_collection: "always",
         client_reference_id: user.id,
-        metadata: { user_id: user.id, plan },
-        subscription_data: { metadata: { user_id: user.id, plan } },
+        metadata: { user_id: user.id, plan, promotion: trialDays ? "volta_aulas_30_dias" : "sem_trial" },
+        subscription_data: {
+          metadata: { user_id: user.id, plan, promotion: trialDays ? "volta_aulas_30_dias" : "sem_trial" },
+          ...(trialDays ? { trial_period_days: trialDays } : {}),
+        },
         success_url: `${req.headers.get("origin")}/success?subscription=success`,
         cancel_url: `${req.headers.get("origin")}/cancel?subscription=canceled`,
       });

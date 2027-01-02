@@ -14,7 +14,8 @@ import QuestionExplanation from "./Question/QuestionExplanation";
 import DeleteQuestionDialog from "./Question/DeleteQuestionDialog";
 import { useQuestionShare } from "./Question/useQuestionShare";
 import FormattedText from "./Question/FormattedText";
-import { ArrowRight, Flag } from "lucide-react";
+import { ArrowLeft, ArrowRight, Flag, Play } from "lucide-react";
+import { formatoMinuto, linkTrechoYoutube } from "@/lib/youtube";
 import { Button } from "@/components/ui/button";
 import { useAnswerStats } from "@/hooks/useAnswerStats";
 import AnswerStatsComponent from "./Question/AnswerStats";
@@ -109,10 +110,10 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
     handleCloseShareDialog
   } = useQuestionShare(question, isPROUser);
   return <div className={`flex flex-col ${showNextButton && onNextButton ? "pb-32 sm:pb-36" : ""}`}>
-      <Card className="mx-auto w-full max-w-3xl rounded-[1.75rem] border-2 border-[#E5E5E5] border-b-4 border-b-[#D9D9D9] bg-white p-5 font-sans shadow-none sm:p-8">
+      <Card className="mx-auto w-full max-w-3xl rounded-[1.75rem] border-2 border-[#E5E5E5] border-b-4 border-b-[#D9D9D9] bg-white p-4 font-sans shadow-none sm:p-8">
         {/* Linha discreta de orientação, sem card fixo tampando o enunciado.
             Com o cronômetro ativo, ele já mostra a questão atual no topo. */}
-        <div className="mb-5">
+        <div className="mb-3.5 sm:mb-5">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-semibold text-[#777777] sm:text-sm">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {!floatingTimerActive && (
@@ -143,13 +144,13 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
         </div>
         )}
 
-        <div className="mb-6 text-[17px] font-normal leading-[1.75] text-[#3C3C3C] [font-family:Nunito,system-ui,sans-serif] sm:text-lg">
+        <div className="mb-4 text-base font-normal leading-[1.6] text-[#3C3C3C] [font-family:Nunito,system-ui,sans-serif] sm:mb-6 sm:text-lg sm:leading-[1.75]">
           <FormattedText text={question.statement} />
         </div>
 
         {/* Exibir imagem da questão se existir */}
         {question.image_url && (
-          <div className="mb-6">
+          <div className="mb-4 sm:mb-6">
             <img
               src={question.image_url}
               alt="Imagem da questão"
@@ -167,17 +168,41 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
 
         <QuestionExplanation explanation={question.explanation} isVisible={isAnswered} />
 
+        {isAnswered && question.source_url && (
+          <a
+            href={linkTrechoYoutube(question.source_url, question.source_start_seconds)}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-full border-2 border-[#E5E5E5] px-3.5 py-1.5 text-xs font-extrabold text-[#46A302] hover:bg-[#D7FFB8]"
+          >
+            <Play className="h-3.5 w-3.5" /> Ver no vídeo · {formatoMinuto(question.source_start_seconds)}
+          </a>
+        )}
+
         {showNextButton && onNextButton && (
           <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-2 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:px-4 md:pl-[296px] md:pr-0">
             <div className="mx-auto w-full max-w-[816px] md:px-6">
-              <div className="pointer-events-auto mx-auto w-full max-w-3xl rounded-[1.75rem] border-2 border-[#E5E5E5] border-b-4 border-b-[#D9D9D9] bg-white p-2 shadow-none">
+              <div className="pointer-events-auto mx-auto flex w-full max-w-3xl items-stretch gap-2 rounded-[1.75rem] border-2 border-[#E5E5E5] border-b-4 border-b-[#D9D9D9] bg-white p-2 shadow-none">
+                {onPrevious && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={onPrevious}
+                    disabled={currentIndex === 0}
+                    aria-label="Ir para questão anterior"
+                    className="h-12 shrink-0 touch-manipulation rounded-2xl border-2 border-[#E5E5E5] border-b-4 border-b-[#D9D9D9] bg-white px-3 font-extrabold text-[#777777] shadow-none hover:bg-[#F7F7F7] hover:text-[#4B4B4B] active:translate-y-[2px] active:border-b-2 sm:h-14 sm:px-5"
+                  >
+                    <ArrowLeft className="mr-1.5 h-5 w-5" aria-hidden />
+                    Anterior
+                  </Button>
+                )}
                 <Button
                   type="button"
                   onClick={onNextButton}
-                  className="h-14 w-full touch-manipulation rounded-2xl border-b-4 border-b-[#46A302] bg-[#58CC02] text-base font-black uppercase tracking-wide text-white shadow-none transition duration-100 hover:bg-[#61E002] focus-visible:ring-[#58CC02] active:translate-y-[2px] active:border-b-2"
+                  className="h-12 min-w-0 flex-1 touch-manipulation sm:h-14 rounded-2xl border-b-4 border-b-[#46A302] bg-[#58CC02] text-base font-black uppercase tracking-wide text-white shadow-none transition duration-100 hover:bg-[#61E002] focus-visible:ring-[#58CC02] active:translate-y-[2px] active:border-b-2"
                 >
-                  {nextButtonLabel}
-                  <ArrowRight className="ml-2 h-5 w-5" />
+                  <span className="truncate">{nextButtonLabel}</span>
+                  <ArrowRight className="ml-2 h-5 w-5 shrink-0" aria-hidden />
                 </Button>
               </div>
             </div>
@@ -195,7 +220,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
 
         {/* Uma navegação só, dentro do card e com texto. */}
         {onPrevious && onNext && (
-          <div className="mt-6 border-t-2 border-[#E5E5E5] pt-5">
+          <div className="mt-4 border-t-2 border-[#E5E5E5] pt-4 sm:mt-6 sm:pt-5">
             <QuizNavigationButtons
               currentIndex={currentIndex}
               totalQuestions={totalQuestions}
@@ -207,6 +232,7 @@ const QuestionCard: React.FC<QuestionCardProps> = ({
               missingCount={missingCount}
               onGoFirstUnanswered={onGoFirstUnanswered}
               hideNext={showNextButton}
+              hidePrevious={showNextButton}
               onRestart={onRestart}
               restartLabel={restartLabel}
               restartDescription={restartDescription}

@@ -34,8 +34,8 @@
   ],
   "shortcuts": [
     {
-      "name": "Meus quizzes",
-      "short_name": "Quizzes",
+      "name": "Estudar",
+      "short_name": "Estudar",
       "url": "/quizzes?source=pwa-shortcut",
       "icons": [{ "src": "/pwa-icon.svg", "sizes": "512x512", "type": "image/svg+xml" }]
     },

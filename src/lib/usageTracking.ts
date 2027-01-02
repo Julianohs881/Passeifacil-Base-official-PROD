@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { trackEvent } from "./analytics";
 
 /**
  * Registro leve de uso para o painel do dono.
@@ -124,6 +125,16 @@ export async function recordUsageEvent(
   area: UsageArea,
   options?: { quizId?: string | null; quantity?: number }
 ): Promise<void> {
+  // Ativacao no GA: primeiro uso de IA ou primeira questao
+  // respondida neste aparelho, uma vez so.
+  if (eventType === "used_ai" || eventType === "answered_quiz_question") {
+    try {
+      if (!localStorage.getItem("pf_ativacao_ga")) {
+        localStorage.setItem("pf_ativacao_ga", "1");
+        trackEvent("activation", { tipo: eventType });
+      }
+    } catch { /* segue */ }
+  }
   if (trackingDisabled) return;
   try {
     const { error } = await db.rpc("record_app_usage_event", {
@@ -284,4 +295,117 @@ export async function fetchOwnerSubscribersDashboard(
   });
   if (error) throw error;
   return data as OwnerSubscribersDashboard;
+}
+
+/**
+ * KPIs comerciais do painel do dono (29/12/2026).
+ *
+ * Complementa os dois painéis acima sem duplicar: MRR normalizado
+ * (mensal R$ 19,90, anual R$ 9,90/mês pelo último pagamento registrado),
+ * ticket médio, pagantes sem trial nem manual, conversão da turma de
+ * 30 dias, churn estimado mínimo e base alimentada pelos alunos.
+ * Visitas, CAC e ativação não têm registro confiável e a tela mostra
+ * "sem registro", nunca zero inventado.
+ */
+export interface OwnerKpisDashboard {
+  generated_at: string;
+  active_paying: number;
+  active_trial: number;
+  active_manual: number;
+  monthly_count: number;
+  annual_count: number;
+  unknown_period_count: number;
+  mrr: number;
+  ticket_medio: number | null;
+  signups_30d: number;
+  signups_7d: number;
+  conversion_cohort_signups: number;
+  conversion_cohort_paid: number;
+  conversion_cohort_pct: number | null;
+  churned_30d: number;
+  churn_base_30d: number;
+  churn_pct_30d: number | null;
+  exam_submissions_30d: number;
+  exam_files_approved_30d: number;
+  questions_asked_30d: number;
+  questions_answered_30d: number;
+  community_answers_30d: number;
+  duels_created_30d: number;
+  duels_accepted_30d: number;
+}
+
+export async function fetchOwnerKpisDashboard(): Promise<OwnerKpisDashboard> {
+  const { data, error } = await db.rpc("get_owner_kpis_dashboard", {});
+  if (error) throw error;
+  return data as OwnerKpisDashboard;
+}
+
+/**
+ * CRM simples do painel do dono (29/12/2026). Só leitura: etapas do
+ * aluno, fila de ação do dia e lista de alunos. Nenhum disparo de
+ * mensagem. Origem do cadastro não é registrada e volta nula.
+ */
+export interface OwnerCrmQueueEntry {
+  name: string;
+  email: string;
+  end_date?: string | null;
+  signed_up_at?: string | null;
+  last_seen_at: string | null;
+  course?: string | null;
+  faculty?: string | null;
+}
+
+export interface OwnerCrmStudent {
+  name: string;
+  email: string;
+  stage: string;
+  plan: string;
+  end_date: string | null;
+  status: string | null;
+  signed_up_at: string;
+  last_seen_at: string | null;
+  course: string | null;
+  faculty: string | null;
+  course_year: string | null;
+  exam_subject?: string | null;
+  origin: string | null;
+  uploaded: boolean;
+  invited: boolean;
+  at_risk: boolean;
+  ambassador: boolean;
+  recovered: boolean;
+}
+
+export interface OwnerCrmDashboard {
+  generated_at: string;
+  stages: {
+    cadastro: number;
+    ativado: number;
+    trial: number;
+    pagante: number;
+    vencido: number;
+    manual: number;
+    risco: number;
+    recuperado: number;
+    embaixador: number;
+  };
+  queue: {
+    trial_ending_2d: OwnerCrmQueueEntry[];
+    pix_expiring_3d: OwnerCrmQueueEntry[];
+    inactive_paying_14d: OwnerCrmQueueEntry[];
+    not_activated: OwnerCrmQueueEntry[];
+    expired_not_renewed: OwnerCrmQueueEntry[];
+    recent_uploaders: OwnerCrmQueueEntry[];
+  };
+  students: OwnerCrmStudent[];
+}
+
+export async function fetchOwnerCrmDashboard(
+  limit: number = 50
+): Promise<OwnerCrmDashboard> {
+  const { data, error } = await db.rpc("get_owner_crm_dashboard", {
+    p_limit: limit,
+  });
+  if (error) throw error;
+  return data as OwnerCrmDashboard;
 }

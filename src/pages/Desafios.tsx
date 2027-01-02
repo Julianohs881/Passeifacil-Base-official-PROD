@@ -15,6 +15,7 @@ import {
   fetchMyDuels,
   fetchOpenDuelChallenges,
   fetchOpenDuelChallengesDetailed,
+  duelQuizLabel,
   fetchStudyStreak,
   duelCallExpired,
   isOpenDuelDuplicateError,
@@ -76,7 +77,6 @@ export default function Desafios() {
   const [createdLink, setCreatedLink] = useState<string | null>(null);
   const [createdSubject, setCreatedSubject] = useState<string>("");
   const [inviteCopied, setInviteCopied] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [decliningId, setDecliningId] = useState<string | null>(null);
   const [rematches, setRematches] = useState<Record<string, DuelRematchInfo | null>>({});
   const [openChallenges, setOpenChallenges] = useState<any[]>([]);
@@ -202,7 +202,7 @@ export default function Desafios() {
 
   const newDuel = async (opponentId?: string) => {
     if (!canPlayDuel) return;
-    setCreating(true); setError(null); setCreatedLink(null); setCopied(false); setInviteCopied(false);
+    setCreating(true); setError(null); setCreatedLink(null); setInviteCopied(false);
     const duelSubject = resolvedSubject();
     const { id, error: duelError } = await createDuelDetailed(duelSubject, opponentId, questionCount);
     setCreating(false);
@@ -243,10 +243,6 @@ export default function Desafios() {
     }
   };
 
-  const copyCreatedLink = async () => {
-    if (!createdLink) return;
-    setCopied(await copyText(createdLink));
-  };
   const createdInviteText = createdLink
     ? duelInviteText(createdSubject, createdLink)
     : "";
@@ -342,278 +338,124 @@ export default function Desafios() {
       <style>{duelMascotCss}</style>
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="pf-type-display text-4xl leading-none text-[#58cc02] sm:text-5xl">desafios</h1>
+          <h1 className="pf-type-display text-3xl leading-none text-[#58cc02] sm:text-4xl">desafios</h1>
           <p className="mt-2 text-sm font-bold text-[#777]">Desafie um colega e revise junto.</p>
         </div>
-        <PasseiCharacter variant="box" bodyColor="#58cc02" skinColor="#8d5524" hairColor="#3c3c3c" className="h-24 w-24 shrink-0 sm:h-32 sm:w-32" label="Personagem verde de luvas pronto para o duelo" />
+        <PasseiCharacter variant="box" bodyColor="#58cc02" skinColor="#8d5524" hairColor="#3c3c3c" className="h-16 w-16 shrink-0 sm:h-20 sm:w-20" label="Personagem verde de luvas pronto para o duelo" />
       </header>
-      <div className="rounded-[24px] border-2 border-[#e5e5e5] bg-white p-4 shadow-[0_5px_0_#58cc02] sm:p-5">
-        <div className="pf-type-card-title flex items-center gap-2 text-lg text-[#4b4b4b]">
-          <Swords className="h-6 w-6 text-green-600" /> Criar duelo da comunidade
-        </div>
-        <p className="mt-1 text-sm font-semibold text-[#777]">
-          Mesmas questões, ao mesmo tempo. 30s por questão.
-        </p>
-        {premiumGate && (
-          <div className="mt-2">
-            <DuelPremiumGate trial={trial} />
-          </div>
-        )}
-        <div className="mt-4 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tamanho do duelo">
-          {([
-            { count: 10 as DuelQuestionCount, title: "⚡ Rápido · 10", detail: "" },
-            { count: 25 as DuelQuestionCount, title: "🔥 Longo · 25", detail: "" },
-          ]).map((option) => (
-            <button key={option.count} type="button" role="radio"
-                    aria-checked={questionCount === option.count}
-                    onClick={() => setQuestionCount(option.count)}
-                    className={`rounded-2xl border-2 px-3 py-3 text-left transition ${
-                      questionCount === option.count
-                        ? "border-[#58cc02] bg-[#eaf9df] shadow-[0_4px_0_#58cc02]"
-                        : "border-[#e5e5e5] bg-white shadow-[0_4px_0_#e5e5e5] hover:border-[#84d8ff]"
-                    }`}>
-              <span className="pf-type-card-title block text-sm text-[#4b4b4b] sm:text-base">{option.title}</span>
-            </button>
-          ))}
-        </div>
-        <div className="mt-4 flex flex-col gap-3">
-          <div className="relative w-full">
-            <Input placeholder="Digite a matéria, ex.: Anatomia" value={subject}
-                   onChange={(e) => { setSubject(e.target.value); setShowSuggestions(true); }}
-                   onFocus={() => setShowSuggestions(true)}
-                   onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
-                   className="h-12 rounded-2xl border-2 border-[#e5e5e5] font-bold shadow-[0_3px_0_#e5e5e5]" autoComplete="off" />
-            {showSuggestions && visibleSuggestions.length > 0 && (
-              <ul className="mt-2 max-h-56 overflow-auto rounded-2xl border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#e5e5e5]">
-                {visibleSuggestions.map((sug) => (
-                  <li key={sug.subject}>
-                    <button type="button"
-                            className="block w-full px-4 py-2 text-left hover:bg-green-50"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => { setSubject(sug.subject); setShowSuggestions(false); }}>
-                      <span className="font-semibold text-slate-800">{sug.subject}</span>
-                      <span className="text-xs text-slate-500">
-                        {" "}· {sug.quizCount} prova{sug.quizCount === 1 ? "" : "s"}
-                      </span>
-                      {sug.quizTitles.length > 0 && (
-                        <span className="block truncate text-xs text-slate-500">
-                          {sug.quizTitles.join(" · ")}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <Button onClick={() => canPlayDuel ? newDuel() : navigate("/subscription")} disabled={creating || !trialLoaded}
-                  className={`pf-type-button h-12 w-full rounded-2xl transition active:translate-y-1 active:shadow-none ${canPlayDuel ? "bg-[#58cc02] shadow-[0_4px_0_#46a302] hover:bg-[#61e002]" : "border-2 border-[#ffc800] bg-[#fff8db] text-[#4b4b4b] shadow-[0_4px_0_#e0a800] hover:bg-[#fff1a8]"}`}>
-            {creating ? "Criando..." : !trialLoaded ? "Preparando..." : canPlayDuel ? "Criar duelo" : "👑 Assinar Premium"}
-          </Button>
-        </div>
-        {canPlayDuel && <p className="mt-2 text-center text-xs font-bold text-[#999]">Entrada 20 moedas · pote de 40</p>}
-        {error && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-        {createdLink && (
-          <div className="mt-3 rounded-xl bg-green-50 p-3">
-            <p className="text-sm font-bold text-green-800">Duelo criado. Mande o convite no grupo ou copie para o seu amigo:</p>
-            <p className="mt-1 max-w-full break-words rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-700 [overflow-wrap:anywhere]">{createdInviteText}</p>
-            <div className="mt-2 flex max-w-full flex-wrap gap-2">
-              <Input readOnly value={createdLink} onFocus={(e) => e.target.select()} className="h-11 min-w-0 basis-full break-all bg-white text-xs sm:basis-auto sm:flex-1" />
-              <Button onClick={copyCreatedLink} className="pf-type-button h-12 min-w-0 max-w-full flex-1 whitespace-normal rounded-2xl sm:flex-none bg-[#1cb0f6] shadow-[0_4px_0_#1899d6] transition hover:bg-[#35baf7] active:translate-y-1 active:shadow-none">
-                {copied ? <Check className="mr-2 h-4 w-4" /> : <Copy className="mr-2 h-4 w-4" />}
-                {copied ? "Copiado" : "Copiar link"}
-              </Button>
-              <a href={whatsappShareUrl(createdInviteText)} target="_blank" rel="noreferrer" className="min-w-0 max-w-full flex-1 sm:flex-none">
-                <Button className="pf-type-button h-12 w-full rounded-2xl bg-[#25d366] shadow-[0_4px_0_#128c4a] transition hover:bg-[#2ee06f] active:translate-y-1 active:shadow-none">
-                  <MessageCircle className="mr-2 h-4 w-4" /> WhatsApp
-                </Button>
-              </a>
-              <Button onClick={copyCreatedInvite} variant="outline" className="pf-type-button h-12 min-w-0 max-w-full flex-1 whitespace-normal rounded-2xl sm:flex-none border-2 border-[#e5e5e5] bg-white text-[#1899d6] shadow-[0_4px_0_#e5e5e5] active:translate-y-1 active:shadow-none">
-                {inviteCopied ? <Check className="mr-2 h-4 w-4" /> : <Copy className="mr-2 h-4 w-4" />}
-                {inviteCopied ? "Convite copiado" : "Copiar convite"}
-              </Button>
-              <Button onClick={shareCreatedInvite} variant="outline" className="pf-type-button h-12 min-w-0 max-w-full flex-1 whitespace-normal rounded-2xl sm:flex-none border-2 border-[#e5e5e5] bg-white text-[#1899d6] shadow-[0_4px_0_#e5e5e5] active:translate-y-1 active:shadow-none">
-                <Share2 className="mr-2 h-4 w-4" /> Compartilhar
-              </Button>
-              <Link to={createdLink.replace(window.location.origin, "")} className="min-w-0 max-w-full flex-1 sm:flex-none">
-                <Button variant="outline" className="pf-type-button h-12 w-full rounded-2xl border-2 border-[#e5e5e5] bg-white text-[#1899d6] shadow-[0_4px_0_#e5e5e5] active:translate-y-1 active:shadow-none">Abrir duelo</Button>
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {(<div className="mt-5 border-t-2 border-[#f0f0f0] pt-4">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-700">
-            <Users className="h-4 w-4" />{" "}
-            {subject.trim()
-              ? `Online fazendo ${subject.trim()}`
-              : "Online agora"}
-          </div>
-          {onlineNaMateria.length === 0 ? (
-            <p className="mt-2 text-sm text-slate-500">
-              {subject.trim()
-                ? canPlayDuel ? `Ninguém online fazendo ${subject.trim()} agora. Crie o duelo e mande o link para o seu amigo.` : `Ninguém online fazendo ${subject.trim()} agora.`
-                : canPlayDuel ? "Ninguém online agora. Crie o duelo e mande o link para o seu amigo." : "Ninguém online agora. Você pode assistir aos duelos da comunidade aqui embaixo."}
-            </p>
-          ) : (
-            <ul className="mt-2 space-y-2">
-              {onlineNaMateria.map((u) => (
-                <li key={u.id} className="flex items-center justify-between gap-2 rounded-2xl border-2 border-[#e5e5e5] bg-white px-3 py-2 shadow-[0_3px_0_#e5e5e5]">
-                  <span>
-                    <span className="font-semibold">🟢 {(u.name || "Aluno").split(" ")[0]}</span>
-                    {u.subjects.length > 0 && (
-                      <span className="block text-xs text-slate-500">
-                        {u.activity === "quiz" ? "Fazendo prova de " : "Em Desafios · "}
-                        {u.subjects.join(", ")}
-                      </span>
-                    )}
-                  </span>
-                  {canPlayDuel && u.canPlay !== false ? (
-                    <Button size="sm" disabled={creating} onClick={() => newDuel(u.id)}
-                            className="pf-type-button duel-pulse-ring shrink-0 rounded-2xl bg-[#58cc02] px-4 shadow-[0_4px_0_#46a302] transition hover:bg-[#61e002] active:translate-y-1 active:shadow-none">🥊 Desafiar agora</Button>
-                  ) : (
-                    <span className="shrink-0 text-right">
-                      {canPlayDuel ? (
-                        <span className="inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-800" title="Duelo da comunidade é Premium; pode assistir, torcer e palpitar">
-                          👀 assistindo
-                        </span>
-                      ) : (
-                        <button type="button" onClick={() => navigate("/subscription")} className="inline-block rounded-full border-2 border-[#ffc800] bg-[#fff8db] px-3 py-1 text-xs font-extrabold text-[#4b4b4b] shadow-[0_3px_0_#e0a800]" title="Duelo da comunidade é Premium; assistir, torcer e palpitar é liberado">
-                          👑 Assinar para jogar
-                        </button>
-                      )}
-                      <span className="mt-0.5 block text-[11px] font-semibold text-slate-500">
-                        {canPlayDuel ? "comunidade Premium · torce e palpita" : "assistir/torcer/palpitar liberado"}
-                      </span>
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>)}
-
-        {pendingDuels.length > 0 && (
-          <div className="mt-5">
-            <style>{duelMascotCss}</style>
-            <div className="text-sm font-bold text-slate-700">🥊 Chamadas de duelo</div>
-            <ul className="mt-2 space-y-3">
-              {pendingDuels.map((d) => {
-                const rematch = rematches[d.id] || null;
-                const creatorFirst = (d.creator_name || "Um amigo").split(" ")[0];
-                const opponentFirst = (d.opponent_name || "seu amigo").split(" ")[0];
-                // Eu sempre de verde, rival de laranja; criador à
-                // esquerda encarando o oponente à direita.
-                const creatorMood: MascotMood = rematch
-                  ? (rematch.creatorWon ? "win" : "bruised")
-                  : "waiting";
-                const opponentMood: MascotMood = rematch
-                  ? (rematch.creatorWon ? "bruised" : "win")
-                  : d.i_am_creator ? "ghost" : "waiting";
-                const bubble = rematch
-                  ? rematch.creatorWon
-                    ? `🏆 ${creatorFirst} ganhou a última e quer revanche!`
-                    : `🩹 ${creatorFirst} saiu machucado e quer revanche!`
-                  : d.i_am_creator
-                    ? "Vem pra luta! 🥊"
-                    : `${creatorFirst}: Eu te desafio! 🥊`;
-                const detail = rematch
-                  ? d.i_am_creator
-                    ? `Aguardando ${opponentFirst} aceitar a revanche`
-                    : "Aceite a revanche para começar ao mesmo tempo"
-                  : d.i_am_creator
-                    ? `Aguardando ${opponentFirst} aceitar · quando aceitar, a contagem começa para os dois`
-                    : (canPlayDuel || d.is_own_quiz) ? "Aceite para começar ao mesmo tempo" : "Duelo da comunidade é Premium. Você pode recusar ou assinar para aceitar.";
-                const acceptCall = !d.i_am_creator && (canPlayDuel || d.is_own_quiz);
-                return (
-                <li key={d.id}>
-                  <Link to={`/duelo/${d.id}`}
-                        onClick={(e) => {
-                          // Aceitar na chamada aceita de verdade,
-                          // sem precisar aceitar de novo na tela.
-                          if (acceptCall) { e.preventDefault(); void acceptOpen(d.id, Booleand.is_own_quiz); }
-                        }}
-                        className={`relative block overflow-hidden rounded-3xl px-4 pb-3 pt-4 transition hover:-translate-y-0.5 ${
-                          d.i_am_creator
-                            ? "border-2 border-[#e5e5e5] bg-white shadow-[0_5px_0_#84d8ff] hover:border-[#84d8ff]"
-                            : "border-2 border-[#58cc02] bg-white shadow-[0_5px_0_#58cc02]"
-                        }`}>
-                    <div className="pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-[#58cc02]" aria-hidden />
-                    <div className="speech-bubble relative mx-auto w-fit max-w-full rounded-2xl rounded-bl-sm bg-[#58cc02] px-3 py-1.5 text-center text-white shadow-[0_3px_0_#46a302]">
-                      <p className="truncate text-sm font-black leading-tight sm:text-base">{bubble}</p>
-                      <p className="truncate text-xs font-semibold text-green-50">
-                        {d.subject ? `Duelo de ${d.subject}` : "Duelo"} · {d.question_count || 10} questões · 30s por questão
-                      </p>
-                    </div>
-                    <div className="flex items-end justify-center gap-1" aria-hidden>
-                      <div className="-mb-5 origin-bottom scale-[0.58] sm:scale-[0.68]">
-                        <DuelMascot mood={creatorMood} variant={d.i_am_creator ? "green" : "orange"} />
-                      </div>
-                      <span className="mb-9 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-4 border-white bg-[#4b4b4b] text-xs font-black text-white shadow-[0_3px_0_#e5e5e5]">
-                        VS
-                      </span>
-                      <div className="-mb-5 origin-bottom scale-[0.58] sm:scale-[0.68]">
-                        <DuelMascot mood={opponentMood} variant={d.i_am_creator ? "orange" : "green"} flip />
-                      </div>
-                    </div>
-                    <div className="flex justify-between px-2 text-xs font-extrabold text-slate-600 sm:px-8">
-                      <span className="max-w-[45%] truncate">
-                        {d.i_am_creator ? "Você" : creatorFirst}
-                        {rematch ? (rematch.creatorWon ? " 🏆" : " 🩹") : ""}
-                      </span>
-                      <span className="max-w-[45%] truncate">
-                        {d.i_am_creator ? opponentFirst : "Você"}
-                        {rematch ? (rematch.creatorWon ? " 🩹" : " 🏆") : ""}
-                      </span>
-                    </div>
-                    <div className="mt-2.5 flex items-center justify-between gap-3">
-                      <span className="min-w-0 truncate text-xs font-bold text-amber-600">{detail}</span>
-                      <span className={`shrink-0 rounded-full px-4 py-2 text-sm font-extrabold ${
+      {pendingDuels.length > 0 && (
+        <div className="rounded-[24px] border-2 border-[#e5e5e5] bg-white p-4 shadow-[0_5px_0_#ffc800] sm:p-5">
+          <style>{duelMascotCss}</style>
+          <div className="text-sm font-bold text-slate-700">⏳ Pendências · chamadas de duelo</div>
+          <ul className="mt-2 space-y-3">
+            {pendingDuels.map((d) => {
+              const rematch = rematches[d.id] || null;
+              const creatorFirst = (d.creator_name || "Um amigo").split(" ")[0];
+              const opponentFirst = (d.opponent_name || "seu amigo").split(" ")[0];
+              // Eu sempre de verde, rival de laranja; criador à
+              // esquerda encarando o oponente à direita.
+              const creatorMood: MascotMood = rematch
+                ? (rematch.creatorWon ? "win" : "bruised")
+                : "waiting";
+              const opponentMood: MascotMood = rematch
+                ? (rematch.creatorWon ? "bruised" : "win")
+                : d.i_am_creator ? "ghost" : "waiting";
+              const bubble = rematch
+                ? rematch.creatorWon
+                  ? `🏆 ${creatorFirst} ganhou a última e quer revanche!`
+                  : `🩹 ${creatorFirst} saiu machucado e quer revanche!`
+                : d.i_am_creator
+                  ? "Vem pra luta! 🥊"
+                  : `${creatorFirst}: Eu te desafio! 🥊`;
+              const detail = rematch
+                ? d.i_am_creator
+                  ? `Aguardando ${opponentFirst} aceitar a revanche`
+                  : "Aceite a revanche para começar ao mesmo tempo"
+                : d.i_am_creator
+                  ? `Aguardando ${opponentFirst} aceitar · quando aceitar, a contagem começa para os dois`
+                  : (canPlayDuel || d.is_own_quiz) ? "Aceite para começar ao mesmo tempo" : "Duelo da comunidade é Premium. Você pode recusar ou assinar para aceitar.";
+              const acceptCall = !d.i_am_creator && (canPlayDuel || d.is_own_quiz);
+              return (
+              <li key={d.id}>
+                <Link to={`/duelo/${d.id}`}
+                      onClick={(e) => {
+                        // Aceitar na chamada aceita de verdade,
+                        // sem precisar aceitar de novo na tela.
+                        if (acceptCall) { e.preventDefault(); void acceptOpen(d.id, Boolean(d.is_own_quiz)); }
+                      }}
+                      className={`relative block overflow-hidden rounded-3xl px-4 pb-3 pt-4 transition hover:-translate-y-0.5 ${
                         d.i_am_creator
-                          ? "border-2 border-[#e5e5e5] bg-white text-[#1899d6] shadow-[0_3px_0_#e5e5e5]"
-                          : "bg-[#58cc02] text-white shadow-[0_4px_0_#46a302]"
+                          ? "border-2 border-[#e5e5e5] bg-white shadow-[0_5px_0_#84d8ff] hover:border-[#84d8ff]"
+                          : "border-2 border-[#58cc02] bg-white shadow-[0_5px_0_#58cc02]"
                       }`}>
-                        {d.i_am_creator ? "Abrir" : !(canPlayDuel || d.is_own_quiz) ? "👑 Assinar para aceitar" : acceptingOpenId === d.id ? "Aceitando..." : rematch ? "Aceitar revanche" : "Aceitar desafio"}
-                      </span>
-                    </div>
-                  </Link>
-                  <div className="mt-1.5 flex justify-end">
-                    {d.i_am_creator ? (
-                      <Button size="sm" variant="outline" disabled={decliningId === d.id}
-                              onClick={() => cancelCall(d.id)}
-                              className="border-2 border-slate-200 font-bold text-slate-600 hover:bg-slate-50">
-                        {decliningId === d.id ? "Cancelando..." : "Cancelar chamada"}
-                      </Button>
-                    ) : (
-                      <Button size="sm" variant="outline" disabled={decliningId === d.id}
-                              onClick={() => declineCall(d.id)}
-                              className="border-2 border-red-200 font-bold text-red-600 hover:bg-red-50">
-                        {decliningId === d.id ? "Recusando..." : rematch ? "Recusar revanche" : "Recusar desafio"}
-                      </Button>
-                    )}
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-[#58cc02]" aria-hidden />
+                  <div className="speech-bubble relative mx-auto w-fit max-w-full rounded-2xl rounded-bl-sm bg-[#58cc02] px-3 py-1.5 text-center text-white shadow-[0_3px_0_#46a302]">
+                    <p className="truncate text-sm font-black leading-tight sm:text-base">{bubble}</p>
+                    <p className="truncate text-xs font-semibold text-green-50">
+                      {d.subject ? `Duelo de ${d.subject}` : "Duelo"} · {d.question_count || 10} questões · 30s por questão
+                    </p>
                   </div>
-                </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-2 text-xs font-bold text-[#999]">
-        <span className="inline-flex items-center gap-1"><Flame className="h-4 w-4 text-[#ff9600]" />{streak ? `${streak.streak_days} dia${streak.streak_days === 1 ? "" : "s"} de sequência de estudos` : "Sua sequência de estudos"}</span>
-        <span className="inline-flex items-center gap-1"><Target className="h-4 w-4 text-[#58cc02]" />Meta de hoje: {streak ? `${Math.min(streak.answered_today, streak.daily_goal)}/${streak.daily_goal}` : "carregando..."}{streak && streak.answered_today >= streak.daily_goal ? " · meta batida" : ""}</span>
-      </div>
-      <DuelCoinsCard />
+                  <div className="flex items-end justify-center gap-1" aria-hidden>
+                    <div className="-mb-5 origin-bottom scale-[0.58] sm:scale-[0.68]">
+                      <DuelMascot mood={creatorMood} variant={d.i_am_creator ? "green" : "orange"} />
+                    </div>
+                    <span className="mb-9 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-4 border-white bg-[#4b4b4b] text-xs font-black text-white shadow-[0_3px_0_#e5e5e5]">
+                      VS
+                    </span>
+                    <div className="-mb-5 origin-bottom scale-[0.58] sm:scale-[0.68]">
+                      <DuelMascot mood={opponentMood} variant={d.i_am_creator ? "orange" : "green"} flip />
+                    </div>
+                  </div>
+                  <div className="flex justify-between px-2 text-xs font-extrabold text-slate-600 sm:px-8">
+                    <span className="max-w-[45%] truncate">
+                      {d.i_am_creator ? "Você" : creatorFirst}
+                      {rematch ? (rematch.creatorWon ? " 🏆" : " 🩹") : ""}
+                    </span>
+                    <span className="max-w-[45%] truncate">
+                      {d.i_am_creator ? opponentFirst : "Você"}
+                      {rematch ? (rematch.creatorWon ? " 🩹" : " 🏆") : ""}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between gap-3">
+                    <span className="min-w-0 truncate text-xs font-bold text-amber-600">{detail}</span>
+                    <span className={`shrink-0 rounded-full px-4 py-2 text-sm font-extrabold ${
+                      d.i_am_creator
+                        ? "border-2 border-[#e5e5e5] bg-white text-[#1899d6] shadow-[0_3px_0_#e5e5e5]"
+                        : "bg-[#58cc02] text-white shadow-[0_4px_0_#46a302]"
+                    }`}>
+                      {d.i_am_creator ? "Abrir" : !(canPlayDuel || d.is_own_quiz) ? "👑 Assinar para aceitar" : acceptingOpenId === d.id ? "Aceitando..." : rematch ? "Aceitar revanche" : "Aceitar desafio"}
+                    </span>
+                  </div>
+                </Link>
+                <div className="mt-1.5 flex justify-end">
+                  {d.i_am_creator ? (
+                    <Button size="sm" variant="outline" disabled={decliningId === d.id}
+                            onClick={() => cancelCall(d.id)}
+                            className="border-2 border-slate-200 font-bold text-slate-600 hover:bg-slate-50">
+                      {decliningId === d.id ? "Cancelando..." : "Cancelar chamada"}
+                    </Button>
+                  ) : (
+                    <Button size="sm" variant="outline" disabled={decliningId === d.id}
+                            onClick={() => declineCall(d.id)}
+                            className="border-2 border-red-200 font-bold text-red-600 hover:bg-red-50">
+                      {decliningId === d.id ? "Recusando..." : rematch ? "Recusar revanche" : "Recusar desafio"}
+                    </Button>
+                  )}
+                </div>
+              </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
       {(openChallenges.length > 0 || openChallengesError) && (
         <div id="convites-abertos" className="scroll-mt-24 rounded-[24px] border-2 border-[#e5e5e5] bg-white p-4 shadow-[0_5px_0_#1cb0f6] sm:p-5">
           <div className="pf-type-card-title flex items-center gap-2 text-lg text-[#4b4b4b]">
-            <Swords className="h-6 w-6 text-green-600" /> Convites abertos
+            <Swords className="h-6 w-6 text-green-600" /> ⏳ Pendências · convites abertos
           </div>
           <p className="mt-1 text-sm font-semibold text-[#777]">
-            Quem estava fazendo prova lançou o convite. Aceita e os dois jogam ao mesmo tempo.
-            Um convite por pessoa, vale por 2 horas. Duelo do quiz do colega é grátis.
+            Um convite por pessoa · vale 2h · duelo do quiz do colega é grátis.
           </p>
           {openChallengesError && openChallenges.length === 0 && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3">
@@ -635,8 +477,13 @@ export default function Desafios() {
                       ? `🥊 Seu convite aberto${o.subject ? ` em ${o.subject}` : ""} · aguardando alguém aceitar`
                       : `🥊 ${(o.creator_name || "Um aluno").split(" ")[0]} te desafia${o.subject ? ` em ${o.subject}` : ""}`}
                   </span>
+                  {duelQuizLabel(o) && (
+                    <span className="block text-xs font-bold text-slate-700">
+                      📚 {duelQuizLabel(o)}
+                    </span>
+                  )}
                   <span className="block text-xs font-bold text-slate-500">
-{o.question_count || 10} questões · 30s por questão · {o.is_own_quiz ? "duelo do quiz dele, grátis" : <>entrada 20 <PasseiCoin className="h-[1.15em] w-[1.15em]" /> de cada um · pote fecha em 40 no aceite</>}
+{o.question_count || 10} {/^flashcards\b/i.test(String(o.source_quiz_title || o.subject || "")) ? "cartões" : "questões"} · 30s por questão · {o.is_own_quiz ? "duelo do quiz dele, grátis" : <>entrada 20 <PasseiCoin className="h-[1.15em] w-[1.15em]" /> de cada um · pote fecha em 40 no aceite</>}
                   </span>
                 </span>
                 {o.is_mine ? (
@@ -687,9 +534,155 @@ export default function Desafios() {
         </div>
       )}
 
-      <Link to="/revisao" className="block rounded-[24px] border-2 border-[#e5e5e5] bg-white p-4 shadow-[0_5px_0_#58cc02] sm:p-5 hover:bg-green-50">
+      <div className="rounded-[24px] border-2 border-[#e5e5e5] bg-white p-4 shadow-[0_5px_0_#58cc02] sm:p-5">
         <div className="pf-type-card-title flex items-center gap-2 text-lg text-[#4b4b4b]">
-          <RotateCcw className="h-6 w-6 text-green-600" /> Revisar questões que errei
+          <Swords className="h-6 w-6 text-green-600" /> Criar duelo da comunidade
+        </div>
+        <p className="mt-1 text-sm font-semibold text-[#777]">
+          Premium 👑 · {questionCount} questões · 30s por questão
+        </p>
+        {premiumGate && (
+          <div className="mt-2">
+            <DuelPremiumGate trial={trial} />
+          </div>
+        )}
+        <div className="mt-4 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tamanho do duelo">
+          {([
+            { count: 10 as DuelQuestionCount, title: "⚡ Rápido · 10", detail: "" },
+            { count: 25 as DuelQuestionCount, title: "🔥 Longo · 25", detail: "" },
+          ]).map((option) => (
+            <button key={option.count} type="button" role="radio"
+                    aria-checked={questionCount === option.count}
+                    onClick={() => setQuestionCount(option.count)}
+                    className={`rounded-2xl border-2 px-3 py-3 text-left transition ${
+                      questionCount === option.count
+                        ? "border-[#58cc02] bg-[#eaf9df] shadow-[0_4px_0_#58cc02]"
+                        : "border-[#e5e5e5] bg-white shadow-[0_4px_0_#e5e5e5] hover:border-[#84d8ff]"
+                    }`}>
+              <span className="pf-type-card-title block text-sm text-[#4b4b4b] sm:text-base">{option.title}</span>
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 flex flex-col gap-3">
+          <div className="relative w-full">
+            <label className="mb-1 block text-xs font-extrabold text-[#777]">Matéria (opcional)</label>
+            <Input placeholder="Ex.: Anatomia" value={subject}
+                   onChange={(e) => { setSubject(e.target.value); setShowSuggestions(true); }}
+                   onFocus={() => setShowSuggestions(true)}
+                   onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+                   className="h-12 rounded-2xl border-2 border-[#e5e5e5] font-bold shadow-[0_3px_0_#e5e5e5]" autoComplete="off" />
+            {showSuggestions && visibleSuggestions.length > 0 && (
+              <ul className="mt-2 max-h-56 overflow-auto rounded-2xl border-2 border-[#e5e5e5] bg-white shadow-[0_4px_0_#e5e5e5]">
+                {visibleSuggestions.map((sug) => (
+                  <li key={sug.subject}>
+                    <button type="button"
+                            className="block w-full px-4 py-2 text-left hover:bg-green-50"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => { setSubject(sug.subject); setShowSuggestions(false); }}>
+                      <span className="font-semibold text-slate-800">{sug.subject}</span>
+                      <span className="text-xs text-slate-500">
+                        {" "}· {sug.quizCount} prova{sug.quizCount === 1 ? "" : "s"}
+                      </span>
+                      {sug.quizTitles.length > 0 && (
+                        <span className="block truncate text-xs text-slate-500">
+                          {sug.quizTitles.join(" · ")}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <Button onClick={() => canPlayDuel ? newDuel() : navigate("/subscription")} disabled={creating || !trialLoaded}
+                  className={`pf-type-button h-12 w-full rounded-2xl transition active:translate-y-1 active:shadow-none ${canPlayDuel ? "bg-[#58cc02] shadow-[0_4px_0_#46a302] hover:bg-[#61e002]" : "border-2 border-[#ffc800] bg-[#fff8db] text-[#4b4b4b] shadow-[0_4px_0_#e0a800] hover:bg-[#fff1a8]"}`}>
+            {creating ? "Criando..." : !trialLoaded ? "Preparando..." : canPlayDuel ? "Criar duelo" : "👑 Assinar Premium"}
+          </Button>
+        </div>
+        {error && <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {createdLink && (
+          <div className="mt-3 rounded-xl bg-green-50 p-3">
+            <p className="text-sm font-bold text-green-800">Duelo criado. Mande o convite para o seu amigo:</p>
+            <div className="mt-2 grid max-w-full grid-cols-2 gap-2">
+              <a href={whatsappShareUrl(createdInviteText)} target="_blank" rel="noreferrer" className="min-w-0">
+                <Button className="pf-type-button h-12 w-full rounded-2xl bg-[#25d366] px-2 text-[13px] leading-tight shadow-[0_4px_0_#128c4a] transition hover:bg-[#2ee06f] active:translate-y-1 active:shadow-none">
+                  <MessageCircle className="mr-1.5 h-4 w-4 shrink-0" /> WhatsApp
+                </Button>
+              </a>
+              <Button onClick={copyCreatedInvite} variant="outline" className="pf-type-button h-12 min-w-0 whitespace-normal rounded-2xl border-2 border-[#e5e5e5] bg-white px-2 text-[13px] leading-tight text-[#1899d6] shadow-[0_4px_0_#e5e5e5] active:translate-y-1 active:shadow-none">
+                {inviteCopied ? <Check className="mr-1.5 h-4 w-4 shrink-0" /> : <Copy className="mr-1.5 h-4 w-4 shrink-0" />}
+                {inviteCopied ? "Convite copiado" : "Copiar convite"}
+              </Button>
+              <Button onClick={shareCreatedInvite} variant="outline" className="pf-type-button h-12 min-w-0 whitespace-normal rounded-2xl border-2 border-[#e5e5e5] bg-white px-2 text-[13px] leading-tight text-[#1899d6] shadow-[0_4px_0_#e5e5e5] active:translate-y-1 active:shadow-none">
+                <Share2 className="mr-1.5 h-4 w-4 shrink-0" /> Compartilhar
+              </Button>
+              <Link to={createdLink.replace(window.location.origin, "")} className="min-w-0">
+                <Button variant="outline" className="pf-type-button h-12 w-full rounded-2xl border-2 border-[#e5e5e5] bg-white px-2 text-[13px] leading-tight text-[#1899d6] shadow-[0_4px_0_#e5e5e5] active:translate-y-1 active:shadow-none">Abrir duelo</Button>
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {(<div className="mt-5 border-t-2 border-[#f0f0f0] pt-4">
+          {onlineNaMateria.length === 0 ? (
+            <p className="text-xs font-semibold text-slate-400">
+              ⚪ Ninguém online{subject.trim() ? ` fazendo ${subject.trim()}` : ""} agora{canPlayDuel ? " · crie o duelo e mande o link" : " · assistir, torcer e palpitar é grátis"}.
+            </p>
+          ) : (<>
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-700">
+            <Users className="h-4 w-4" />{" "}
+            {subject.trim()
+              ? `Online fazendo ${subject.trim()}`
+              : "Online agora"}
+          </div>
+            <ul className="mt-2 space-y-2">
+              {onlineNaMateria.map((u) => (
+                <li key={u.id} className="flex items-center justify-between gap-2 rounded-2xl border-2 border-[#e5e5e5] bg-white px-3 py-2 shadow-[0_3px_0_#e5e5e5]">
+                  <span>
+                    <span className="font-semibold">🟢 {(u.name || "Aluno").split(" ")[0]}</span>
+                    {u.subjects.length > 0 && (
+                      <span className="block text-xs text-slate-500">
+                        {u.activity === "quiz" ? "Fazendo prova de " : "Em Desafios · "}
+                        {u.subjects.join(", ")}
+                      </span>
+                    )}
+                  </span>
+                  {canPlayDuel && u.canPlay !== false ? (
+                    <Button size="sm" disabled={creating} onClick={() => newDuel(u.id)}
+                            className="pf-type-button duel-pulse-ring shrink-0 rounded-2xl bg-[#58cc02] px-4 shadow-[0_4px_0_#46a302] transition hover:bg-[#61e002] active:translate-y-1 active:shadow-none">🥊 Desafiar agora</Button>
+                  ) : (
+                    <span className="shrink-0 text-right">
+                      {canPlayDuel ? (
+                        <span className="inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-800" title="Duelo da comunidade é Premium; pode assistir, torcer e palpitar">
+                          👀 assistindo
+                        </span>
+                      ) : (
+                        <button type="button" onClick={() => navigate("/subscription")} className="inline-block rounded-full border-2 border-[#ffc800] bg-[#fff8db] px-3 py-1 text-xs font-extrabold text-[#4b4b4b] shadow-[0_3px_0_#e0a800]" title="Duelo da comunidade é Premium; assistir, torcer e palpitar é liberado">
+                          👑 Assinar para jogar
+                        </button>
+                      )}
+                      <span className="mt-0.5 block text-[11px] font-semibold text-slate-500">
+                        {canPlayDuel ? "comunidade Premium · torce e palpita" : "assistir/torcer/palpitar liberado"}
+                      </span>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>)}
+        </div>)}
+
+      </div>
+
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-2 text-xs font-bold text-[#999]">
+        <span className="inline-flex items-center gap-1"><Flame className="h-4 w-4 text-[#ff9600]" />{streak ? `${streak.streak_days} dia${streak.streak_days === 1 ? "" : "s"} de sequência de estudos` : "Sua sequência de estudos"}</span>
+        <span className="inline-flex items-center gap-1"><Target className="h-4 w-4 text-[#58cc02]" />Meta de hoje: {streak ? `${Math.min(streak.answered_today, streak.daily_goal)}/${streak.daily_goal}` : "carregando..."}{streak && streak.answered_today >= streak.daily_goal ? " · meta batida" : ""}</span>
+      </div>
+      <DuelCoinsCard />
+
+      <Link to="/revisao" className="block rounded-[20px] border-2 border-[#e5e5e5] bg-white px-4 py-3 shadow-[0_4px_0_#e5e5e5] hover:bg-green-50">
+        <div className="pf-type-card-title flex items-center gap-2 text-base text-[#4b4b4b]">
+          <RotateCcw className="h-5 w-5 text-green-600" /> Revisar questões que errei
         </div>
         <p className="mt-1 text-sm font-semibold text-[#777]">Lote de 10 questões erradas para fixar antes da prova.</p>
       </Link>

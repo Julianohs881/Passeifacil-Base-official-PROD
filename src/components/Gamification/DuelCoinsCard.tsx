@@ -46,23 +46,35 @@ export default function DuelCoinsCard() {
   if (!wallet) return null;
   const held = wallet.held_entry_coins;
 
-  // Saldo compacto em 1 linha; extrato e regras só atrás de um toque.
+  // Caixa de moedas escondida: só um link discreto "Ver moedas".
+  // Saldo, extrato e regras só aparecem depois do clique.
+  if (!showDetails) {
+    return (
+      <div className="flex justify-center">
+        <button type="button" aria-expanded={false}
+                onClick={() => setShowDetails(true)}
+                className="inline-flex items-center gap-1.5 px-2 py-1 text-xs font-bold text-[#999] hover:text-[#1899d6]">
+          <PasseiCoin className="h-4 w-4" /> Ver moedas
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="rounded-[20px] border-2 border-[#e5e5e5] bg-white px-3 py-2 shadow-[0_4px_0_#ffc800]">
       <div className="flex items-center justify-between gap-3">
         <p className="min-w-0 pf-type-card-title truncate text-sm text-[#4b4b4b]">
           <PasseiCoin animated className="h-7 w-7" /> {wallet.balance} moedas
-          <span className="font-semibold text-slate-500">
-            {" "}· entrada {wallet.entry_coins} · pote de {wallet.entry_coins * 2} por duelo
-            {held > 0
-              ? ` · 🔒 ${held} travadas em ${Math.max(1, Math.round(held / wallet.entry_coins))} duelo${held > wallet.entry_coins ? "s" : ""}`
-              : ""}
-          </span>
+          {held > 0 && (
+            <span className="font-semibold text-slate-500">
+              {" "}· 🔒 {held} travadas em {Math.max(1, Math.round(held / wallet.entry_coins))} duelo{held > wallet.entry_coins ? "s" : ""}
+            </span>
+          )}
         </p>
         <Button size="sm" variant="outline" className="pf-type-button h-8 shrink-0 rounded-xl border-2 border-[#e5e5e5] bg-white px-3 text-[11px] text-[#1899d6] shadow-[0_3px_0_#e5e5e5] active:translate-y-0.5 active:shadow-none"
                 aria-expanded={showDetails}
-                onClick={() => setShowDetails((v) => !v)}>
-          {showDetails ? "Fechar" : "Extrato e regras"}
+                onClick={() => setShowDetails(false)}>
+          Fechar
         </Button>
       </div>
       {wallet.balance < wallet.entry_coins && (
@@ -149,13 +161,13 @@ export function DuelCoinPot({ duelId }: { duelId: string }) {
         : mine === "refunded"
           ? `↩️ Entrada devolvida: suas ${state.entry_coins} moedas voltaram.`
           : state.pot_coins >= state.entry_coins * 2
-            ? `Pote de ${state.pot_coins} moedas: ${state.entry_coins} de cada jogador. Vencedor leva tudo, empate nos acertos decide no tempo.`
-            : `Entrada de ${state.entry_coins} moedas por jogador · pote de ${state.entry_coins * 2} quando o amigo aceitar.`;
+            ? `Pote de ${state.pot_coins} moedas · vencedor leva tudo`
+            : `Entrada de ${state.entry_coins} moedas · pote de ${state.entry_coins * 2}`;
 
   return (
     <p className="mx-auto mt-3 w-fit max-w-full rounded-full border-2 border-[#ffe28a] bg-[#fff8db] px-4 py-1.5 text-center text-sm font-extrabold text-[#8a6d00] shadow-[0_3px_0_#ffe28a]">
       <PasseiCoin animated className="mr-1.5 h-6 w-6" />{text}
-      {mine === "held" && <> · seu saldo livre: {state.balance} <PasseiCoin className="h-[1.15em] w-[1.15em]" /></>}
+      {mine === "held" && <> · saldo: {state.balance} <PasseiCoin className="h-[1.15em] w-[1.15em]" /></>}
     </p>
   );
 }

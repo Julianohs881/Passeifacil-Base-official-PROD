@@ -247,6 +247,21 @@ export function deriveQuestionTitle(question: string): string {
   return `${(lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trim()}...`;
 }
 
+/**
+ * Título para mostrar no card. Título antigo gravado cortado no meio da
+ * palavra (ex.: 200 caracteres sem reticências) não vai para a tela:
+ * quando o título é só o começo do corpo e o corpo continua, mostra o
+ * começo do corpo cortado numa palavra inteira, com reticências.
+ */
+export function displayQuestionTitle(title: string, body?: string | null): string {
+  const cleanTitle = (title || "").trim().replace(/\s+/g, " ");
+  const cleanBody = (body || "").trim().replace(/\s+/g, " ");
+  if (cleanBody && cleanTitle && cleanBody.length > cleanTitle.length && cleanBody.startsWith(cleanTitle.replace(/\.\.\.$/, "").trim())) {
+    return deriveQuestionTitle(cleanBody);
+  }
+  return cleanTitle;
+}
+
 /** Verdadeiro quando o título veio do começo do corpo, para não repetir o texto na lista. */
 export function isTitleDerivedFromBody(title: string, body: string): boolean {
   const cleanBody = (body || "").trim().replace(/\s+/g, " ");
@@ -276,6 +291,7 @@ export async function createQuestion(input: {
   course: string;
   quizId?: string | null;
   quizQuestionId?: string | null;
+  sourceKind?: string | null;
 }): Promise<{ id: string; error?: string } | null> {
   const question = input.question.trim();
   const payload = {
@@ -286,17 +302,19 @@ export async function createQuestion(input: {
     course: input.course.trim().replace(/\s+/g, " "),
   };
   if (input.quizId && input.quizQuestionId) {
-    const { data, error } = await db.rpc("create_community_question_with_attachment", {
+    // Com questao de origem, publicar sem anexo e bug: se o
+    // anexo falhar, nao publica solto e o aluno tenta de novo.
+    const { data, error } = await db.rpc("create_community_question_with_attachment_v2", {
       p_title: payload.title,
       p_body: payload.body,
       p_subject: payload.subject,
       p_course: payload.course,
+      p_source_kind: input.sourceKind || "quiz",
       p_quiz_id: input.quizId,
-      p_quiz_question_id: input.quizQuestionId,
+      p_source_item_id: input.quizQuestionId,
     });
     if (!error && data) return { id: data as string };
-    if (error && /duplicad/i.test(error.message || "")) return { id: "", error: error.message };
-    // Sem a migration nova, publica a dúvida e tenta anexar depois.
+    return { id: "", error: error?.message || "Não foi possível publicar com a questão anexada" };
   }
   const { data, error } = await db
     .from("community_questions")
@@ -304,19 +322,11 @@ export async function createQuestion(input: {
     .select("id")
     .single();
   if (error) return { id: "", error: error.message || "Não foi possível publicar" };
-  if (input.quizId && input.quizQuestionId) {
-    await db.from("community_question_quiz_attachments").insert({
-      question_id: data.id,
-      quiz_id: input.quizId,
-      quiz_question_id: input.quizQuestionId,
-      attached_by: input.userId,
-    });
-  }
   return data;
 }
 
 export interface QuizQuestionAttachment {
-  quiz_id: string;
+  quiz_id: string | null;
   quiz_question_id: string;
   quiz_title: string;
   subject: string;
@@ -324,6 +334,8 @@ export interface QuizQuestionAttachment {
   statement: string | null;
   options: string[] | null;
   image_url: string | null;
+  source_kind?: string | null;
+  source_path?: string | null;
 }
 
 /** Questão de prova anexada. Enunciado só volta para quem pode ver a prova. */

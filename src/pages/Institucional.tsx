@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import SupportForm from "@/components/SupportForm";
 
 const Pagina = ({ titulo, children }: { titulo: string; children: React.ReactNode }) => (
   <div className="min-h-screen bg-[#F6F8FB]">
@@ -33,19 +34,13 @@ export const Sobre = () => (
 );
 
 export const Contato = () => (
-  <Pagina titulo="Contato">
+  <Pagina titulo="Ajuda e suporte">
+    <SupportForm />
     <p>
-      Precisa de ajuda com sua conta, assinatura ou com algum quiz? Fale com a gente
-      pelos canais abaixo.
-    </p>
-    <p>
-      Se você já tem conta, entre na plataforma e confira também a página de{" "}
-      <Link to="/subscription" className="font-semibold text-green-700 hover:underline">assinatura</Link>{" "}
-      para gerenciar seu plano.
-    </p>
-    <p>
-      Para dúvidas frequentes sobre assinatura, cancelamento e formas de pagamento,
-      veja as perguntas frequentes na{" "}
+      Para gerenciar seu plano, confira também a página de{" "}
+      <Link to="/subscription" className="font-semibold text-green-700 hover:underline">assinatura</Link>.
+      Dúvidas frequentes sobre assinatura, cancelamento e formas de pagamento
+      estão na{" "}
       <Link to="/" className="font-semibold text-green-700 hover:underline">página inicial</Link>.
     </p>
   </Pagina>

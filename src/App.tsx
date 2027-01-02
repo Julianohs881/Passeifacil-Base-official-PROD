@@ -6,6 +6,7 @@ import Home from "@/pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Quiz from "./pages/Quiz";
+import SmartStudy from "./pages/SmartStudy";
 import Explore from "./pages/Explore";
 import QuestionDetail from "./pages/QuestionDetail";
 import CommunityAdmin from "./pages/CommunityAdmin";
@@ -13,6 +14,7 @@ import AdminImport from "./pages/AdminImport";
 import AdminQuestionBank from "./pages/AdminQuestionBank";
 import AdminExamSubmissions from "./pages/AdminExamSubmissions";
 import OwnerUsage from "./pages/OwnerUsage";
+import AdminQueues from "./pages/AdminQueues";
 import Desafios from "./pages/Desafios";
 import Duel from "./pages/Duel";
 import DuelSpectator from "./pages/DuelSpectator";
@@ -29,11 +31,13 @@ import WelcomeVideoModal from "./components/WelcomeVideoModal";
 import GuidedTour from "./components/GuidedTour";
 import ErrorBoundary from "./components/ErrorBoundary";
 import CreateQuiz from "./pages/CreateQuiz";
+import FlashcardsPage from "./pages/Flashcards";
 import AuthCallback from "./pages/AuthCallback";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import { Sobre, Contato, Termos, Privacidade } from "./pages/Institucional";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { initAnalytics, trackPageView } from "./lib/analytics";
 import { useStripeSubscription } from "./hooks/useStripeSubscription";
 
 // Redireciona para quizzes se já estiver logado
@@ -160,7 +164,7 @@ const ReturnAfterLogin = () => {
       navigate("/subscription", { replace: true });
       return;
     }
-    if (!target || !target.startsWith("/explore")) return;
+    if (!target || !target.startsWith("/") || target.startsWith("//")) return;
     if (["/quizzes", "/login", "/register", "/auth/callback"].includes(location.pathname)) {
       try {
         sessionStorage.removeItem("pf_retorno_apos_login");
@@ -184,7 +188,7 @@ const PageTitle = () => {
       "/": "Passei Fácil · Estude com quizzes da comunidade",
       "/login": "Entrar · Passei Fácil",
       "/register": "Criar conta · Passei Fácil",
-      "/quizzes": "Meus Quizzes · Passei Fácil",
+      "/quizzes": "Estudar · Passei Fácil",
       "/quizzes/new": "Criar quiz · Passei Fácil",
       "/desafios": "Desafios e duelos · Passei Fácil",
       "/revisao": "Revisão das erradas · Passei Fácil",
@@ -194,7 +198,8 @@ const PageTitle = () => {
       "/subscription": "Assinatura Premium · Passei Fácil",
       "/assinatura": "Assinatura Premium · Passei Fácil",
       "/sobre": "Sobre · Passei Fácil",
-      "/contato": "Contato · Passei Fácil",
+      "/contato": "Ajuda e suporte · Passei Fácil",
+      "/admin/filas": "Suporte e revisão · Admin Passei Fácil",
       "/termos": "Termos de uso · Passei Fácil",
       "/privacidade": "Privacidade · Passei Fácil",
     };
@@ -219,23 +224,71 @@ const PageTitle = () => {
   return null;
 };
 
+const AnalyticsTracker = () => {
+  const location = useLocation();
+  const ultima = useRef("");
+  useEffect(() => {
+    initAnalytics();
+    const path = location.pathname;
+    if (ultima.current === path) return;
+    ultima.current = path;
+    trackPageView(path);
+  }, [location.pathname]);
+  return null;
+};
+
+// Troca de rota comeca no topo (antes a rolagem da pagina
+// anterior era herdada: clicar em Estudo Inteligente no meio da
+// landing abria o cadastro ja rolado). Com hash (/#planos),
+// rola ate a secao depois que ela monta.
+const ScrollManager = () => {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (hash) {
+      const id = decodeURIComponent(hash.slice(1));
+      const tentar = (n: number) => {
+        const el = document.getElementById(id);
+        if (el) { el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+        if (n < 10) window.setTimeout(() => tentar(n + 1), 60);
+      };
+      tentar(0);
+      return;
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+  }, [pathname, hash]);
+  return null;
+};
+
 function AppContent() {
+  const { pathname } = useLocation();
+  const { user, loading } = useAuth();
+  // Respiro inferior so quando a barra inferior realmente aparece
+  // (mesma regra do MobileBottomNav). Antes so quiz/estudo
+  // tiravam o respiro: landing, login, cadastro, duelo, admin e
+  // visitante deslogado ficavam com 84px mortos no fim da pagina.
+  const barraOculta =
+    loading || !user ||
+    ["/", "/login", "/register", "/forgot-password", "/reset-password"].includes(pathname) ||
+    ["/quiz/", "/estudo-inteligente/", "/duelo/", "/admin/", "/auth/"].some((p) => pathname.startsWith(p));
+  const semBarraInferior = barraOculta;
   return (
     <div className="min-h-screen bg-[#F6F8FB]">
       <NavBar />
+      <ScrollManager />
       <PageTitle />
       <UsageTracker />
+      <AnalyticsTracker />
       <SubscriptionVerifier />
       <ReturnAfterLogin />
       <ErrorBoundary fallback={null}><DuelChallengeNotice /></ErrorBoundary>
       <WelcomeVideoModal />
       <ErrorBoundary fallback={null}><GuidedTour /></ErrorBoundary>
       {/* Respiro inferior no celular para a barra de acessos não cobrir o fim do conteúdo */}
-      <main className="pb-[calc(84px+env(safe-area-inset-bottom))] pt-[72px] md:pb-0">
+      <main className={`${semBarraInferior ? "pb-0" : "pb-[calc(84px+env(safe-area-inset-bottom))]"} pt-[72px] md:pb-0`}>
         <ErrorBoundary>
         <Routes>
           {/* Rotas públicas */}
-          <Route path="/" element={<Landing />} />
+          <Route path="/" element={<AuthRedirect><Landing /></AuthRedirect>} />
           <Route 
             path="/login" 
             element={
@@ -292,6 +345,8 @@ function AppContent() {
               </ProtectedRoute>
             }
           />
+          <Route path="/flashcards/:quizId" element={<ProtectedRoute><FlashcardsPage /></ProtectedRoute>} />
+          <Route path="/estudo-inteligente/:quizId" element={<ProtectedRoute><SmartStudy /></ProtectedRoute>} />
           <Route path="/desafios" element={<ProtectedRoute><Desafios /></ProtectedRoute>} />
           <Route path="/duelo/:id" element={<ProtectedRoute><Duel /></ProtectedRoute>} />
           <Route path="/duelo/:id/assistir" element={<ProtectedRoute><DuelSpectator /></ProtectedRoute>} />
@@ -359,6 +414,15 @@ function AppContent() {
             element={
               <ProtectedRoute>
                 <AdminExamSubmissions />
+              </ProtectedRoute>
+            }
+          />
+          {/* Suporte e revisão: Admin vê tudo, especialista a matéria dele, trava no banco. */}
+          <Route
+            path="/admin/filas"
+            element={
+              <ProtectedRoute>
+                <AdminQueues />
               </ProtectedRoute>
             }
           />

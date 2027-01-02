@@ -3,9 +3,8 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { BarChart3, BookOpen, ChevronDown, CreditCard, Crown, Database, LogIn, LogOut, Menu, PlayCircle, Settings, ShieldCheck, Star, Trophy, Upload, UserPlus, UserRound, Users } from "lucide-react";
-import { openWelcomeVideo } from "@/components/WelcomeVideoModal";
-import { openHowItWorks, TOUR_MENU_EVENT } from "@/components/GuidedTour";
+import { BarChart3, BookOpen, ChevronDown, CreditCard, Crown, Database, LifeBuoy, LogIn, LogOut, Menu, MessageCircleQuestion, PencilLine, Settings, ShieldCheck, Star, Trophy, Upload, UserPlus, UserRound, Users } from "lucide-react";
+import { TOUR_MENU_EVENT } from "@/components/GuidedTour";
 import PasseiAvatar from "@/components/PasseiAvatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
@@ -41,6 +40,8 @@ const NavBar = () => {
     return () => window.removeEventListener(TOUR_MENU_EVENT, onTourMenu);
   }, []);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
   const [mobileAdminOpen, setMobileAdminOpen] = useState(false);
   const adminMenuRef = useRef<HTMLDivElement>(null);
   const [logoSize, setLogoSize] = useState(182); // Imagem quadrada com margem; recorte CSS mostra a logo maior
@@ -116,25 +117,47 @@ const NavBar = () => {
     }
   }, [userProfile, toast]);
 
+  // Ativo por secao, nao so rota exata: respondendo quiz/Estudo
+  // Inteligente o "Estudar" continua aceso; em Perguntas
+  // (aba=perguntas) a Comunidade nao acende junto.
+  const ehAtivo = (path: string) => {
+    const p = location.pathname;
+    const aba = new URLSearchParams(location.search).get("aba");
+    if (path === "/quizzes") return p === "/quizzes" || p.startsWith("/quizzes/") || p.startsWith("/quiz/") || p.startsWith("/estudo-inteligente/") || p.startsWith("/flashcards/") || p === "/revisao";
+    if (path === "/explore") return (p === "/explore" && aba !== "perguntas") || p.startsWith("/explore/pergunta/");
+    if (path === "/desafios") return p === "/desafios" || p.startsWith("/duelo/");
+    return p === path || p.startsWith(`${path}/`);
+  };
   const navLinkClass = (path: string) =>
     `whitespace-nowrap border-b-[3px] px-2 pb-1.5 pt-2 font-semibold transition-colors ${
-      location.pathname === path ||
-      (path === "/desafios" && location.pathname.startsWith("/duelo/"))
+      ehAtivo(path)
         ? "border-green-600 text-[#0B1F3A]"
         : "border-transparent text-slate-600 hover:text-[#0B1F3A]"
     }`;
   const mobileLinkClass = (path: string) =>
     `pf-type-card-title flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[17px] leading-tight transition-colors ${
-      location.pathname === path ||
-      (path === "/desafios" && location.pathname.startsWith("/duelo/"))
-        ? "bg-[#e8f9d8] text-[#2f6b00] shadow-[inset_0_-3px_0_rgba(88,204,2,0.55)]"
-        : "text-[#4b4b4b] hover:bg-[#f7f7f7] hover:text-[#0B1F3A]"
+      ehAtivo(path)
+        ? "bg-[#e8f9d8] text-[#2f6b00]"
+        : "text-[#4b4b4b] hover:text-[#0B1F3A]"
     }`;
   const mobileIconClass = (color: string) =>
     `flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${color}`;
 
+  const isLanding = location.pathname === "/";
+  // Menu completo só logado. Sem logar, o topo fica só Entrar e
+  // Cadastre-se já, sem Estudar, Comunidade nem Faça uma pergunta.
+  const askTo = user ? "/explore?aba=perguntas&perguntar=1" : "/register";
+  const handleAskClick = () => {
+    if (!user) {
+      try {
+        sessionStorage.setItem("pf_retorno_apos_login", "/explore?aba=perguntas&perguntar=1");
+      } catch { /* segue para o cadastro */ }
+    }
+  };
+  const askHighlightClass = "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#58cc02] px-4 py-2.5 font-extrabold text-white shadow-[0_3px_0_#46a302] transition hover:bg-[#61e002]";
+
   const showAdminMenu = Boolean(user && (isAdmin || isOwner || isCommunityAdmin(user?.email)));
-  const adminMenuActive = ["/admin/comunidade", "/admin/uso", "/admin/importar", "/admin/banco-questoes", "/admin/provas-enviadas"].includes(location.pathname);
+  const adminMenuActive = ["/admin/comunidade", "/admin/uso", "/admin/importar", "/admin/banco-questoes", "/admin/provas-enviadas", "/admin/filas"].includes(location.pathname);
   const adminItemClass = (path: string) =>
     `flex w-full items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors ${
       location.pathname === path
@@ -145,7 +168,24 @@ const NavBar = () => {
   // Fecha o menu Admin ao trocar de página, clicar fora ou apertar Esc
   useEffect(() => {
     setAdminOpen(false);
+    setProfileOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    const onPointerDown = (event: MouseEvent | TouchEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) setProfileOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setProfileOpen(false); };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("touchstart", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("touchstart", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [profileOpen]);
 
   useEffect(() => {
     if (!adminOpen) return;
@@ -223,6 +263,12 @@ const NavBar = () => {
               {communityPoints.balance}/{communityPoints.redeemCost}
             </Link>
           )}
+          {!user && !authPending ? (
+            <div className="flex items-center gap-2">
+              <Link to="/login" className="whitespace-nowrap px-2 py-2 font-extrabold text-[#0B1F3A]">Entrar</Link>
+              <Link to="/register" className="whitespace-nowrap rounded-full bg-[#58cc02] px-3.5 py-2.5 font-extrabold text-white shadow-[0_3px_0_#46a302]">Cadastre-se já</Link>
+            </div>
+          ) : (
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button
@@ -244,6 +290,7 @@ const NavBar = () => {
                 </SheetDescription>
               </SheetHeader>
               <div className="mt-5 flex flex-col gap-1.5">
+                {user && (<>
                 <Link
                   to="/quizzes"
                   className={mobileLinkClass("/quizzes")}
@@ -252,7 +299,7 @@ const NavBar = () => {
                   <span className={mobileIconClass("bg-[#a570ff] shadow-[0_3px_0_#7c4dff]")} aria-hidden>
                     <BookOpen className="h-[18px] w-[18px]" strokeWidth={2.75} />
                   </span>
-                  Meus quizzes
+                  Estudar
                 </Link>
                 <Link
                   to="/explore"
@@ -264,26 +311,27 @@ const NavBar = () => {
                   </span>
                   Comunidade
                 </Link>
-                <Link to="/desafios" className={mobileLinkClass("/desafios")} onClick={() => setOpen(false)}>
+                <Link
+                  to="/desafios"
+                  className={mobileLinkClass("/desafios")}
+                  onClick={() => setOpen(false)}
+                >
                   <span className={mobileIconClass("bg-[#ff9600] shadow-[0_3px_0_#cc7800]")} aria-hidden>
                     <Trophy className="h-[18px] w-[18px]" strokeWidth={2.75} />
                   </span>
                   Desafios
                 </Link>
-                <button
-                  type="button"
-                  className="pf-type-card-title flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-[17px] leading-tight text-[#4b4b4b] transition-colors hover:bg-[#f7f7f7] hover:text-[#0B1F3A]"
-                  onClick={() => {
-                    setOpen(false);
-                    if (user) openHowItWorks();
-                    else openWelcomeVideo();
-                  }}
+                <Link
+                  to={isLanding ? askTo : "/explore?aba=perguntas&perguntar=1"}
+                  className="pf-type-card-title flex items-center gap-3 rounded-2xl px-3 py-2.5 text-[17px] leading-tight text-[#4b4b4b] transition-colors hover:text-[#0B1F3A]"
+                  onClick={() => { if (isLanding) handleAskClick(); setOpen(false); }}
                 >
                   <span className={mobileIconClass("bg-[#58cc02] shadow-[0_3px_0_#46a302]")} aria-hidden>
-                    <PlayCircle className="h-[18px] w-[18px]" strokeWidth={2.75} />
+                    <MessageCircleQuestion className="h-[18px] w-[18px]" strokeWidth={2.75} />
                   </span>
-                  Ver como funciona
-                </button>
+                  Faça uma pergunta
+                </Link>
+                </>)}
                 {authPending ? (
                   <div className="space-y-1.5" aria-hidden>
                     <span className="block h-14 animate-pulse rounded-2xl bg-[#f0f0f0]" />
@@ -300,12 +348,22 @@ const NavBar = () => {
                       <span className={mobileIconClass("bg-[#ff86d0] shadow-[0_3px_0_#d65da8]")} aria-hidden>
                         <UserRound className="h-[18px] w-[18px]" strokeWidth={2.75} />
                       </span>
-                      Perfil
+                      Ver perfil
+                    </Link>
+                    <Link
+                      to="/profile"
+                      className={mobileLinkClass("/profile")}
+                      onClick={() => setOpen(false)}
+                    >
+                      <span className={mobileIconClass("bg-[#1cb0f6] shadow-[0_3px_0_#1899d6]")} aria-hidden>
+                        <PencilLine className="h-[18px] w-[18px]" strokeWidth={2.75} />
+                      </span>
+                      Editar perfil
                     </Link>
                     {isProfileLoaded && userProfile && (
                       <Link
                         to="/subscription"
-                        className={isPro() ? mobileLinkClass("/subscription") : "pf-type-card-title flex items-center gap-3 rounded-2xl border-2 border-[#ffc800] bg-[#fff8db] px-3 py-2.5 text-[17px] leading-tight text-[#4b4b4b] shadow-[0_3px_0_#e0a800]"}
+                        className={mobileLinkClass("/subscription")}
                         onClick={() => setOpen(false)}
                       >
                         <span className={mobileIconClass("bg-[#ffc800] shadow-[0_3px_0_#e0a800]")} aria-hidden>
@@ -314,6 +372,16 @@ const NavBar = () => {
                         <span>{isPro() ? "Assinatura" : <>Assinar Premium<span className="block text-[13px] font-bold text-[#777]">R$ 19,90/mês</span></>}</span>
                       </Link>
                     )}
+                    <Link
+                      to="/contato"
+                      className={mobileLinkClass("/contato")}
+                      onClick={() => setOpen(false)}
+                    >
+                      <span className={mobileIconClass("bg-[#1cb0f6] shadow-[0_3px_0_#1899d6]")} aria-hidden>
+                        <LifeBuoy className="h-[18px] w-[18px]" strokeWidth={2.75} />
+                      </span>
+                      Ajuda e suporte
+                    </Link>
                     {showAdminMenu && (
                       <div>
                         <button
@@ -322,8 +390,8 @@ const NavBar = () => {
                           onClick={() => setMobileAdminOpen((value) => !value)}
                           className={`pf-type-card-title flex w-full items-center justify-between rounded-2xl px-3 py-2.5 text-[17px] leading-tight transition-colors ${
                             adminMenuActive
-                              ? "bg-[#e8f9d8] text-[#2f6b00] shadow-[inset_0_-3px_0_rgba(88,204,2,0.55)]"
-                              : "text-[#4b4b4b] hover:bg-[#f7f7f7] hover:text-[#0B1F3A]"
+                              ? "text-[#2f6b00]"
+                              : "text-[#4b4b4b] hover:text-[#0B1F3A]"
                           }`}
                         >
                           <span className="flex items-center gap-3">
@@ -392,13 +460,23 @@ const NavBar = () => {
                                 Provas enviadas
                               </Link>
                             )}
+                            {isAdmin && (
+                              <Link
+                                to="/admin/filas"
+                                className={mobileLinkClass("/admin/filas")}
+                                onClick={() => setOpen(false)}
+                              >
+                                <LifeBuoy className="h-[18px] w-[18px] shrink-0 text-[#58cc02]" strokeWidth={2.75} />
+                                Suporte e revisão
+                              </Link>
+                            )}
                           </div>
                         )}
                       </div>
                     )}
                     <button
                       type="button"
-                      className="pf-type-card-title flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-[17px] leading-tight text-[#4b4b4b] transition-colors hover:bg-[#fff1f1] hover:text-[#d33131]"
+                      className="pf-type-card-title flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left text-[17px] leading-tight text-[#4b4b4b] transition-colors hover:text-[#d33131]"
                       onClick={() => {
                         setOpen(false);
                         void handleSignOut();
@@ -430,41 +508,34 @@ const NavBar = () => {
                       <span className={mobileIconClass("bg-[#58cc02] shadow-[0_3px_0_#46a302]")} aria-hidden>
                         <UserPlus className="h-[18px] w-[18px]" strokeWidth={2.75} />
                       </span>
-                      Criar conta
+                      Cadastre-se já
                     </Link>
                   </>
                 )}
               </div>
             </SheetContent>
           </Sheet>
+          )}
         </div>
 
         {/* Desktop menu */}
         <div className="hidden lg:flex items-center gap-1.5">
-          <Link to="/quizzes" className={navLinkClass("/quizzes")}>
-            Meus Quizzes
+          {user && (<>
+          <Link to="/quizzes" aria-current={ehAtivo("/quizzes") ? "page" : undefined} className={navLinkClass("/quizzes")}>
+            Estudar
           </Link>
-          <Link to="/explore" className={navLinkClass("/explore")}>
+          <Link to="/explore" aria-current={ehAtivo("/explore") ? "page" : undefined} className={navLinkClass("/explore")}>
             Comunidade
           </Link>
           <Link to="/desafios" className={navLinkClass("/desafios")}>
             Desafios
           </Link>
-          <button type="button" className={navLinkClass("/ver-como-funciona")} onClick={() => (user ? openHowItWorks() : openWelcomeVideo())}>
-            Ver como funciona
-          </button>
-
-          {user && !authPending && isProfileLoaded && userProfile && (
-            isPro() ? (
-              <Link to="/subscription" className={navLinkClass("/subscription")}>
-                Assinatura
-              </Link>
-            ) : (
-              <Link to="/subscription" data-tour="assinar-premium" className="ml-1 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#ffc800] bg-[#fff8db] px-3.5 py-2 text-sm font-extrabold text-[#4b4b4b] shadow-[0_3px_0_#e0a800] transition hover:bg-[#fff1a8]">
-                <Crown className="h-4 w-4 text-[#b88600]" strokeWidth={2.75} />
-                Assinar Premium · a partir de R$ 9,90/mês
-              </Link>
-            )
+          </>)}
+          {user && !isLanding && (
+            <Link to="/explore?aba=perguntas&perguntar=1" className={`${askHighlightClass} ml-1`}>
+              <MessageCircleQuestion className="h-4 w-4" strokeWidth={2.75} aria-hidden />
+              Faça uma pergunta
+            </Link>
           )}
 
           {showAdminMenu && (
@@ -552,6 +623,17 @@ const NavBar = () => {
                       Provas enviadas
                     </Link>
                   )}
+                  {isAdmin && (
+                    <Link
+                      role="menuitem"
+                      to="/admin/filas"
+                      className={adminItemClass("/admin/filas")}
+                      onClick={() => setAdminOpen(false)}
+                    >
+                      <LifeBuoy className="h-4 w-4 text-green-600" />
+                      Suporte e revisão
+                    </Link>
+                  )}
                 </div>
               )}
             </div>
@@ -585,35 +667,53 @@ const NavBar = () => {
 
           {user && !authPending && (
             <div className="flex shrink-0 items-center gap-3">
-              <Link to="/profile" className="flex items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-3 font-semibold text-[#0B1F3A] transition-colors hover:bg-green-50">
-                <span className="rounded-full ring-2 ring-green-200">
-                  <PasseiAvatar value={userProfile?.avatar_url} name={displayName || avatarInitial} className="h-9 w-9 text-sm" fallbackClassName="bg-green-600 font-bold text-white" />
-                </span>
-                <span className="hidden font-medium xl:inline" title={displayName || undefined}>
-                  {firstName}
-                </span>
-              </Link>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={handleSignOut}
-                className="shrink-0 rounded-full border-slate-200 font-semibold text-slate-600 hover:border-green-300 hover:bg-green-50 hover:text-[#0B1F3A]"
-              >
-                Sair
-              </Button>
+              {isLanding && (
+                <Link to={askTo} className={askHighlightClass}>
+                  <MessageCircleQuestion className="h-4 w-4" strokeWidth={2.75} aria-hidden />
+                  Faça uma pergunta
+                </Link>
+              )}
+              <div ref={profileMenuRef} className="relative shrink-0">
+                <button type="button" aria-haspopup="menu" aria-expanded={profileOpen} aria-label="Abrir menu da conta" onClick={() => setProfileOpen((v) => !v)} className="flex items-center gap-2.5 rounded-full py-1.5 pl-1.5 pr-3 font-semibold text-[#0B1F3A] transition-colors hover:bg-green-50">
+                  <span className="rounded-full ring-2 ring-green-200">
+                    <PasseiAvatar value={userProfile?.avatar_url} name={displayName || avatarInitial} className="h-9 w-9 text-sm" fallbackClassName="bg-green-600 font-bold text-white" />
+                  </span>
+                  <span className="hidden font-medium xl:inline" title={displayName || undefined}>{firstName}</span>
+                  <ChevronDown className={`h-4 w-4 transition-transform ${profileOpen ? "rotate-180" : ""}`} />
+                </button>
+                {profileOpen && (
+                  <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-50 w-56 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_16px_40px_rgba(11,31,58,0.14)]">
+                    <Link role="menuitem" to="/profile" className={adminItemClass("/profile")} onClick={() => setProfileOpen(false)}>
+                      <UserRound className="h-4 w-4 text-green-600" /> Ver perfil
+                    </Link>
+                    <Link role="menuitem" to="/profile" className={adminItemClass("/profile")} onClick={() => setProfileOpen(false)}>
+                      <PencilLine className="h-4 w-4 text-green-600" /> Editar perfil
+                    </Link>
+                    <Link role="menuitem" to="/subscription" className={adminItemClass("/subscription")} onClick={() => setProfileOpen(false)}>
+                      <CreditCard className="h-4 w-4 text-green-600" /> Assinatura
+                    </Link>
+                    <Link role="menuitem" to="/contato" className={adminItemClass("/contato")} onClick={() => setProfileOpen(false)}>
+                      <LifeBuoy className="h-4 w-4 text-green-600" /> Ajuda e suporte
+                    </Link>
+                    <button type="button" role="menuitem" className="flex w-full items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold text-slate-600 transition-colors hover:bg-red-50 hover:text-[#d33131]" onClick={() => { setProfileOpen(false); void handleSignOut(); }}>
+                      <LogOut className="h-4 w-4" /> Sair
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
           {!user && !authPending && (
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
               <Link to="/login" className={navLinkClass("/login")}>
                 Entrar
               </Link>
-              <Link 
-                to="/register" 
-                className="rounded-full bg-green-600 px-5 py-2.5 font-bold text-white shadow-[0_8px_20px_rgba(22,163,74,0.28)] transition-colors hover:bg-green-700"
+              <Link
+                to="/register"
+                className="whitespace-nowrap rounded-full bg-[#58cc02] px-5 py-2.5 font-extrabold text-white shadow-[0_3px_0_#46a302] transition hover:bg-[#61e002]"
               >
-                Criar conta
+                Cadastre-se já
               </Link>
             </div>
           )}

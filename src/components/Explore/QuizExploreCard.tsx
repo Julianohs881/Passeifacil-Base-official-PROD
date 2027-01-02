@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Pencil, Play, ShieldCheck, Trash2 } from "lucide-react";
+import { Brain, ChevronRight, Eye, HelpCircle, Layers, Pencil, Play, ShieldCheck, Trash2 } from "lucide-react";
 import { ExtendedQuiz } from "./types";
 import { useAuth } from "@/context/AuthContext";
 import { useState } from "react";
@@ -27,9 +27,10 @@ interface QuizExploreCardProps {
   onQuizClick: (quizId: string) => void;
   specialists?: Specialist[];
   onModerated?: () => void;
+  lista?: boolean;
 }
 
-const QuizExploreCard = ({ quiz, onQuizClick, specialists = [], onModerated }: QuizExploreCardProps) => {
+const QuizExploreCard = ({ quiz, onQuizClick, specialists = [], onModerated, lista = false }: QuizExploreCardProps) => {
   const { user, isAdmin } = useAuth();
   const { toast } = useToast();
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
@@ -89,9 +90,38 @@ const QuizExploreCard = ({ quiz, onQuizClick, specialists = [], onModerated }: Q
   const materia = quiz.course || quiz.area_of_interest || quiz.faculty;
   const color = subjectColor(materia || quiz.title);
   const showSubject = shouldShowQuizSubject(quiz.title, materia);
+  const ehFlashcards = quiz.kind === "flashcards" || /^flashcards\b/i.test(String(quiz.title || ""));
+  const ehSmart = quiz.kind === "smart_study" || /^estudo inteligente\b/i.test(String(quiz.title || ""));
+  const tituloLimpo = String(quiz.title || "").replace(/^flashcards\s*[-–:]\s*/i, "").replace(/^estudo inteligente\s*[-–:]\s*/i, "").replace(/^quiz\s*[-–:]\s*/i, "") || quiz.title;
+  const dataCard = quiz.created_at ? new Date(quiz.created_at).toLocaleDateString("pt-BR") : null;
 
   return (
     <>
+      {lista ? (
+      <article
+        onClick={() => setIsDetailModalOpen(true)}
+        className="group flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-[#e5e5e5] bg-white px-3 py-2.5 shadow-[0_3px_0_#e5e5e5] transition-all duration-200 hover:border-[#b8e986] hover:bg-[#f7fff0]"
+      >
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${color.badge}`} aria-hidden="true">
+          <svg viewBox="0 0 48 48" className="h-5 w-5" fill="none"><path d="M24 14c-3.2-3-7.5-4.2-13-3.6v24.8c5.5-.6 9.8.6 13 3.6 3.2-3 7.5-4.2 13-3.6V10.4c-5.5-.6-9.8.6-13 3.6Z" fill="#fff"/><path d="M24 14v24.8" stroke="rgba(0,0,0,.14)" strokeWidth="2.4" strokeLinecap="round"/></svg>
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 title={quiz.title} className="pf-type-card-title line-clamp-2 text-[0.98rem] leading-tight text-[#3c3c3c]">{tituloLimpo || "Prova da Comunidade"}</h3>
+          <p className="truncate text-xs font-semibold leading-tight text-[#777]">{[showSubject ? materia : null, quiz.course_year || null, dataCard].filter(Boolean).join(" · ") || "Prova da Comunidade"}</p>
+        </div>
+        <span className={`hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[0.68rem] font-extrabold leading-none min-[420px]:inline-flex ${ehSmart ? "bg-[#f3e8ff] text-[#9333ea]" : ehFlashcards ? "bg-[#e0f2fe] text-[#0284c7]" : "bg-[#e8f9df] text-[#46a302]"}`}>
+          {ehSmart ? <Brain className="h-3 w-3" /> : ehFlashcards ? <Layers className="h-3 w-3" /> : <HelpCircle className="h-3 w-3" />}
+          {ehSmart ? "Estudo Inteligente" : ehFlashcards ? "Flashcards" : "Quiz"}
+        </span>
+        <span className="hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#e8f9df] px-2 py-1 text-[0.68rem] font-extrabold leading-none text-[#46a302] sm:inline-flex"><Eye className="h-3.5 w-3.5" /> Público</span>
+        {canModerate ? (
+          <span className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            <button type="button" title="Editar prova" aria-label="Editar prova" onClick={(e) => { e.stopPropagation(); setForm({ title: quiz.title || "", description: quiz.description || "", course: quiz.course || "", faculty: quiz.faculty || "", courseYear: quiz.course_year || "", area: quiz.area_of_interest || "", subarea: quiz.subarea_of_interest || "" }); setEditOpen(true); }} className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 hover:bg-green-50 hover:text-green-700"><Pencil className="h-4 w-4" /></button>
+            <button type="button" title="Excluir prova" aria-label="Excluir prova" onClick={(e) => { e.stopPropagation(); setDeleteOpen(true); }} className="flex h-9 w-9 items-center justify-center rounded-full text-rose-500 hover:bg-rose-50"><Trash2 className="h-4 w-4" /></button>
+          </span>
+        ) : <ChevronRight className="h-5 w-5 shrink-0 text-slate-300" />}
+      </article>
+      ) : (
       <article
         onClick={() => setIsDetailModalOpen(true)}
         style={{ boxShadow: `0 5px 0 ${color.base}` }}
@@ -106,7 +136,7 @@ const QuizExploreCard = ({ quiz, onQuizClick, specialists = [], onModerated }: Q
           </span>
           <div className="min-w-0 flex-1 pt-0.5">
             <h3 className="pf-type-card-title break-normal text-[1.22rem] leading-[1.15] text-[#3c3c3c] [hyphens:none] [overflow-wrap:normal] [word-break:normal] sm:text-[1.3rem]">
-              {quiz.title}
+              {tituloLimpo || "Prova da Comunidade"}
             </h3>
             {(showSubject || quiz.course_year) && (
               <p className="pf-type-body mt-1.5 break-normal text-[0.95rem] [overflow-wrap:normal] [word-break:normal] leading-snug text-[#777]">
@@ -156,12 +186,13 @@ const QuizExploreCard = ({ quiz, onQuizClick, specialists = [], onModerated }: Q
               </span>
             </span>
           )}
-          <span className="pf-type-button flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#58cc02] bg-white text-[0.95rem] text-[#46a302] shadow-[0_3px_0_#b8e986] transition-[background-color,color,box-shadow,transform] duration-150 [@media(hover:hover)]:group-hover:bg-[#58cc02] [@media(hover:hover)]:group-hover:text-white [@media(hover:hover)]:group-hover:shadow-[0_4px_0_#46a302] [@media(hover:hover)]:hover:bg-[#58cc02] [@media(hover:hover)]:hover:text-white focus-visible:bg-[#58cc02] focus-visible:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#58cc02] focus-visible:ring-offset-2 active:translate-y-[3px] active:bg-[#58cc02] active:text-white active:shadow-none group-active:bg-[#58cc02] group-active:text-white motion-reduce:transition-none">
+          <button type="button" onClick={(e) => { e.stopPropagation(); setIsDetailModalOpen(true); }} aria-label={`Começar ${tituloLimpo || "prova da Comunidade"}`} className="pf-type-button flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#58cc02] bg-white text-[0.95rem] text-[#46a302] shadow-[0_3px_0_#b8e986] transition-[background-color,color,box-shadow,transform] duration-150 [@media(hover:hover)]:group-hover:bg-[#58cc02] [@media(hover:hover)]:group-hover:text-white [@media(hover:hover)]:group-hover:shadow-[0_4px_0_#46a302] [@media(hover:hover)]:hover:bg-[#58cc02] [@media(hover:hover)]:hover:text-white focus-visible:bg-[#58cc02] focus-visible:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#58cc02] focus-visible:ring-offset-2 active:translate-y-[3px] active:bg-[#58cc02] active:text-white active:shadow-none group-active:bg-[#58cc02] group-active:text-white motion-reduce:transition-none">
             <Play className="h-4 w-4 fill-current" />
             Começar
-          </span>
+          </button>
         </div>
       </article>
+      )}
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="rounded-3xl sm:max-w-lg" onClick={(e) => e.stopPropagation()}>
